@@ -1,0 +1,747 @@
+import 'dart:math' as math;
+
+import 'package:flame/game.dart' show GameWidget;
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:material_ui/material_ui.dart' hide Simulation;
+import 'package:flutter/services.dart';
+import 'package:last_altar/game/simulation.dart';
+import 'package:last_altar/render/scene.dart';
+
+import 'hud_kit.dart';
+
+part 'hud_ornaments.dart';
+part 'hud_panels.dart';
+
+/// The world stays at device resolution. Only the HUD scales to fit the
+/// safe rectangle, so touches on the ground remain in Flame coordinates.
+class GameHud extends StatefulWidget {
+  const GameHud({
+    super.key,
+    required this.sim,
+    required this.scene,
+    required this.refresh,
+    required this.onPanel,
+    required this.onSpeed,
+    required this.speed,
+    required this.onPause,
+  });
+
+  final Simulation sim;
+  final AltarScene scene;
+  final ValueListenable<int> refresh;
+  final ValueChanged<String> onPanel;
+  final ValueChanged<int> onSpeed;
+  final int speed;
+  final ValueChanged<bool> onPause;
+
+  @override
+  State<GameHud> createState() => _GameHudState();
+}
+
+enum _Sheet { commands, help, night, home, dismantle, fuse }
+
+class _GameHudState extends State<GameHud> {
+  _Sheet? _sheet;
+  String? _tool;
+  Structure? _selection;
+  double _baseZoom = 1;
+  int _category = 0;
+  final Set<LogicalKeyboardKey> _held = {};
+  final _keys = FocusNode(
+    debugLabel: 'Controles de campaña',
+    skipTraversal: true,
+  );
+  Simulation get sim => widget.sim;
+  AltarScene get scene => widget.scene;
+  bool get _canAct =>
+      !sim.over && !sim.showingBoss && sim.respawn <= 0 && sim.choices.isEmpty;
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
+  void _stop() {
+    _held.clear();
+    sim.move(0, 0);
+  }
+
+  void _show(_Sheet? sheet) {
+    _stop();
+    if ((_sheet == null) != (sheet == null)) widget.onPause(sheet != null);
+    setState(() => _sheet = sheet);
+  }
+
+  void _panel(String name) {
+    _stop();
+    if (_sheet != null) _show(null);
+    widget.onPanel(name);
+  }
+
+  void _toolMode(String? value) {
+    _stop();
+    setState(() {
+      _selection = null;
+      _tool = value;
+      scene.preview = value;
+      scene.pending = null;
+    });
+  }
+
+  void _place() {
+    final tile = scene.pending;
+    final tool = _tool;
+    if (tile == null || tool == null || !_canAct) return;
+    final ok = sim.build(tool, tile.dx.round(), tile.dy.round());
+    if (ok) setState(() => scene.pending = null);
+  }
+
+  void _tapGround(TapUpDetails tap) {
+    if (!_canAct || _sheet != null) return;
+    final target = scene.preview == null
+        ? scene.targetPoint(tap.localPosition)
+        : scene.worldPoint(tap.localPosition);
+    if (!target.dx.isFinite || !target.dy.isFinite) return;
+    final tile = Offset(target.dx.roundToDouble(), target.dy.roundToDouble());
+    if (_tool != null && !sim.inDungeon) {
+      if (scene.pending == tile) {
+        _place();
+      } else {
+        setState(() => scene.pending = tile);
+      }
+      return;
+    }
+    final found = sim.inDungeon
+        ? null
+        : sim.structures
+              .where((s) => s.x == tile.dx && s.y == tile.dy)
+              .firstOrNull;
+    if (found != null) {
+      _stop();
+      setState(() => _selection = found);
+    } else {
+      if (_selection != null) setState(() => _selection = null);
+      sim.target(target.dx, target.dy);
+    }
+  }
+
+  void _speed() {
+    if (!sim.bossAlive) widget.onSpeed(widget.speed % 3 + 1);
+  }
+
+  void _back() {
+    if (_sheet != null) {
+      _show(null);
+    } else if (_tool != null || _selection != null) {
+      _toolMode(null);
+    } else if (sim.choices.isEmpty) {
+      _panel('pause');
+    }
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    if (!node.hasFocus || sim.choices.isNotEmpty || sim.over)
+      return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (sim.showingBoss && e is KeyDownEvent) {
+      sim.skipAnnouncement();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.escape && e is KeyDownEvent) {
+      _back();
+      return KeyEventResult.handled;
+    }
+    if (!_canAct || _sheet != null) return KeyEventResult.ignored;
+    final movement = <LogicalKeyboardKey, Offset>{
+      LogicalKeyboardKey.keyW: Offset(0, -1),
+      LogicalKeyboardKey.arrowUp: Offset(0, -1),
+      LogicalKeyboardKey.keyS: Offset(0, 1),
+      LogicalKeyboardKey.arrowDown: Offset(0, 1),
+      LogicalKeyboardKey.keyA: Offset(-1, 0),
+      LogicalKeyboardKey.arrowLeft: Offset(-1, 0),
+      LogicalKeyboardKey.keyD: Offset(1, 0),
+      LogicalKeyboardKey.arrowRight: Offset(1, 0),
+    };
+    if (movement.containsKey(k)) {
+      if (e is KeyUpEvent) {
+        _held.remove(k);
+      } else {
+        _held.add(k);
+      }
+      final direction = _isoDirection(
+        _held.fold<Offset>(Offset.zero, (a, b) => a + movement[b]!),
+      );
+      sim.move(direction.dx, direction.dy);
+      return KeyEventResult.handled;
+    }
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    const digits = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ];
+    final i = digits.indexOf(k);
+    if (i >= 0) {
+      if (i < sim.abilities.length) sim.cast(i);
+    } else if (k == LogicalKeyboardKey.keyB && !sim.inDungeon) {
+      _toolMode(_tool == null ? 'archer' : null);
+      _category = 0;
+    } else if (k == LogicalKeyboardKey.keyM) {
+      _panel('map');
+    } else if (k == LogicalKeyboardKey.keyI) {
+      _panel('hero');
+    } else if (k == LogicalKeyboardKey.keyQ) {
+      sim.potion();
+    } else if (k == LogicalKeyboardKey.space) {
+      sim.block();
+    } else if (k == LogicalKeyboardKey.enter && _tool != null) {
+      _place();
+    } else if (k == LogicalKeyboardKey.keyF) {
+      _speed();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _zoom(double value) {
+    scene.zoom = value.clamp(.7, 2.3);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _keys,
+      autofocus: true,
+      onKeyEvent: _key,
+      onFocusChange: (hasFocus) {
+        if (!hasFocus && _held.isNotEmpty) _stop();
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          GameWidget(game: scene, autofocus: false),
+          Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent)
+                _zoom(scene.zoom * (e.scrollDelta.dy < 0 ? 1.1 : .9));
+            },
+            child: GestureDetector(
+              key: const ValueKey('world-tap'),
+              behavior: HitTestBehavior.opaque,
+              onTapUp: _tapGround,
+              onScaleStart: (_) => _baseZoom = scene.zoom,
+              onScaleUpdate: (e) {
+                if (e.pointerCount >= 2) _zoom(_baseZoom * e.scale);
+              },
+            ),
+          ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final scale = math.min(
+                  1.45,
+                  math.min(c.maxHeight / 322, c.maxWidth / 660),
+                );
+                if (scale <= 0) return const SizedBox.shrink();
+                final width = c.maxWidth / scale, height = c.maxHeight / scale;
+                return FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: width,
+                    height: height,
+                    child: MediaQuery(
+                      data: MediaQuery.of(
+                        context,
+                      ).copyWith(textScaler: TextScaler.noScaling),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: widget.refresh,
+                        builder: (context, _, __) => _hud(width, height),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hud(double w, double h) {
+    if (sim.over) return const SizedBox.shrink();
+    if (sim.choices.isNotEmpty) {
+      return _Choices(
+        title: sim.choiceTitle,
+        options: sim.choices,
+        level: sim.level,
+        day: sim.day,
+        choose: (i) {
+          _stop();
+          if (i < sim.choices.length) sim.choose(i);
+          if (mounted) setState(() {});
+        },
+      );
+    }
+    final selected = _selection;
+    final inspect =
+        selected != null && sim.structures.contains(selected) && !sim.inDungeon;
+    final building = _tool != null && !sim.inDungeon;
+    final boss = sim.units.where((u) => u.boss && !u.friendly).firstOrNull;
+    final down = sim.respawn > 0;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(left: 9, top: 7, child: _vitals()),
+        Positioned(top: 7, left: 0, right: 0, child: Center(child: _clock())),
+        Positioned(
+          right: 10,
+          top: 6,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!building && !inspect)
+                HudAction(
+                  'Menú del guardián',
+                  Icons.grid_view_rounded,
+                  () => _show(_Sheet.commands),
+                  tooltip: true,
+                ),
+              HudAction(
+                'Pausa',
+                Icons.pause_rounded,
+                () => _panel('pause'),
+                tooltip: true,
+              ),
+              const SizedBox(width: 5),
+              Semantics(
+                button: true,
+                label: 'Mapa',
+                child: GestureDetector(
+                  onTap: () => _panel('map'),
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: const Size.square(62),
+                      painter: _Radar(sim),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (boss != null)
+          Positioned(
+            top: sim.nightEvent.isNotEmpty ? 65 : 54,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(child: Center(child: _boss(boss))),
+          ),
+        if (!sim.night && !sim.inDungeon && !building && !inspect && !down)
+          Positioned(
+            right: 8,
+            top: 72,
+            child: HudAction(
+              'Anochecer',
+              Icons.nightlight_round,
+              () => _show(_Sheet.night),
+              height: 39,
+            ),
+          ),
+        if (!down && !building && !inspect) ...[
+          Positioned(left: 12, bottom: 12, child: _Joystick(sim.move)),
+          Positioned(left: 118, bottom: 8, child: _quickTools()),
+          Positioned(right: 8, bottom: 8, child: _combat()),
+        ],
+        if (!down && building)
+          Positioned(left: 8, right: 8, bottom: 7, child: _construction()),
+        if (!down && !building && inspect)
+          Positioned(left: 8, right: 8, bottom: 7, child: _structure(selected)),
+        if (!down && sim.message.isNotEmpty && !sim.showingBoss)
+          Positioned(
+            top: boss == null ? 79 : 109,
+            left: w * .2,
+            right: w * .2,
+            child: IgnorePointer(
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 150),
+                  child: DecoratedBox(
+                    key: ValueKey(sim.message),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCF0A1220),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      child: Text(
+                        sim.message,
+                        style: hudLetter(13, hudCream, true),
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (down)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: HudTablet(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 23,
+                    vertical: 14,
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Renaces en ${sim.respawn.ceil()} s',
+                        style: hudTitle(24),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('El altar sigue en peligro', style: hudLetter(14)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (sim.showingBoss)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                sim.skipAnnouncement();
+                setState(() {});
+              },
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xDE050815),
+                      Color(0x32050815),
+                      Color(0xDE050815),
+                    ],
+                  ),
+                ),
+                child: Center(
+                  child: HudTablet(
+                    background: hudInk,
+                    highlight: true,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 28,
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(sim.announcement, style: hudTitle(26)),
+                        const SizedBox(height: 7),
+                        Text(
+                          'Toca para omitir',
+                          style: hudLetter(13, hudMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_sheet != null) Positioned.fill(child: _overlay(w, h)),
+      ],
+    );
+  }
+
+  Widget _vitals() {
+    final style = hudLetter(11, hudCream, true);
+    Widget bar(IconData glyph, double value, double max, Color color) =>
+        SizedBox(
+          height: 16,
+          child: Row(
+            children: [
+              Icon(glyph, color: color, size: 14),
+              const SizedBox(width: 4),
+              SizedBox(width: 78, child: HudMeter(value, max, color)),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${value.ceil().clamp(0, 1 << 30)} / ${max.ceil()}',
+                      style: style,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+    int part(String key) => (sim.extra[key] as num?)?.toInt() ?? 0;
+    return Semantics(
+      label: 'Personaje. Salud ${sim.hp.ceil()}. Altar ${sim.altarHp.ceil()}',
+      button: true,
+      child: GestureDetector(
+        onTap: () => _panel('hero'),
+        child: HudTablet(
+          padding: const EdgeInsets.fromLTRB(4, 3, 5, 4),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 45,
+                height: 53,
+                child: Stack(
+                  children: [
+                    CustomPaint(
+                      size: const Size.square(42),
+                      painter: _Portrait(
+                        part('skin'),
+                        part('hair'),
+                        part('gender'),
+                        part('face'),
+                        sim.affinity,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      child: Text(
+                        'Nv. ${sim.level}',
+                        style: hudLetter(11, hudGold, true),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 3),
+              SizedBox(
+                width: 151,
+                child: Column(
+                  children: [
+                    bar(
+                      Icons.favorite,
+                      sim.hp,
+                      sim.maxHp,
+                      const Color(0xFFE3495F),
+                    ),
+                    bar(
+                      Icons.bolt,
+                      sim.energy,
+                      sim.maxEnergy,
+                      const Color(0xFF2CC1CE),
+                    ),
+                    bar(
+                      Icons.local_fire_department,
+                      sim.altarHp,
+                      sim.altarMax,
+                      const Color(0xFFE5B04E),
+                    ),
+                    const SizedBox(height: 2),
+                    HudMeter(
+                      sim.xp,
+                      sim.xpNext,
+                      const Color(0xFFAC8AE5),
+                      height: 3,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _clock() {
+    final t = math.max(0, sim.phaseLeft.ceil());
+    final phase = sim.inDungeon
+        ? 'Sala ${sim.room} / 3'
+        : sim.night
+        ? 'Noche ${sim.day}'
+        : 'Día ${sim.day}';
+    final subtitle = sim.inDungeon
+        ? 'Exterior en pausa'
+        : '${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          label: '$phase. $subtitle',
+          child: HudTablet(
+            padding: const EdgeInsets.only(
+              left: 9,
+              right: 12,
+              top: 4,
+              bottom: 4,
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  sim.inDungeon
+                      ? Icons.blur_circular
+                      : sim.night
+                      ? Icons.nightlight_round
+                      : Icons.wb_sunny,
+                  color: hudGold,
+                  size: 21,
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(phase, style: hudTitle(17, hudCream)),
+                    Text(subtitle, style: hudLetter(11, hudGold, true)),
+                    if (!sim.inDungeon &&
+                        sim.night &&
+                        sim.nightEvent.isNotEmpty)
+                      Text(sim.nightEvent, style: hudLetter(10, hudRose, true)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 3),
+        HudAction(
+          'Velocidad',
+          Icons.fast_forward,
+          sim.bossAlive ? null : _speed,
+          tooltip: true,
+          content: Text(
+            '${sim.bossAlive ? 1 : widget.speed}×',
+            style: hudTitle(18),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _boss(Unit boss) => SizedBox(
+    width: 198,
+    child: HudTablet(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            boss.enraged ? '${boss.title} · Furia' : boss.title,
+            style: hudTitle(14, boss.enraged ? hudRose : hudCream),
+          ),
+          const SizedBox(height: 3),
+          HudMeter(
+            boss.hp,
+            boss.maxHp,
+            boss.enraged ? hudRose : const Color(0xFFB74CDF),
+            height: 6,
+          ),
+        ],
+      ),
+    ),
+  );
+  Widget _quickTools() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (!sim.inDungeon)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HudAction(
+              sim.mounted ? 'Desmontar' : 'Montura',
+              Icons.directions_run,
+              sim.ride,
+              selected: sim.mounted,
+              tooltip: true,
+            ),
+            HudAction(
+              'Regresar al altar',
+              Icons.temple_buddhist,
+              () => _show(_Sheet.home),
+              tooltip: true,
+            ),
+          ],
+        ),
+      if (sim.inDungeon)
+        HudAction('Salir', Icons.logout, () => _show(_Sheet.home))
+      else
+        HudAction(
+          'Construir',
+          Icons.construction,
+          () => _toolMode(_groups[_category].types.first),
+          emphasis: true,
+        ),
+    ],
+  );
+  Widget _combat() {
+    return SizedBox(
+      width: 220,
+      height: 120,
+      child: Stack(
+        alignment: Alignment.bottomRight,
+        children: [
+          for (int i = 0; i < math.min(sim.abilities.length, 4); i++)
+            Positioned(
+              right: const [145.0, 90.0, 66.0, 0.0][i],
+              bottom: const [0.0, 6.0, 61.0, 19.0][i],
+              child: _Rune(
+                label: sim.abilities[i],
+                icon: const [
+                  Icons.flash_on_outlined,
+                  Icons.bolt,
+                  Icons.healing,
+                  Icons.thunderstorm_outlined,
+                ][i],
+                color: const [hudGold, hudCyan, Color(0xFFB8E680), hudGold][i],
+                size: i == 3 ? 64 : 49,
+                cooldown: i < sim.cooldowns.length ? sim.cooldowns[i] : 0,
+                percent: i == 3 ? sim.ultimate : null,
+                action: () => sim.cast(i),
+              ),
+            ),
+          Positioned(
+            right: 126,
+            bottom: 58,
+            child: _Rune(
+              label: 'Bloquear',
+              icon: Icons.shield_outlined,
+              color: hudCream,
+              size: 44,
+              action: sim.block,
+            ),
+          ),
+          Positioned(
+            right: 175,
+            bottom: 55,
+            child: _Rune(
+              label: 'Poción',
+              icon: Icons.science_outlined,
+              color: hudRose,
+              size: 43,
+              action: sim.potion,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

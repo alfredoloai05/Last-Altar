@@ -1,0 +1,294 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'entities.dart';
+import 'navigation.dart';
+import 'world.dart';
+export 'entities.dart';
+
+part 'campaign.dart';
+part 'combat.dart';
+part 'enemies.dart';
+part 'explore.dart';
+part 'fortress.dart';
+part 'save.dart';
+
+/// A deterministic, camera-independent campaign. Time advances only via [step].
+/// Positions are tile centres, measured in tiles. The altar is always at (0,0).
+class Simulation {
+  final int seed;
+  final String difficulty;
+  late final World _world = World(seed);
+  late int _rng = seed & 0x7fffffff;
+  late int _insideRng = (seed ^ 0x5a17) & 0x7fffffff;
+  int day = 1,
+      level = 1,
+      kills = 0,
+      bosses = 0,
+      deaths = 0,
+      built = 0,
+      xp = 0,
+      affinity = 0;
+  int get xpNext => 55 + level * 25;
+  double x = 1,
+      y = 1,
+      hp = 120,
+      maxHp = 120,
+      energy = 100,
+      maxEnergy = 100,
+      ultimate = 0;
+  double phaseLeft = 150, respawn = 0, elapsed = 0, guard = 0;
+  bool night = false,
+      over = false,
+      inDungeon = false,
+      mounted = false,
+      canRide = false;
+  String _message = 'Toca un árbol para recoger madera y prepara tu defensa.';
+  String get message => _message;
+  set message(String s) {
+    _message = s;
+    _messageTime = 3.6;
+  }
+
+  double _messageTime = 6;
+  Data extra = {
+    'bestiary': <String>[],
+    'learned': <String>[],
+    'hits': 0,
+    'loot': 0,
+    'village': 0,
+    'taming': 0,
+    'relics': 0,
+  };
+  Map<String, int> resources = {
+    'wood': 90,
+    'stone': 60,
+    'iron': 12,
+    'gold': 30,
+    'herb': 6,
+    'crystal': 8,
+    'divine': 1,
+    'void': 1,
+  };
+  List<String> choices = [];
+  List<String> abilities = ['Corte', 'Rayo', 'Bálsamo', 'Tempestad'];
+  List<double> cooldowns = [0, 0, 0, 0];
+  List<Unit> units = [];
+  List<Structure> structures = [Structure('altar', 0, 0, 1000)];
+  List<Shot> shots = [];
+  List<Cell> portals = [];
+  List<Unit> get pets => units.where((u) => u.friendly && u.hp > 0).toList();
+  bool get bossAlive => units.any((u) => u.boss && u.hp > 0);
+  Structure get _altar => structures.first;
+  double get altarHp => _altar.hp;
+  set altarHp(double h) => _altar.hp = h;
+  double get altarMax => _altar.maxHp;
+  set altarMax(double h) => _altar.maxHp = h;
+  double? targetX, targetY;
+  double _dx = 0,
+      _dy = 0,
+      _heroCooldown = 0,
+      _guardCooldown = 0,
+      _invulnerable = 0;
+  bool get moving => respawn <= 0 && (_dx != 0 || _dy != 0 || targetX != null);
+  double get invulnerable => _invulnerable;
+  String choiceTitle = '', nightEvent = '';
+  double _spawnIn = 0, _spawnDuration = 0, _protection = 0;
+  int _remaining = 0, _totalWave = 0, _nightKills = 0, _combo = 0;
+  bool _bossPending = false, _emergencyUsed = false;
+  int _pendingLevels = 0;
+  String _prompt = '';
+  List<Cell> _path = [];
+  Cell? _lastSeen;
+  final _known = <Cell>{};
+  final _used = <Cell, int>{};
+  final _field = FlowField(16);
+  bool _fieldDirty = true;
+  final _enemies = GridIndex<Unit>();
+  final _buildings = <Cell, Structure>{};
+  final _allies = <Unit>[];
+  double _homeX = 0, _homeY = 0, _depth = 0;
+  int _room = 0;
+  double _hazardIn = 0, _hazardX = 0, _hazardY = 0;
+  bool _hazardArmed = false;
+  int get room => _room;
+  String _interior = '';
+  int _layout = 0;
+  bool _cleared = false;
+  List<Unit> _outside = [];
+  List<Shot> _outsideShots = [];
+  List<Cell> _outsidePortals = [];
+  final Set<Cell> _looted = {};
+  double _introTime = 0;
+  String announcement = '';
+  bool get showingBoss => _introTime > 0 && announcement.isNotEmpty;
+  void skipAnnouncement() {
+    _introTime = 0;
+    announcement = '';
+  }
+
+  Simulation({required this.seed, required this.difficulty}) {
+    if (difficulty == 'Aprendiz') {
+      altarHp = altarMax = 1400;
+      resources.updateAll((_, v) => (v * 1.4).ceil());
+    } else if (difficulty == 'Pesadilla') {
+      altarHp = altarMax = 800;
+      resources.updateAll((_, v) => (v * .8).ceil());
+    }
+    _reveal();
+    _reindex();
+  }
+
+  factory Simulation.fromJson(Data json) => _restore(json);
+  Data toJson() => _save();
+  double _mod(String key) => (extra[key] as num? ?? 0).toDouble();
+  double get _danger => switch (difficulty) {
+    'Aprendiz' => .66,
+    'Héroe' => 1.05,
+    'Pesadilla' => 1.54,
+    'Caos' => .72 + hashCell(day, 5, seed) % 115 / 100,
+    _ => 1,
+  };
+  int _roll(int limit) {
+    if (inDungeon) {
+      _insideRng = (_insideRng * 1664525 + 1013904223) & 0x7fffffff;
+      return (_insideRng >> 6) % limit;
+    }
+    _rng = (_rng * 1664525 + 1013904223) & 0x7fffffff;
+    return (_rng >> 6) % limit;
+  }
+
+  bool get _locked => over || choices.isNotEmpty || respawn > 0;
+  int get _daysCleared => day - 1;
+  int get nightsSurvived => _daysCleared;
+  void _reindex() {
+    _buildings.clear();
+    if (!inDungeon) {
+      for (final s in structures) {
+        if (s.hp > 0) _buildings[(s.x, s.y)] = s;
+      }
+    }
+    _enemies.clear();
+    _allies.clear();
+    for (final u in units) {
+      if (u.hp <= 0) continue;
+      if (u.friendly) {
+        _allies.add(u);
+      } else {
+        _enemies.add(u.x, u.y, u);
+      }
+    }
+  }
+
+  void step(double dt) {
+    if (dt <= 0 || !dt.isFinite || over || choices.isNotEmpty) return;
+    // UI calls at 30 Hz. Substeps also keep direct headless use stable.
+    while (dt > 1e-9 && !over && choices.isEmpty) {
+      final slice = math.min(dt, 1 / 30);
+      dt -= slice;
+      _tick(slice);
+    }
+  }
+
+  void _tick(double dt) {
+    if (altarHp <= 0) {
+      _defeat();
+      return;
+    }
+    if (showingBoss) {
+      _introTime -= dt;
+      if (_introTime <= 0) skipAnnouncement();
+      return;
+    }
+    elapsed += dt;
+    _messageTime -= dt;
+    if (_messageTime <= 0) _message = '';
+    for (var i = 0; i < cooldowns.length; i++) {
+      cooldowns[i] = math.max(0, cooldowns[i] - dt);
+    }
+    _heroCooldown -= dt;
+    _guardCooldown -= dt;
+    _invulnerable = math.max(0, _invulnerable - dt);
+    guard = math.max(0, guard - dt);
+    if (respawn > 0) {
+      respawn = math.max(0, respawn - dt);
+      if (respawn == 0) {
+        hp = maxHp / 2;
+        _invulnerable = 4;
+        _placeAtBase();
+        message = 'La llama te devuelve a la vida.';
+      }
+    } else {
+      energy = math.min(maxEnergy, energy + dt * (3.6 + 2 * _power('Esencia')));
+      final regen = (!inDungeon && x * x + y * y < 8)
+          ? ((difficulty == 'Aprendiz' ? 3.6 : 2.4) +
+                math.max(0, affinity) * .03)
+          : 0;
+      hp = math.min(maxHp, hp + dt * (regen + _mod('regen')));
+      final wasInside = inDungeon;
+      _walk(dt);
+      if (wasInside != inDungeon || choices.isNotEmpty) return;
+    }
+    for (final s in shots) {
+      s.life -= dt;
+    }
+    shots.removeWhere((s) => s.life <= 0);
+    if (!inDungeon) {
+      _protection = math.max(0, _protection - dt);
+      _advanceClock(dt);
+    }
+    _reindex();
+    if (respawn <= 0) _attack();
+    if (!inDungeon) _towers(dt);
+    for (final pet in _allies) {
+      _petTick(pet, dt);
+    }
+    final count = units.length;
+    bool wallLost = false;
+    for (int i = 0; i < count; i++) {
+      final u = units[i];
+      if (u.friendly || u.hp <= 0) continue;
+      _enemyTick(u, dt);
+      if (altarHp <= 0) {
+        _defeat();
+        return;
+      }
+      if (choices.isNotEmpty || respawn > 0 && inDungeon) break;
+    }
+    if (!inDungeon) {
+      for (final s in structures) {
+        if (s.hp <= 0) wallLost = true;
+      }
+      if (wallLost) {
+        structures.removeWhere((s) => s.hp <= 0);
+        _fieldDirty = true;
+      }
+    }
+    units.removeWhere((u) => u.hp <= 0);
+    if (inDungeon) {
+      if (choices.isEmpty) _dungeonHazard(dt);
+      if (respawn > 0) {
+        _leave();
+        _placeAtBase();
+      } else if (!_cleared && !units.any((u) => !u.friendly)) {
+        _cleared = true;
+        message = 'Sala despejada. Elige un portal o sal por el sur.';
+      }
+    } else if (night &&
+        _remaining == 0 &&
+        !_bossPending &&
+        !units.any((u) => !u.friendly && !u.guardian) &&
+        choices.isEmpty) {
+      _dawn();
+    }
+    if (choices.isEmpty) _offer();
+  }
+
+  void _defeat() {
+    over = true;
+    altarHp = 0;
+    _halt();
+    choices.clear();
+    message = 'El altar ha caído.';
+  }
+}

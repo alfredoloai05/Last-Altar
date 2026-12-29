@@ -1,0 +1,115 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:last_altar/main.dart';
+import 'package:last_altar/data/archive.dart';
+import 'package:last_altar/ui/hud.dart';
+import 'package:last_altar/ui/journal.dart';
+import 'package:last_altar/ui/market.dart';
+import 'package:last_altar/game/simulation.dart';
+import 'package:material_ui/material_ui.dart' hide Simulation;
+
+Future<void> pumpUntil(WidgetTester t, Finder findIt) async {
+  for (var i = 0; i < 60; i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 15)),
+    );
+    await t.pump(const Duration(milliseconds: 30));
+    if (findIt.evaluate().isNotEmpty) return;
+  }
+  expect(findIt, findsOneWidget);
+}
+
+// Keep widget tests on the Flutter test clock. Database tests exercise the
+// same serialization contract against SQLite and compressed world files.
+class _Memory extends Fake implements Archive {
+  @override
+  final slots = <int, Data>{};
+  @override
+  final settings = <String, dynamic>{};
+  @override
+  Data totals([Data? plus]) => {'bestiary': <String>[]};
+  @override
+  Future<void> save(int slot, Simulation s) async {
+    if (s.over) {
+      slots.remove(slot);
+    } else {
+      slots[slot] = s.toJson();
+    }
+  }
+
+  @override
+  Future<Simulation> load(int slot) async => Simulation.fromJson(slots[slot]!);
+}
+
+void main() {
+  testWidgets('Campaña, pausa de sistema, guardado y regreso', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(640, 320);
+    addTearDown(t.view.reset);
+    final a = _Memory();
+    await t.pumpWidget(
+      MaterialApp(home: Scaffold(body: Realm(a, audio: false))),
+    );
+    await t.pump();
+    Future<void> tap(String label) async {
+      await t.tap(find.text(label).first);
+      await t.pump(const Duration(milliseconds: 50));
+    }
+
+    await tap('Ajustes');
+    expect(find.text('Calidad adaptativa'), findsOneWidget);
+    await t.tap(find.byTooltip('Volver'));
+    await t.pump();
+    await tap('Legado');
+    expect(find.text('Bestiario'), findsWidgets);
+    await t.tap(find.byTooltip('Volver'));
+    await t.pump();
+    await tap('Nueva campaña');
+    await tap('Crear');
+    await t.tap(find.byTooltip('Piel siguiente'));
+    await t.pump();
+    await tap('Encender la llama');
+    await pumpUntil(t, find.byType(Journal));
+    await t.tap(find.byTooltip('Cerrar diario'));
+    await t.pump();
+    final sim = t.widget<GameHud>(find.byType(GameHud)).sim;
+    expect(sim.extra['skin'], 2);
+    await t.pump(const Duration(milliseconds: 160));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(sim.elapsed, greaterThan(0));
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await t.pump();
+    expect(find.text('Reanudar'), findsOneWidget);
+    final time = sim.elapsed;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pump(const Duration(seconds: 3));
+    expect(sim.elapsed, time);
+    await tap('Guardar y salir');
+    await pumpUntil(t, find.text('Campañas'));
+    await tap('Continuar');
+    await pumpUntil(t, find.byType(GameHud));
+    expect(t.widget<GameHud>(find.byType(GameHud)).sim.extra['skin'], 2);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pumpWidget(const SizedBox.shrink());
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('El mercado y las ofrendas aplican el intercambio una sola vez', (
+    t,
+  ) async {
+    final s = Simulation(seed: 5, difficulty: 'Héroe');
+    Widget show(bool sacrifices) =>
+        MaterialApp(home: Scaffold(body: Market(s, sacrifices, () {})));
+    await t.pumpWidget(show(false));
+    await t.tap(find.textContaining(' de oro').first);
+    await t.pump();
+    expect(s.resources['gold'], lessThan(30));
+    await t.pumpWidget(show(true));
+    await t.tap(find.text('Ofrecer').first);
+    await t.pump();
+    expect(s.maxHp, 120);
+    await t.tap(find.text('Confirmar'));
+    await t.pump();
+    expect(s.maxHp, 108);
+    expect(s.affinity, -12);
+  });
+}

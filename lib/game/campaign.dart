@@ -1,0 +1,312 @@
+part of 'simulation.dart';
+
+const _branches = <String, String>{
+  'Furia': 'Guerrero · +3 al daño directo',
+  'Égida': 'Guerrero · reduce daño y mejora el bloqueo',
+  'Centella': 'Hechicero · potencia el rayo',
+  'Esencia': 'Hechicero · +2 de energía por segundo',
+  'Bastión': 'Ingeniero · refuerza el daño de las torres',
+  'Artesano': 'Ingeniero · reduce los costes',
+  'Aurora': 'Divinidad · potencia el bálsamo',
+  'Halo': 'Divinidad · protege el altar',
+  'Drenaje': 'Corrupción · absorbe vida al golpear',
+  'Abismo': 'Corrupción · el golpe maldito atraviesa a un enemigo',
+  'Manada': 'Domador · aumenta el daño de los compañeros',
+  'Galope': 'Domador · mejora la velocidad de movimiento',
+};
+
+extension Campaign on Simulation {
+  Map<String, String> get skillsMetadata => _branches;
+  List<String> get _skills => (extra['learned'] as List).cast<String>();
+  int _power(String name) => _skills.where((n) => n == name).length;
+  void gain(String resource, int amount) {
+    if (amount <= 0) return;
+    resources[resource] = (resources[resource] ?? 0) + amount;
+    extra['loot'] = (extra['loot'] ?? 0) + amount;
+  }
+
+  bool _pay(Map<String, int> price) {
+    if (!price.entries.every((e) => (resources[e.key] ?? 0) >= e.value)) {
+      message = 'Faltan materiales para esta acción.';
+      return false;
+    }
+    for (final e in price.entries) {
+      resources[e.key] = resources[e.key]! - e.value;
+    }
+    return true;
+  }
+
+  void changeAffinity(int delta) {
+    if (affinity.abs() < 100) affinity = (affinity + delta).clamp(-100, 100);
+  }
+
+  void gainXp(int value) {
+    if (value <= 0 || over) return;
+    xp += value;
+    while (xp >= xpNext) {
+      xp -= xpNext;
+      level++;
+      _pendingLevels++;
+    }
+    _offer();
+  }
+
+  void _offer() {
+    if (_pendingLevels <= 0 || choices.isNotEmpty || over || respawn > 0)
+      return;
+    final pool = _branches.keys.where((s) {
+      if ((s == 'Drenaje' || s == 'Abismo') && affinity > 0) return false;
+      if ((s == 'Aurora' || s == 'Halo') && affinity < 0) return false;
+      return true;
+    }).toList();
+    _pendingLevels--;
+    _prompt = 'skill';
+    choiceTitle = 'Elige una habilidad';
+    choices = List.generate(3, (_) {
+      final s = pool.removeAt(_roll(pool.length));
+      return '$s · ${_branches[s]}';
+    });
+  }
+
+  void choose(int index) {
+    if (over || index < 0 || index >= choices.length) return;
+    final label = choices[index];
+    choices = [];
+    switch (_prompt) {
+      case 'skill':
+        final name = label.split(' · ').first;
+        _skills.add(name);
+        message = '$name · rango ${_power(name)}';
+      case 'death':
+        if (index == 0 && sacrificeSkill()) {
+          _invulnerable = 2;
+          hp = maxHp * .4;
+          message = 'Una habilidad por tu vida.';
+        } else {
+          _die();
+          if (inDungeon) {
+            _leave();
+            _placeAtBase();
+          }
+        }
+      case 'dawn':
+        final amount = 15 + 2 * day;
+        if (label.startsWith('Provisiones')) {
+          gain('wood', amount);
+          gain('stone', amount);
+        } else if (label.startsWith('Hierro')) {
+          gain('iron', 10 + day);
+          gain('gold', amount);
+        } else if (label.startsWith('Cristales')) {
+          gain('crystal', 6);
+          gain('herb', 6);
+        } else if (label.startsWith('Llama')) {
+          altarHp = math.min(altarMax, altarHp + altarMax * .18);
+          gain('divine', 2);
+        } else {
+          gain('gold', amount * 2);
+          gain('void', 2);
+        }
+        message = 'Comienza el día $day.';
+    }
+    choiceTitle = '';
+    _prompt = '';
+    _offer();
+  }
+
+  bool sacrificeSkill() {
+    if (_skills.isEmpty) return false;
+    _skills.removeLast();
+    return true;
+  }
+
+  void skipDay() {
+    if (_locked || night || inDungeon) return;
+    _sunset();
+  }
+
+  void _sunset() {
+    night = true;
+    _nightKills = 0;
+    _emergencyUsed = false;
+    nightEvent = day % 50 == 0
+        ? 'Eclipse'
+        : (difficulty == 'Caos' || day % 4 == 0)
+        ? const ['Luna de sangre', 'Niebla', 'Frenesí', 'Fractura'][_roll(4)]
+        : '';
+    phaseLeft = math.min(380, 50.0 + day * 3);
+    if (nightEvent == 'Eclipse') phaseLeft *= 1.6;
+    _remaining = _totalWave = math.max(
+      6,
+      ((10 + day * 3) * _danger * (nightEvent == 'Luna de sangre' ? 1.38 : 1))
+          .round(),
+    );
+    _spawnIn = .6;
+    _spawnDuration = phaseLeft * .82;
+    _bossPending = day % 5 == 0;
+    _portals();
+    message = nightEvent.isEmpty
+        ? 'La noche cae. ¡Defiende el altar!'
+        : 'Noche especial · $nightEvent';
+  }
+
+  void _portals() {
+    portals = [];
+    final count = math.min(
+      5,
+      2 + day ~/ 14 + (nightEvent == 'Fractura' ? 1 : 0),
+    );
+    final angle = _roll(360) * math.pi / 180;
+    for (int i = 0; i < count; i++) {
+      final theta = angle + i * 2 * math.pi / count;
+      portals.add((
+        (math.cos(theta) * 11).round(),
+        (math.sin(theta) * 11).round(),
+      ));
+    }
+  }
+
+  void _advanceClock(double dt) {
+    phaseLeft = math.max(0, phaseLeft - dt);
+    if (!night) {
+      if (phaseLeft <= 0) _sunset();
+      return;
+    }
+    if (_bossPending && _remaining <= _totalWave ~/ 3) {
+      summonBoss();
+      _bossPending = false;
+    }
+    if (_remaining == 0) return;
+    _spawnIn -= dt;
+    if (_spawnIn > 0) return;
+    // Limit the number issued in one frame. More attackers can still arrive
+    // as the night progresses. A new path is chosen at each wave boundary.
+    final burst = math.min(math.min(12, 1 + day ~/ 12), _remaining);
+    final period = math.max(1, _totalWave ~/ 3);
+    for (int i = 0; i < burst; i++) {
+      if (_remaining != _totalWave && _remaining % period == 0) _portals();
+      final wave = (_totalWave - _remaining) ~/ period;
+      final p = portals[_roll(portals.length)];
+      final available = [
+        'skeleton',
+        'skeleton',
+        'runner',
+        if (day >= 2) 'archer',
+        if (day >= 3) 'harpy',
+        if (day >= 4) 'golem',
+        if (day >= 5) 'healer',
+        if (day >= 6) 'ram',
+        if (day >= 7) 'warlock',
+        if (day >= 8) 'bomber',
+        if (day >= 9) 'sapper',
+        if (day >= 11) 'summoner',
+      ];
+      if (day >= 4) {
+        if (structures.where((s) => s.trap).length >= 3)
+          available.add('sapper');
+        if (structures.where((s) => s.type == 'wall').length >= 4)
+          available.add('ram');
+        if (structures.where((s) => s.type == 'poison').length >= 3)
+          available.add('harpy');
+      }
+      _spawn(
+        available[_roll(available.length)],
+        p.$1 + .1 * _roll(5),
+        p.$2 + .1 * _roll(5),
+        rank: day,
+        wave: wave,
+      );
+      _remaining--;
+    }
+    _spawnIn += _spawnDuration * burst / _totalWave;
+  }
+
+  void _dawn() {
+    night = false;
+    day++;
+    nightEvent = '';
+    portals = [];
+    phaseLeft = math.min(600, 150.0 + day * 6);
+    if (respawn <= 0) hp = math.min(maxHp, hp + maxHp * .25);
+    altarHp = math.min(altarMax, altarHp + altarMax * .10);
+    gain('gold', 5 + _nightKills ~/ 2);
+    gain('stone', _nightKills ~/ 4);
+    _prompt = 'dawn';
+    choiceTitle = 'Recompensa del alba';
+    final options = [
+      'Provisiones · madera y piedra',
+      'Hierro y monedas',
+      'Cristales y hierbas',
+      'Llama · repara el altar',
+      'Oro y fragmentos del Vacío',
+    ];
+    choices = List.generate(3, (_) => options.removeAt(_roll(options.length)));
+  }
+
+  Unit _spawn(
+    String type,
+    double px,
+    double py, {
+    required int rank,
+    int wave = 0,
+    bool boss = false,
+  }) {
+    final mult = switch (type) {
+      'golem' => 2.15,
+      'ram' => 1.65,
+      'runner' => .66,
+      'harpy' => .72,
+      'summoner' => 1.24,
+      'bomber' => .72,
+      'healer' => .8,
+      'minotaur' => 6.0,
+      'hydra' => 7.5,
+      'medusa' => 9.0,
+      'hades' => 11.0,
+      'titan' => 14.0,
+      'abyss' => 17.0,
+      _ => 1.0,
+    };
+    final health =
+        (31 + rank * 3.5) * mult * (1 + wave * .1) * (.6 + _danger * .4);
+    final u = Unit(type, px, py, health, boss: boss, rank: rank);
+    units.add(u);
+    final seen = extra['bestiary'] as List;
+    if (!seen.contains(type)) seen.add(type);
+    return u;
+  }
+
+  void summonVoid() {
+    if (over || inDungeon || bossAlive) return;
+    final u = _spawn('abyss', 9, 0, rank: day, boss: true);
+    announcement = 'Se manifiesta el ${u.title}';
+    _introTime = 2.8;
+  }
+
+  void summonBoss() {
+    if (over || bossAlive) return;
+    final type = day % 100 == 0
+        ? 'titan'
+        : day % 50 == 0
+        ? 'hades'
+        : day % 25 == 0
+        ? 'medusa'
+        : day % 10 == 0
+        ? 'hydra'
+        : 'minotaur';
+    final Cell p = inDungeon
+        ? (0, -3)
+        : portals.isEmpty
+        ? (9, 0)
+        : portals.first;
+    final u = _spawn(
+      type,
+      p.$1.toDouble(),
+      p.$2.toDouble(),
+      rank: day,
+      boss: true,
+    );
+    announcement = 'Se acerca ${u.title}';
+    _introTime = 2.8;
+  }
+}

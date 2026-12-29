@@ -1,0 +1,241 @@
+part of 'simulation.dart';
+
+extension Enemies on Simulation {
+  bool _bossAction(Unit u, double dt) {
+    if (u.wind > 0) {
+      u.wind -= dt;
+      if (u.wind <= 0) {
+        final damage = _damage(u);
+        _areaStrike(u, u.tx, u.ty, 2, damage * 2.3);
+        switch (u.type) {
+          case 'minotaur':
+            u.x = u.tx;
+            u.y = u.ty;
+          case 'hydra':
+            u.hp = math.min(u.maxHp, u.hp + u.maxHp * .045);
+          case 'medusa':
+            if (dist2(x, y, u.tx, u.ty) < 4) energy = math.max(0, energy - 32);
+          case 'hades':
+            if (units.length < 1000) _spawn('warlock', u.x, u.y, rank: u.rank);
+          case 'abyss':
+            if (dist2(x, y, u.tx, u.ty) <= 4) {
+              energy = math.max(0, energy - 22);
+              ultimate = math.max(0, ultimate - 15);
+            }
+            _areaStrike(u, u.x, u.y, 2, damage);
+          case 'titan':
+            _areaStrike(u, u.x, u.y, 2, damage);
+        }
+        u.special = u.enraged ? 2.6 : 5;
+      }
+      return true;
+    }
+    if (u.special > 0) return false;
+    final heroInRange = respawn <= 0 && dist2(x, y, u.x, u.y) < 64;
+    final towardHero =
+        inDungeon || u.guardian || heroInRange && u.pattern.isEven;
+    if (!towardHero && dist2(0, 0, u.x, u.y) > 49) return false;
+    u.tx = towardHero ? x : 0;
+    u.ty = towardHero ? y : 0;
+    u.pattern++;
+    u.wind = u.enraged ? .9 : 1.5;
+    u.state = 'charge';
+    shots.add(Shot('warn', u.x, u.y, u.tx, u.ty, u.wind));
+    return true;
+  }
+
+  bool _support(Unit u) {
+    if (u.special > 0 || u.boss) return false;
+    if (u.type == 'summoner') {
+      if (u.pattern < 4 && units.length < 1000) {
+        _spawn('skeleton', u.x, u.y, rank: math.max(1, u.rank ~/ 2));
+        u.pattern++;
+        u.special = 6;
+        shots.add(Shot('void', u.x, u.y, u.x, u.y));
+        return true;
+      }
+      return false;
+    }
+    if (u.type == 'healer') {
+      Unit? target;
+      for (final v in _enemies.around(u.x, u.y, 4.5)) {
+        if (v == u ||
+            v.hp <= 0 ||
+            v.hp >= v.maxHp ||
+            dist2(v.x, v.y, u.x, u.y) > 20.25)
+          continue;
+        if (target == null || v.hp / v.maxHp < target.hp / target.maxHp)
+          target = v;
+      }
+      if (target != null) {
+        target.hp = math.min(target.maxHp, target.hp + 11 + u.rank * 1.6);
+        shots.add(Shot('heal', u.x, u.y, target.x, target.y));
+        u.special = 2.5;
+        u.state = 'heal';
+        return true;
+      }
+      u.special = .6;
+    }
+    if (u.hp < u.maxHp * .25 &&
+        u.type != 'bomber' &&
+        u.type != 'healer' &&
+        u.pattern == 0) {
+      u.special = 1.2;
+      for (final v in _enemies.around(u.x, u.y, 5)) {
+        if (v.type != 'healer' || v.hp <= 0 || dist2(v.x, v.y, u.x, u.y) > 25)
+          continue;
+        u.pattern++;
+        u.state = 'retreat';
+        u.tx = v.x;
+        u.ty = v.y;
+        u.special = 1.7;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Structure _siegeTarget(Unit u) {
+    Structure best = _altar;
+    double limit = u.type == 'sapper' ? 64 : 36;
+    for (final s in structures) {
+      if (s.hp <= 0 || s == _altar) continue;
+      if (u.type == 'sapper' && !s.factory) continue;
+      if (u.type == 'ram' && (s.trap || s.factory)) continue;
+      final score = dist2(s.x, s.y, u.x, u.y) * (.55 + .45 * s.hp / s.maxHp);
+      if (score < limit) {
+        best = s;
+        limit = score;
+      }
+    }
+    return best;
+  }
+
+  void _enemyTick(Unit u, double dt) {
+    // A wild guardian protects its own region. Running away ends this
+    // encounter and must never drag an optional boss into the fortress.
+    if (u.guardian && (respawn > 0 || dist2(x, y, u.x, u.y) > 14 * 14)) {
+      u.hp = 0;
+      return;
+    }
+    u.cd -= dt;
+    u.special -= dt;
+    u.slow -= dt;
+    if (u.poison > 0) {
+      u.poison -= dt;
+      _hit(u, dt * (4.5 + .5 * day));
+      if (u.hp <= 0) return;
+    }
+    if (u.boss && _bossAction(u, dt) || _support(u)) return;
+    final speed = switch (u.type) {
+      'runner' => 2.15,
+      'harpy' => 1.74,
+      'golem' => .74,
+      'ram' => .86,
+      'sapper' || 'bomber' => 1.68,
+      _ => 1.23,
+    };
+    final step =
+        dt *
+        speed *
+        (u.slow > 0 ? .38 : 1) *
+        (u.enraged || nightEvent == 'Frenesí' && !inDungeon ? 1.35 : 1);
+    if (u.state == 'retreat' && u.special > 0) {
+      _approach(u, u.tx, u.ty, step);
+      return;
+    }
+    final reach = switch (u.type) {
+      'archer' => 4.4,
+      'warlock' => 3.8,
+      'healer' || 'summoner' => 2.6,
+      'hydra' || 'hades' || 'medusa' => 3.1,
+      _ => 1.12,
+    };
+    final ignoreHero =
+        u.type == 'runner' || u.type == 'ram' || u.type == 'sapper';
+    final siege = u.type == 'sapper' || u.type == 'ram';
+    Structure? target = inDungeon
+        ? null
+        : siege
+        ? _siegeTarget(u)
+        : _altar;
+    Unit? ally;
+    final heroD = dist2(u.x, u.y, x, y);
+    double aggro = ignoreHero ? 0 : math.max(reach * reach, 7.8);
+    if (respawn <= 0 && (heroD <= aggro || inDungeon || u.guardian)) {
+      target = null;
+      aggro = heroD;
+    }
+    if (!ignoreHero || inDungeon) {
+      for (final p in _allies) {
+        if (p.hp <= 0) continue;
+        final d = dist2(u.x, u.y, p.x, p.y);
+        if (d < aggro) {
+          target = null;
+          ally = p;
+          aggro = d;
+        }
+      }
+    }
+    double tx = target?.x.toDouble() ?? ally?.x ?? x;
+    double ty = target?.y.toDouble() ?? ally?.y ?? y;
+    double d2 = dist2(u.x, u.y, tx, ty);
+    if (!inDungeon && !u.flying) {
+      if (target == _altar && d2 > reach * reach) {
+        final next = _field.next((u.x.round(), u.y.round()));
+        if (next != null) {
+          tx = next.$1.toDouble();
+          ty = next.$2.toDouble();
+        }
+      }
+      // Ground units may deliberately breach a weaker or isolated defence.
+      // Ranged enemies can fire over it once within attack range.
+      if (reach < 2 || d2 > reach * reach) {
+        final d = math.max(.01, distance(u.x, u.y, tx, ty));
+        final ahead = (
+          (u.x + (tx - u.x) / d * .63).round(),
+          (u.y + (ty - u.y) / d * .63).round(),
+        );
+        final wall = _buildings[ahead];
+        if (wall != null && wall.hp > 0 && wall != _altar && !wall.trap) {
+          target = wall;
+          ally = null;
+          tx = wall.x.toDouble();
+          ty = wall.y.toDouble();
+          d2 = dist2(u.x, u.y, tx, ty);
+        }
+      }
+    }
+    if (d2 > reach * reach) {
+      u.state = 'advance';
+      _approach(u, tx, ty, step);
+      return;
+    }
+    u.state = 'attack';
+    if (u.cd > 0) return;
+    u.cd = (u.enraged ? .7 : 1.15) * (reach > 2 ? 1.28 : 1);
+    final damage = _damage(u);
+    if (u.type == 'bomber') {
+      _areaStrike(u, u.x, u.y, 1.8, damage);
+      u.hp = 0;
+      return;
+    }
+    if (shots.length < 300) {
+      final element = u.type == 'warlock'
+          ? 'void'
+          : reach > 2
+          ? 'arrow'
+          : 'hit';
+      shots.add(Shot(element, u.x, u.y, tx, ty));
+    }
+    if (target != null) {
+      _harmStructure(target, u, damage * (siege && target != _altar ? 2.5 : 1));
+    } else if (ally != null) {
+      ally.hp -= damage;
+      if (ally.hp <= 0) message = '${ally.title} ha caído en combate.';
+    } else {
+      _harmHero(u, damage);
+      if (u.type == 'warlock') energy = math.max(0, energy - 6);
+    }
+  }
+}

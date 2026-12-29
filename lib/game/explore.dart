@@ -1,0 +1,406 @@
+part of 'simulation.dart';
+
+const _labels = {
+  'wood': 'Madera',
+  'stone': 'Piedra',
+  'herb': 'Hierbas',
+  'crystal': 'Cristales',
+  'iron': 'Hierro',
+};
+const _yields = {'wood': 16, 'stone': 12, 'herb': 5, 'crystal': 4, 'iron': 7};
+const _renew = {
+  'wood': 3,
+  'stone': 5,
+  'herb': 2,
+  'crystal': 9,
+  'iron': 7,
+  'chest': 6,
+  'shrine': 4,
+  'dungeon': 2,
+  'rift': 2,
+};
+
+extension Exploration on Simulation {
+  String terrain(int tx, int ty) {
+    if (inDungeon) {
+      if (tx.abs() > 5 || ty.abs() > 5) return 'rock';
+      if (tx.abs() == 2 && ty.abs() == 2 && hashCell(tx, ty, _layout) % 2 == 0)
+        return 'rock';
+      return 'dungeon';
+    }
+    return _world.tile(tx, ty).land;
+  }
+
+  String feature(int tx, int ty) {
+    final c = (tx, ty);
+    if (inDungeon) {
+      if (c == (0, 4)) return 'exit';
+      if (ty == -4 && tx.abs() == 3 && _room < 3) return 'rift';
+      if (_cleared && !_looted.contains(c) && c == (0, -3)) return 'chest';
+      return '';
+    }
+    if ((_used[c] ?? 0) > day || _buildings.containsKey(c)) return '';
+    return _world.tile(tx, ty).feature;
+  }
+
+  bool revealed(int tx, int ty) => inDungeon || _known.contains((tx, ty));
+  void _reveal() {
+    if (inDungeon) return;
+    final cx = x.round(), cy = y.round();
+    if (_lastSeen == (cx, cy)) return;
+    _lastSeen = (cx, cy);
+    for (var i = -11; i <= 11; i++) {
+      for (var j = -11; j <= 11; j++) {
+        if (i * i + j * j <= 121) _known.add((cx + i, cy + j));
+      }
+    }
+    if (_dx != 0 || _dy != 0)
+      _world.tile(cx + (_dx * 12).round(), cy + (_dy * 12).round());
+  }
+
+  void _halt() {
+    _dx = 0;
+    _dy = 0;
+    targetX = null;
+    targetY = null;
+    _path = [];
+  }
+
+  bool _blocked(Cell c) {
+    final land = terrain(c.$1, c.$2);
+    if (land == 'water' || land == 'rock') return true;
+    final b = _buildings[c];
+    return b != null && !b.trap && b.type != 'gate';
+  }
+
+  void move(double dx, double dy) {
+    if (dx == 0 && dy == 0) {
+      _dx = 0;
+      _dy = 0;
+      return;
+    }
+    if (_locked || !dx.isFinite || !dy.isFinite) return;
+    _halt();
+    final d = math.max(1.0, math.sqrt(dx * dx + dy * dy));
+    _dx = dx / d;
+    _dy = dy / d;
+  }
+
+  void target(double tx, double ty) {
+    if (_locked || !tx.isFinite || !ty.isFinite) return;
+    final goal = (tx.round(), ty.round());
+    if (dist2(x, y, tx, ty) > 80 * 80 || _blocked(goal)) {
+      message = 'No se puede llegar a ese punto.';
+      return;
+    }
+    _halt();
+    final from = (x.round(), y.round());
+    _path = findPath(from, goal, _blocked);
+    if (from != goal && _path.isEmpty) {
+      message = 'Camino bloqueado.';
+      return;
+    }
+    targetX = goal.$1.toDouble();
+    targetY = goal.$2.toDouble();
+    if (_path.isEmpty) _path.add(goal);
+  }
+
+  void _walk(double dt) {
+    if (!moving) return;
+    final speed =
+        (mounted ? 5.5 : 3.25) *
+        (1 + _mod('haste') * .006 + math.min(.65, _power('Galope') * .10));
+    final step = dt * speed;
+    if (_path.isNotEmpty) {
+      final c = _path.first;
+      if (_blocked(c)) {
+        _halt();
+        message = 'Camino bloqueado.';
+        return;
+      }
+      final d = distance(x, y, c.$1, c.$2);
+      if (d <= step) {
+        x = c.$1.toDouble();
+        y = c.$2.toDouble();
+        _path.removeAt(0);
+        _reveal();
+        if (_path.isEmpty) {
+          _halt();
+          _interact(c);
+        }
+        return;
+      }
+      x += (c.$1 - x) * step / d;
+      y += (c.$2 - y) * step / d;
+      _reveal();
+      _world.tile((x + (c.$1 - x) * 12).round(), (y + (c.$2 - y) * 12).round());
+    } else {
+      final nx = x + _dx * step, ny = y + _dy * step;
+      if (!_blocked((nx.round(), y.round()))) x = nx;
+      if (!_blocked((x.round(), ny.round()))) y = ny;
+      _reveal();
+    }
+  }
+
+  void _interact(Cell c) {
+    final kind = feature(c.$1, c.$2);
+    if (kind.isEmpty) return;
+    if (inDungeon) {
+      if (kind == 'exit') {
+        _leave();
+        return;
+      }
+      if (!_cleared) {
+        message = 'Derrota a los guardianes para avanzar.';
+        return;
+      }
+      if (kind == 'rift') {
+        _layout = hashCell(_room, c.$1, _layout);
+        _insideRng = hashCell(_layout, c.$1, _insideRng);
+        _room++;
+        _loadRoom();
+        return;
+      }
+      if (kind == 'chest' && _looted.add(c)) {
+        final bonus = (_depth * .25).floor() + _room;
+        gain('crystal', bonus + 3);
+        gain('gold', 20 + bonus * 4);
+        gain(_interior == 'dungeon' ? 'divine' : 'void', _room);
+        if (_room == 3) {
+          extra['relics'] = (extra['relics'] ?? 0) + 1;
+          message = 'Reliquia del santuario recuperada. Sal por el sur.';
+        } else {
+          message = 'Tesoro de la sala $_room. Elige tu ruta.';
+        }
+      }
+      return;
+    }
+    if (kind == 'village') {
+      extra['village'] = (extra['village'] ?? 0) + 1;
+      message = 'Aldea de los exiliados · abre Comercio.';
+      return;
+    }
+    if (kind == 'dungeon' || kind == 'rift') {
+      _enter(c, kind);
+      return;
+    }
+    _used[c] = day + (_renew[kind] ?? 1);
+    if (kind == 'shrine') {
+      canRide = true;
+      extra['taming'] = (extra['taming'] ?? 0) + 1;
+      message = 'Santuario descubierto · visita Compañeros.';
+      return;
+    }
+    if (kind == 'chest') {
+      gain('gold', 12 + _roll(22));
+      gain('crystal', 2 + _roll(4));
+      gain(_roll(2) == 1 ? 'divine' : 'void', 2);
+      extra['chests'] = (extra['chests'] ?? 0) + 1;
+      message = 'Cofre abierto · oro, cristales y esencia.';
+      final depth = distance(0, 0, x, y);
+      if (!night &&
+          !bossAlive &&
+          depth >= 18 &&
+          hashCell(c.$1, c.$2, seed) % 3 == 0) {
+        final type = depth > 55
+            ? 'medusa'
+            : depth > 32
+            ? 'hydra'
+            : 'minotaur';
+        final boss = _spawn(type, x + 3, y, rank: day + depth ~/ 12, boss: true)
+          ..guardian = true;
+        announcement = 'Guardián del tesoro · ${boss.title}';
+        _introTime = 2.8;
+      }
+      return;
+    }
+    if (_yields.containsKey(kind)) {
+      final yieldMod =
+          1 + _mod('tools') * .18 + math.min(.8, distance(0, 0, x, y) * .012);
+      final amount =
+          (_yields[kind]! * yieldMod * (difficulty == 'Aprendiz' ? 1.4 : .95))
+              .round();
+      gain(kind, amount);
+      final bonus = _roll(100) < 10 + _mod('luck');
+      if (bonus) gain('crystal', 1);
+      message = '${_labels[kind]} +$amount${bonus ? '  ·  Cristal +1' : ''}';
+      gainXp(5);
+    }
+  }
+
+  void returnHome() {
+    if (_locked) return;
+    if (inDungeon) {
+      _leave();
+      return;
+    }
+    if (x * x + y * y <= 4) {
+      message = 'Ya estás junto al altar.';
+      return;
+    }
+    if (!_pay({'crystal': 5})) return;
+    _returnToBase();
+    message = 'Retorno al altar · −5 cristales.';
+  }
+
+  void _placeAtBase() {
+    // A tower can occupy the original spawn tile later in a campaign.
+    for (var radius = 1; radius <= 16; radius++) {
+      for (var i = radius; i >= -radius; i--) {
+        for (var j = radius; j >= -radius; j--) {
+          if (i.abs() != radius && j.abs() != radius) continue;
+          if (_blocked((i, j))) continue;
+          x = i.toDouble();
+          y = j.toDouble();
+          _reveal();
+          return;
+        }
+      }
+    }
+    x = 1;
+    y = 1;
+  }
+
+  void _returnToBase() {
+    _halt();
+    _placeAtBase();
+    for (final u in pets.where((p) => p.active && p.order != 'Permanecer')) {
+      u.x = x;
+      u.y = y;
+    }
+    _reveal();
+  }
+
+  void ride() {
+    if (_locked || inDungeon) return;
+    if (!canRide) {
+      message = 'Visita un santuario para obtener una montura.';
+      return;
+    }
+    mounted = !mounted;
+    message = mounted ? 'Montura · velocidad aumentada' : 'A pie';
+  }
+
+  bool recruit(String type) {
+    if (_locked || inDungeon) return false;
+    final active = pets.where((p) => p.active).length < 3;
+    final life = switch (type) {
+      'lion' => 160,
+      'cerberus' => 185,
+      'eagle' => 88,
+      _ => 120,
+    };
+    final pet =
+        Unit(
+            type,
+            active ? x : 1,
+            active ? y : -1,
+            life + level * 3.0,
+            friendly: true,
+          )
+          ..active = active
+          ..order = active ? 'Seguir' : 'Defender';
+    units.add(pet);
+    message = '${pet.title} se une a tu causa.';
+    return true;
+  }
+
+  void _enter(Cell p, String kind) {
+    _halt();
+    _homeX = x;
+    _homeY = y;
+    _depth = distance(x, y, 0, 0);
+    _interior = kind;
+    _room = 1;
+    _layout = hashCell(p.$1, p.$2, _roll(999999));
+    _used[p] = day + 2;
+    _outside = units.where((u) => !u.friendly || !u.active).toList();
+    units = units.where((u) => u.friendly && u.active).toList();
+    _outsideShots = shots;
+    _outsidePortals = portals;
+    portals = [];
+    inDungeon = true;
+    mounted = false;
+    _loadRoom();
+  }
+
+  void _loadRoom() {
+    _halt();
+    _cleared = false;
+    _hazardIn = 5 + _roll(4).toDouble();
+    _hazardArmed = false;
+    _looted.clear();
+    shots = [];
+    x = 0;
+    y = 3;
+    units.removeWhere((u) => !u.friendly);
+    for (final p in units) {
+      p.x = x;
+      p.y = y;
+    }
+    final rank = _room + (_depth / 8).floor();
+    const types = ['skeleton', 'runner', 'harpy', 'archer', 'golem', 'warlock'];
+    for (int i = 0; i < _room + 1; i++) {
+      _spawn(
+        types[_roll(types.length)],
+        _roll(9) - 4.0,
+        -1.0 - _roll(4),
+        rank: rank,
+      );
+    }
+    if (_room == 3)
+      _spawn(
+        _interior == 'rift' ? 'hydra' : 'minotaur',
+        0,
+        -4,
+        rank: rank,
+        boss: true,
+      );
+    _reindex();
+    message = 'Sala $_room de 3 · El mundo exterior está detenido.';
+  }
+
+  void _dungeonHazard(double dt) {
+    if (_cleared || respawn > 0 || hp <= 0) return;
+    _hazardIn -= dt;
+    if (_hazardIn > 0) return;
+    if (!_hazardArmed) {
+      _hazardX = x;
+      _hazardY = y;
+      _hazardArmed = true;
+      _hazardIn = 1.5;
+      shots.add(Shot('warn', x, y, x, y, _hazardIn));
+      message = 'Trampa ancestral · sal del círculo.';
+      return;
+    }
+    _hazardArmed = false;
+    _hazardIn = 6 + _roll(5).toDouble();
+    shots.add(Shot('fire', _hazardX, _hazardY, _hazardX, _hazardY, .45));
+    if (dist2(x, y, _hazardX, _hazardY) <= 4) {
+      _harmHero(null, (10 + _room * 3 + _depth * .15) * _danger);
+    }
+  }
+
+  void _leave() {
+    _halt();
+    if (!inDungeon) return;
+    inDungeon = false;
+    x = _homeX;
+    y = _homeY;
+    _room = 0;
+    final allies = pets;
+    for (final p in allies) {
+      p.x = x;
+      p.y = y;
+    }
+    units = _outside..addAll(allies);
+    _outside = [];
+    shots = _outsideShots;
+    _outsideShots = [];
+    portals = _outsidePortals;
+    _outsidePortals = [];
+    _reindex();
+    _reveal();
+    message = 'Has vuelto. El tiempo vuelve a correr.';
+  }
+}

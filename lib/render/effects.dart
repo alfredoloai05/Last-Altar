@@ -1,0 +1,286 @@
+part of 'scene.dart';
+
+/// Every light and hit is derived from the current frame or simulation shot.
+/// There are no timers retaining entities after a run ends.
+extension _Effects on AltarScene {
+  void _ring(Canvas c, Offset p, double radius, int color) {
+    c.drawOval(
+      Rect.fromCenter(center: p, width: radius * 2, height: radius),
+      _line
+        ..color = Color(color)
+        ..strokeWidth = 1.25,
+    );
+  }
+
+  void _glow(Canvas c, Offset p, double r, int color) {
+    final shader = _lightPalette.putIfAbsent(
+      color,
+      () => ui.Gradient.radial(Offset.zero, 1, [
+        Color(color),
+        Color(color & 0x00ffffff),
+      ]),
+    );
+    c.save();
+    c.translate(p.dx, p.dy);
+    c.scale(r);
+    c.drawCircle(Offset.zero, 1, _shading..shader = shader);
+    c.restore();
+  }
+
+  void _gem(Canvas c, Offset p, int color) {
+    c.save();
+    c.translate(p.dx, p.dy);
+    c.rotate(math.pi / 4);
+    c.drawRect(
+      const Rect.fromLTWH(-4, -4, 8, 8),
+      _brush..color = const Color(0xee1f2132),
+    );
+    c.drawRect(const Rect.fromLTWH(-3, -3, 6, 6), _brush..color = Color(color));
+    c.drawRect(
+      const Rect.fromLTWH(-2, -2, 2, 2),
+      _brush..color = const Color(0xfffffdc9),
+    );
+    c.restore();
+  }
+
+  void _embers(Canvas c, Offset p, int tone, int count) {
+    for (var i = 0; i < count; i++) {
+      final k = _hash(i, 71);
+      final q = (_t * (.53 + k % 7 * .05) + i * .33) % 1;
+      final x = (k % 19 - 9) * (1 + q) + math.sin(q * 7 + i) * 4;
+      final y = -q * (22 + (k >> 4) % 24);
+      c.drawRect(
+        Rect.fromLTWH(p.dx + x, p.dy + y, 1.5, 1.5 + q * 2),
+        _brush
+          ..color = Color((((1 - q) * 236).round() << 24) | (tone & 0xffffff)),
+      );
+    }
+  }
+
+  void _atmosphere(Canvas c, Rect view) {
+    if (sim.inDungeon) {
+      c.drawRect(view, _brush..color = const Color(0x33120e38));
+      _glow(c, Offset.zero, 170, 0x65f79a38);
+      return;
+    }
+    final altar = _project(0, 0);
+    if (sim.night) {
+      final eclipse = sim.nightEvent == 'Eclipse';
+      c.drawRect(
+        view,
+        _brush..color = Color(eclipse ? 0xad200f45 : 0x9e091a4a),
+      );
+      if (view.inflate(145).contains(altar)) {
+        _glow(
+          c,
+          altar,
+          134 + 5 * math.sin(_t * 6),
+          _tier < 0 ? 0x965f2cba : 0x9fffb730,
+        );
+      }
+      _glow(c, Offset.zero, 84, 0x5e67c1de);
+    } else if (sim.phaseLeft < 23) {
+      final dusk = 1 - (sim.phaseLeft / 23).clamp(0, 1);
+      c.drawRect(
+        view,
+        _brush..color = Color(((dusk * 105).round() << 24) | 0x903737),
+      );
+    }
+  }
+
+  void _finish(Canvas c, Rect view) {
+    if (_particles) {
+      if (!sim.night && !sim.inDungeon) {
+        // Diagonal shafts of sunlight are held in screen space.
+        final drift = math.cos(_t * .24) * 10;
+        for (final stripe in [(0.76, .09), (.87, .02), (.93, .05)]) {
+          final x = view.left + view.width * stripe.$1 + drift;
+          final span = view.width * stripe.$2;
+          final beam = Path()
+            ..moveTo(x, view.top)
+            ..lineTo(x + span, view.top)
+            ..lineTo(x + span - view.height * .65, view.bottom)
+            ..lineTo(x - view.height * .88, view.bottom)
+            ..close();
+          c.drawPath(beam, _brush..color = const Color(0x0ffff6ad));
+        }
+      }
+      for (int i = 0; i < 30; i++) {
+        final k = _hash(i, sim.seed);
+        final y =
+            (k % 500 - _t * (4 + k % 7) - sim.y * 16) % view.height + view.top;
+        final x =
+            (k % 1900 + 13 * math.sin(i + _t * .4) - sim.x * 32) % view.width +
+            view.left;
+        final a = (90 + 70 * math.sin(_t * 2 + i)).round();
+        c.drawRect(
+          Rect.fromLTWH(x, y, 2, 2),
+          _brush
+            ..color = Color((a << 24) | (sim.inDungeon ? 0xff984d : 0xfbf9af)),
+        );
+      }
+    }
+    final opacity = sim.hp / sim.maxHp < .24 && sim.respawn <= 0;
+    c.save();
+    c.translate(view.center.dx, view.center.dy);
+    c.scale(view.width * .72, view.height * .72);
+    final vignette = opacity
+        ? 0xbba81018
+        : sim.inDungeon
+        ? 0xff000220
+        : sim.night
+        ? 0x9f000624
+        : 0x5f0c1026;
+    _shading.shader = _lightPalette.putIfAbsent(
+      vignette,
+      () => ui.Gradient.radial(
+        Offset.zero,
+        1,
+        [Color(vignette & 0xffffff), Color(vignette)],
+        [.42, 1],
+      ),
+    );
+    c.drawRect(const Rect.fromLTWH(-1, -1, 2, 2), _shading);
+    c.restore();
+  }
+
+  void _health(Canvas c, Offset p, double fraction, double width, int tone) {
+    _labels.add(() {
+      final left = p.dx - width / 2;
+      c.drawRect(
+        Rect.fromLTWH(left - 1, p.dy - 1, width + 2, 4),
+        _brush..color = const Color(0xee181527),
+      );
+      c.drawRect(
+        Rect.fromLTWH(left, p.dy, width * fraction.clamp(0, 1), 2),
+        _brush..color = Color(tone),
+      );
+    });
+  }
+
+  void _warning(Canvas c, Shot s) {
+    final p = _project(s.tx, s.ty);
+    const radius = 2 * 32 * math.sqrt2;
+    final f = (1 - s.life / s.total).clamp(0.0, 1.0);
+    final oval = Rect.fromCenter(center: p, width: radius * 2, height: radius);
+    c.drawOval(oval, _brush..color = const Color(0x5cff223d));
+    c.drawOval(
+      oval,
+      _line
+        ..strokeWidth = 2
+        ..color = const Color(0xffff4940),
+    );
+    c.drawArc(
+      oval.deflate(3),
+      -math.pi * .5,
+      f * math.pi * 2,
+      false,
+      _line..color = const Color(0xffffd77e),
+    );
+    _ring(c, p, radius * (1 - f), 0xfffe9067);
+    c.drawRect(
+      Rect.fromLTWH(p.dx - 2, p.dy - 12, 4, 13),
+      _brush..color = const Color(0xffffebbc),
+    );
+    c.drawRect(Rect.fromLTWH(p.dx - 2, p.dy + 3, 4, 4), _brush);
+  }
+
+  void _effect(Canvas c, Shot s, Rect view) {
+    final start = _project(s.x, s.y).translate(0, -19);
+    final end = _project(s.tx, s.ty).translate(0, -17);
+    final bounds = Rect.fromPoints(start, end).inflate(58);
+    if (!view.overlaps(bounds)) return;
+    final color = switch (s.type) {
+      'heal' => 0xff66ffc9,
+      'fire' => 0xffff7536,
+      'void' => 0xffc768ff,
+      'poison' => 0xff94ef63,
+      'ice' => 0xff56e9ff,
+      'divine' => 0xffffd648,
+      'arrow' => 0xfff4ded3,
+      _ => 0xfffff3b8,
+    };
+    final f = (1 - s.life / s.total).clamp(0.0, 1.0);
+    final progress = (f * 1.6).clamp(0.0, 1.0);
+    final delta = end - start;
+    final melee = s.type == 'hit';
+    if (melee) {
+      final arc = Rect.fromCenter(
+        center: end,
+        width: 30 + f * 14,
+        height: 22 + f * 12,
+      );
+      c.drawArc(
+        arc,
+        -2.7 + f * 3,
+        1.95,
+        false,
+        _line
+          ..strokeWidth = 4 * (1 - f)
+          ..color = const Color(0xffffeb9a),
+      );
+    } else if (progress < 1 && delta.distanceSquared > 1) {
+      final magical = s.type != 'arrow';
+      final arc = s.type == 'fire'
+          ? 33.0
+          : s.type == 'arrow'
+          ? 12.0
+          : 0.0;
+      Offset at(double t) =>
+          (start + delta * t).translate(0, -4 * arc * t * (1 - t));
+      final head = at(progress), tail = at(math.max(0, progress - .27));
+      c.drawLine(
+        tail,
+        head,
+        _line
+          ..strokeWidth = magical ? 3 : 1.5
+          ..color = Color(color),
+      );
+      if (magical && _particles) _glow(c, head, 14, color & 0x88ffffff);
+      c.drawCircle(
+        head,
+        magical ? 3 : 1.5,
+        _brush..color = const Color(0xfffffddf),
+      );
+    }
+    if (progress >= 1 || delta.distanceSquared <= 1 || melee) {
+      final a = melee || delta.distanceSquared <= 1
+          ? f
+          : ((f - .625) / .375).clamp(0.0, 1.0);
+      final radius = 3 + a * (melee ? 10 : 17);
+      final ink = Color((color & 0xffffff) | (((1 - a) * 255).round() << 24));
+      if (s.type == 'heal') {
+        final target = end.translate(-1, -12 * a);
+        c.drawRect(
+          Rect.fromLTWH(target.dx, target.dy - 5, 3, 13),
+          _brush..color = ink,
+        );
+        c.drawRect(Rect.fromLTWH(target.dx - 5, target.dy, 13, 3), _brush);
+      } else if (s.type == 'fire' ||
+          s.type == 'void' ||
+          s.type == 'ice' ||
+          s.type == 'divine') {
+        c.drawCircle(
+          end,
+          radius,
+          _line
+            ..color = ink
+            ..strokeWidth = 2.5,
+        );
+      }
+      if (_particles) {
+        for (var i = 0; i < 8; i++) {
+          final ang = math.pi * i * .25;
+          final dir = Offset(math.cos(ang), math.sin(ang));
+          c.drawLine(
+            end + dir * (radius * .55),
+            end + dir * radius,
+            _line
+              ..color = ink
+              ..strokeWidth = 1.45,
+          );
+        }
+      }
+    }
+  }
+}

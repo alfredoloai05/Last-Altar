@@ -1,0 +1,92 @@
+import 'package:material_ui/material_ui.dart' hide Simulation;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:last_altar/domain/workshop.dart';
+import 'package:last_altar/game/simulation.dart';
+import 'package:last_altar/ui/hero_sheet.dart';
+
+Future<void> _open(
+  WidgetTester tester,
+  Simulation sim, {
+  VoidCallback? close,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(620, 320);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: HeroSheet(sim: sim, close: close ?? () {}),
+      ),
+    ),
+  );
+}
+
+Future<void> _tap(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.tap(f);
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('Reparte atributos y muestra rangos y afinidad irreversible', (
+    tester,
+  ) async {
+    final sim = Simulation(seed: 841, difficulty: 'Héroe')
+      ..level = 3
+      ..affinity = 100;
+    sim.extra['learned'] = ['Furia', 'Furia'];
+    final before = sim.maxHp;
+    await _open(tester, sim);
+    await _tap(tester, find.byTooltip('Aumentar Vitalidad'));
+    expect(sim.maxHp, before + 8);
+    expect(Workshop(sim).points, 5);
+    expect(find.text('Destino irreversible'), findsOneWidget);
+    await _tap(tester, find.text('Habilidades'));
+    expect(find.text('Furia · rango 2'), findsOneWidget);
+    expect(find.text('Corrupción · afinidad opuesta'), findsOneWidget);
+    expect(find.text('Domador'), findsOneWidget);
+  });
+  testWidgets('La forja aplica costes y el equipo se repara, mejora y guarda', (
+    tester,
+  ) async {
+    final sim = Simulation(seed: 227, difficulty: 'Aprendiz');
+    sim.gain('iron', 30);
+    sim.gain('gold', 50);
+    final w = Workshop(sim);
+    await _open(tester, sim);
+    await _tap(tester, find.text('Forja'));
+    await _tap(tester, find.text('Mejorar'));
+    expect(w.value('tools'), 1);
+    await _tap(tester, find.text('Fabricar').first);
+    expect(w.equipped(0)?['id'], 1);
+    w.bag.first['life'] = 12;
+    await _tap(tester, find.text('Equipo'));
+    await _tap(tester, find.text('Reparar'));
+    expect(w.bag.first['life'], 100);
+    await _tap(tester, find.text('Mejorar'));
+    expect(w.bag.first['rank'], 1);
+    await _tap(tester, find.text('Quitar'));
+    expect(w.equipped(0), isNull);
+    await _tap(tester, find.text('Equipar'));
+    expect(w.equipped(0), isNotNull);
+    await _tap(tester, find.text('Ampliar mochila +3'));
+    expect(w.space, 9);
+    final after = Workshop(Simulation.fromJson(sim.toJson()));
+    expect(after.space, 9);
+    expect(after.equipped(0)?['rank'], 1);
+  });
+  testWidgets(
+    'Forjar al subir de nivel cierra la ficha para elegir habilidad',
+    (tester) async {
+      final sim = Simulation(seed: 42, difficulty: 'Aprendiz');
+      sim.xp = sim.xpNext - 1;
+      bool closed = false;
+      await _open(tester, sim, close: () => closed = true);
+      await _tap(tester, find.text('Forja'));
+      await _tap(tester, find.text('Fabricar').first);
+      expect(closed, isTrue);
+      expect(sim.choices, hasLength(3));
+    },
+  );
+}

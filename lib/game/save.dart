@@ -1,0 +1,199 @@
+part of 'simulation.dart';
+
+// Campaign snapshots store explored cells and terrain changes, never generated
+// chunks, navigation fields, spatial buckets or other reproducible caches.
+List<List<int>> _cells(Iterable<Cell> values) => [
+  for (final p in values) [p.$1, p.$2],
+];
+List<Cell> _positions(List list) => [
+  for (final c in list) (c[0] as int, c[1] as int),
+];
+List<Unit> _units(List list) => [for (final u in list) Unit.fromJson(u)];
+List<Shot> _shots(List list) => [for (final s in list) Shot.fromJson(s)];
+Data _copy(Data extra) => jsonDecode(jsonEncode(extra)) as Data;
+
+extension Snapshot on Simulation {
+  Data _save() => {
+    'version': 1,
+    'seed': seed,
+    'difficulty': difficulty,
+    'rng': _rng,
+    'insideRng': _insideRng,
+    'day': day,
+    'level': level,
+    'kills': kills,
+    'bosses': bosses,
+    'deaths': deaths,
+    'built': built,
+    'xp': xp,
+    'affinity': affinity,
+    'x': x,
+    'y': y,
+    'hp': hp,
+    'maxHp': maxHp,
+    'energy': energy,
+    'maxEnergy': maxEnergy,
+    'ultimate': ultimate,
+    'phaseLeft': phaseLeft,
+    'respawn': respawn,
+    'elapsed': elapsed,
+    'guard': guard,
+    'night': night,
+    'over': over,
+    'inDungeon': inDungeon,
+    'mounted': mounted,
+    'canRide': canRide,
+    'message': _message,
+    'messageTime': _messageTime,
+    'extra': _copy(extra),
+    'resources': {...resources},
+    'choices': [...choices],
+    'abilities': [...abilities],
+    'cooldowns': [...cooldowns],
+    'units': [for (final u in units) u.toJson()],
+    'structures': [
+      for (final (i, s) in structures.indexed) {...s.toJson(), 'position': i},
+    ],
+    'shots': [for (final s in shots) s.toJson()],
+    'portals': _cells(portals),
+    'targetX': targetX,
+    'targetY': targetY,
+    'heroCooldown': _heroCooldown,
+    'guardCooldown': _guardCooldown,
+    'invulnerable': _invulnerable,
+    'choiceTitle': choiceTitle,
+    'nightEvent': nightEvent,
+    'spawnIn': _spawnIn,
+    'spawnDuration': _spawnDuration,
+    'protection': _protection,
+    'remaining': _remaining,
+    'totalWave': _totalWave,
+    'nightKills': _nightKills,
+    'combo': _combo,
+    'bossPending': _bossPending,
+    'emergencyUsed': _emergencyUsed,
+    'pendingLevels': _pendingLevels,
+    'prompt': _prompt,
+    'path': _cells(_path),
+    'known': _cells(_known),
+    'used': [
+      for (final e in _used.entries) [e.key.$1, e.key.$2, e.value],
+    ],
+    'homeX': _homeX,
+    'homeY': _homeY,
+    'depth': _depth,
+    'room': _room,
+    'interior': _interior,
+    'layout': _layout,
+    'hazardIn': _hazardIn,
+    'hazardArmed': _hazardArmed,
+    'hazardX': _hazardX,
+    'hazardY': _hazardY,
+    'cleared': _cleared,
+    'outside': [for (final u in _outside) u.toJson()],
+    'outsideShots': [for (final s in _outsideShots) s.toJson()],
+    'outsidePortals': _cells(_outsidePortals),
+    'looted': _cells(_looted),
+    'introTime': _introTime,
+    'announcement': announcement,
+  };
+}
+
+Simulation _restore(Data j) {
+  if (j['version'] != 1)
+    throw const FormatException('Versión de campaña incompatible.');
+  // Region files are merged by chunk. Recover original placement order so
+  // towers with the same cooldown resolve target priority deterministically.
+  final buildings = List<Data>.from(j['structures']);
+  if (buildings.isNotEmpty && buildings.first.containsKey('position')) {
+    buildings.sort(
+      (a, b) => (a['position'] as int).compareTo(b['position'] as int),
+    );
+  }
+  final s = Simulation(seed: j['seed'], difficulty: j['difficulty'])
+    .._rng = j['rng']
+    .._insideRng = j['insideRng']
+    ..day = j['day']
+    ..level = j['level']
+    ..kills = j['kills']
+    ..bosses = j['bosses']
+    ..deaths = j['deaths']
+    ..built = j['built']
+    ..xp = j['xp']
+    ..affinity = j['affinity']
+    ..x = j['x']
+    ..y = j['y']
+    ..hp = j['hp']
+    ..maxHp = j['maxHp']
+    ..energy = j['energy']
+    ..maxEnergy = j['maxEnergy']
+    ..ultimate = j['ultimate']
+    ..phaseLeft = j['phaseLeft']
+    ..respawn = j['respawn']
+    ..elapsed = j['elapsed']
+    ..guard = j['guard']
+    ..night = j['night']
+    ..over = j['over']
+    ..inDungeon = j['inDungeon']
+    ..mounted = j['mounted']
+    ..canRide = j['canRide']
+    .._message = j['message']
+    .._messageTime = j['messageTime']
+    ..extra = _copy(j['extra'])
+    ..resources = Map<String, int>.from(j['resources'])
+    ..choices = List<String>.from(j['choices'])
+    ..abilities = List<String>.from(j['abilities'])
+    ..cooldowns = List<double>.from(j['cooldowns'])
+    ..units = _units(j['units'])
+    ..structures = [for (final b in buildings) Structure.fromJson(b)]
+    ..shots = _shots(j['shots'])
+    ..portals = _positions(j['portals'])
+    ..targetX = j['targetX']
+    ..targetY = j['targetY']
+    .._heroCooldown = j['heroCooldown']
+    .._guardCooldown = j['guardCooldown']
+    .._invulnerable = j['invulnerable']
+    ..choiceTitle = j['choiceTitle']
+    ..nightEvent = j['nightEvent']
+    .._spawnIn = j['spawnIn']
+    .._spawnDuration = j['spawnDuration']
+    .._protection = j['protection']
+    .._remaining = j['remaining']
+    .._totalWave = j['totalWave']
+    .._nightKills = j['nightKills']
+    .._combo = j['combo']
+    .._bossPending = j['bossPending']
+    .._emergencyUsed = j['emergencyUsed']
+    .._pendingLevels = j['pendingLevels']
+    .._prompt = j['prompt']
+    .._path = _positions(j['path'])
+    .._homeX = j['homeX']
+    .._homeY = j['homeY']
+    .._depth = j['depth']
+    .._room = j['room']
+    .._interior = j['interior']
+    .._layout = j['layout']
+    .._hazardIn = j['hazardIn'] ?? 0.0
+    .._hazardArmed = j['hazardArmed'] ?? false
+    .._hazardX = j['hazardX'] ?? 0.0
+    .._hazardY = j['hazardY'] ?? 0.0
+    .._cleared = j['cleared']
+    .._outside = _units(j['outside'])
+    .._outsideShots = _shots(j['outsideShots'])
+    .._outsidePortals = _positions(j['outsidePortals'])
+    .._introTime = j['introTime']
+    ..announcement = j['announcement'];
+  if (s.structures.isEmpty || s.structures.first.type != 'altar') {
+    throw const FormatException('Falta el altar de la campaña.');
+  }
+  s._looted.addAll(_positions(j['looted']));
+  s._known
+    ..clear()
+    ..addAll(_positions(j['known']));
+  s._lastSeen = null;
+  for (final c in j['used']) {
+    s._used[(c[0], c[1])] = c[2];
+  }
+  s._reindex();
+  return s;
+}

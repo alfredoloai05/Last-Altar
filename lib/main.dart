@@ -1,0 +1,467 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart' hide Simulation;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'data/archive.dart';
+import 'data/sound.dart';
+import 'domain/story.dart';
+import 'domain/workshop.dart';
+import 'game/simulation.dart';
+import 'render/scene.dart';
+import 'ui/explore.dart';
+import 'ui/hero_sheet.dart';
+import 'ui/hud.dart';
+import 'ui/journal.dart';
+import 'ui/kit.dart';
+import 'ui/market.dart';
+import 'ui/menu.dart';
+
+final archiveProvider = FutureProvider<Archive>((ref) async {
+  final base = await getApplicationSupportDirectory();
+  final db = Archive(Directory('${base.path}/altar'));
+  await db.open();
+  ref.onDispose(db.close);
+  return db;
+});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Myth · Cormorant',
+    ], await rootBundle.loadString('assets/OFL.txt'));
+  });
+  runApp(const ProviderScope(child: LastAltar()));
+}
+
+class LastAltar extends ConsumerWidget {
+  const LastAltar({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final archive = ref.watch(archiveProvider);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'LAST ALTAR',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: gold,
+          brightness: Brightness.dark,
+        ).copyWith(primary: gold),
+        scaffoldBackgroundColor: ink,
+        visualDensity: VisualDensity.compact,
+      ),
+      home: Scaffold(
+        body: archive.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: Rune(
+              'Reintentar abrir las campañas',
+              () => ref.invalidate(archiveProvider),
+            ),
+          ),
+          data: (db) => Realm(db),
+        ),
+      ),
+    );
+  }
+}
+
+class Realm extends StatefulWidget {
+  const Realm(this.db, {super.key, this.audio = true});
+  final Archive db;
+  final bool audio;
+  @override
+  State<Realm> createState() => _RealmState();
+}
+
+class _RealmState extends State<Realm>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  Archive get db => widget.db;
+  late final config = {...db.settings};
+  final sound = Soundscape();
+  Simulation? sim;
+  late Workshop gear;
+  late AltarScene scene;
+  late final Ticker ticker;
+  final pulse = ValueNotifier(0);
+  int slot = 1, rate = 1;
+  String page = 'title';
+  bool busy = false, inactive = false, overlay = false;
+  String? failure;
+  Duration? previous;
+  double carry = 0, draw = 0, refresh = 0, sinceSave = 0, probe = 0;
+  int frames = 0, slow = 0;
+  bool conservative = false;
+  int get fps => config['auto'] == false
+      ? (config['fps'] ?? 60)
+      : conservative
+      ? 30
+      : 60;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    ticker = createTicker(_tick);
+    _music();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ticker.dispose();
+    pulse.dispose();
+    unawaited(sound.close());
+    super.dispose();
+  }
+
+  void _music() {
+    if (!widget.audio) return;
+    sound.enabled = config['fx'] != false;
+    sound.theme(
+      inactive || config['music'] == false
+          ? null
+          : sim?.night == true || sim?.inDungeon == true
+          ? 'siege'
+          : 'dawn',
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    inactive = state != AppLifecycleState.resumed;
+    _music();
+    if (inactive && sim != null) {
+      if (page == 'play') _show('pause');
+      if (!busy) unawaited(_persist());
+    } else if (!inactive) {
+      previous = null;
+      if (sim != null) scene.pauseEngine();
+    }
+  }
+
+  void _profile() {
+    final auto = config['auto'] != false;
+    for (final k in ['shadows', 'particles']) {
+      sim?.extra[k] = auto ? !conservative : config[k] != false;
+    }
+  }
+
+  void _setting(String k, dynamic value) {
+    setState(() => config[k] = value);
+    _profile();
+    _music();
+    db.preferences(config).catchError((Object _) {
+      if (mounted)
+        setState(() => failure = 'No se pudieron guardar los ajustes.');
+    });
+  }
+
+  void _show(String id) {
+    if (page == 'journal' && sim != null) sim!.extra['journalDay'] = sim!.day;
+    if (sim != null) sim!.move(0, 0);
+    setState(() => page = id);
+    if (id == 'play') pulse.value++;
+  }
+
+  void _back() {
+    if (busy) return;
+    switch (page) {
+      case 'title':
+        return;
+      case 'create':
+        _show('slots');
+      case 'play':
+        _show('pause');
+      case 'options':
+        _show(sim == null ? 'title' : 'pause');
+      case 'defeat':
+        _exit();
+      default:
+        _show(sim == null ? 'title' : 'play');
+    }
+  }
+
+  Future<void> _enter(int number, {Simulation? fresh}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      failure = null;
+    });
+    try {
+      final game = fresh ?? await db.load(number);
+      if (!mounted) return;
+      final work = Workshop(game)..refresh();
+      game.extra['savedAt'] = DateTime.now().millisecondsSinceEpoch;
+      if (fresh != null) await db.save(number, game);
+      if (!mounted) return;
+      slot = number;
+      sim = game;
+      gear = work;
+      scene = AltarScene(game)..pauseEngine();
+      rate = 1;
+      overlay = false;
+      carry = 0;
+      draw = 0;
+      refresh = 0;
+      sinceSave = 0;
+      previous = null;
+      _profile();
+      _music();
+      page =
+          game.choices.isEmpty &&
+              !game.night &&
+              !game.inDungeon &&
+              hasNewChapter(game)
+          ? 'journal'
+          : 'play';
+      ticker.start();
+    } catch (e, st) {
+      debugPrint('$e\n$st');
+      failure =
+          'No se pudo abrir la campaña. Revisa el espacio disponible. Se conservaron los datos anteriores.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<bool> _persist() async {
+    final game = sim;
+    if (game == null) return true;
+    try {
+      game.extra['savedAt'] = DateTime.now().millisecondsSinceEpoch;
+      await db.save(slot, game);
+      return true;
+    } catch (e, st) {
+      debugPrint('$e\n$st');
+      if (mounted && sim == game)
+        setState(() {
+          failure = 'No se pudo guardar. Libera espacio y vuelve a intentarlo.';
+          if (page == 'play') page = 'pause';
+        });
+      return false;
+    }
+  }
+
+  Future<void> _exit() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final ok = await _persist();
+    if (!mounted) return;
+    if (ok) {
+      ticker.stop();
+      sim = null;
+      page = 'title';
+      failure = null;
+      _music();
+    }
+    setState(() => busy = false);
+  }
+
+  void _tick(Duration now) {
+    final s = sim;
+    final delta = previous == null
+        ? 0.0
+        : ((now - previous!).inMicroseconds / 1000000).clamp(0.0, .18);
+    previous = now;
+    if (s == null || inactive || busy || page != 'play') return;
+    // Rendering cadence can adapt independently from combat steps.
+    draw += delta;
+    if (draw + 1e-5 >= 1 / fps) {
+      scene.stepEngine(stepTime: draw);
+      draw = max(0.0, draw - 1 / fps).clamp(0.0, 1 / fps);
+    }
+    refresh += delta;
+    if (refresh >= .10) {
+      pulse.value++;
+      refresh -= .10;
+    }
+    if (overlay || s.choices.isNotEmpty) return;
+    if (config['auto'] != false) {
+      probe += delta;
+      frames++;
+      if (probe >= 2) {
+        final observed = frames / probe;
+        slow = observed < 42 ? min(3, slow + 1) : max(0, slow - 1);
+        if (slow >= 2) conservative = true;
+        if (slow == 0 && observed > 54) conservative = false;
+        probe = 0;
+        frames = 0;
+        _profile();
+      }
+    }
+    final beforeNight = s.night, inside = s.inDungeon;
+    final attacks = s.extra['hits'], built = s.built, loot = s.extra['loot'];
+    if (s.bossAlive && rate != 1) setState(() => rate = 1);
+    carry += delta * rate;
+    while (carry >= 1 / 30 && !s.over && s.choices.isEmpty) {
+      s.step(1 / 30);
+      gear.tick();
+      carry -= 1 / 30;
+      if (s.showingBoss || s.bossAlive && rate > 1) {
+        carry = 0;
+        break;
+      }
+    }
+    if (widget.audio) {
+      if (s.built != built) {
+        sound.play('build');
+      } else if (s.extra['hits'] != attacks) {
+        sound.play('cut');
+      } else if (s.extra['loot'] != loot) {
+        sound.play('gain');
+      }
+    }
+    if (s.over) {
+      _show('defeat');
+      unawaited(_persist());
+      return;
+    }
+    final changed = beforeNight != s.night || inside != s.inDungeon;
+    if (changed) _music();
+    sinceSave += delta;
+    if (changed || sinceSave >= 20) {
+      sinceSave = 0;
+      unawaited(_persist());
+    }
+    if (s.choices.isEmpty &&
+        !s.showingBoss &&
+        !s.night &&
+        !s.inDungeon &&
+        s.respawn <= 0 &&
+        hasNewChapter(s))
+      _show('journal');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = sim;
+    final latest = TitleMenu.newest(db);
+    return PopScope(
+      canPop: page == 'title' && !busy,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _back();
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (s == null)
+            Horizon(db.slots[latest])
+          else
+            ExcludeFocus(
+              excluding: page != 'play',
+              child: IgnorePointer(
+                ignoring: page != 'play',
+                child: GameHud(
+                  key: ObjectKey(scene),
+                  sim: s,
+                  scene: scene,
+                  refresh: pulse,
+                  onPanel: _show,
+                  onSpeed: (v) => setState(() => rate = v),
+                  speed: rate,
+                  onPause: (v) => overlay = v,
+                ),
+              ),
+            ),
+          switch (page) {
+            'title' => TitleMenu(db, _show, _enter),
+            'slots' => Slots(db, (n) {
+              slot = n;
+              if (db.slots.containsKey(n)) {
+                _enter(n);
+              } else {
+                _show('create');
+              }
+            }, _back),
+            'create' => ForgeHero(_back, (data, difficulty) {
+              final game = Simulation(
+                seed: Random().nextInt(0x7ffffffe) + 1,
+                difficulty: difficulty,
+              );
+              game.extra.addAll(data);
+              _enter(slot, fresh: game);
+            }),
+            'stats' => Legacy(db.totals(), _back),
+            'options' => Settings(config, _setting, _back),
+            'pause' => Tablet(
+              'Pausa',
+              _back,
+              SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${s!.extra["name"]}   ·   Día ${s.day}   ·   ${s.difficulty}',
+                      style: small,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    Rune('Reanudar', _back, icon: Icons.play_arrow, lit: true),
+                    const SizedBox(height: 8),
+                    Rune(
+                      'Ajustes',
+                      () => _show('options'),
+                      icon: Icons.settings_outlined,
+                    ),
+                    const SizedBox(height: 8),
+                    Rune('Guardar y salir', _exit, icon: Icons.save_outlined),
+                  ],
+                ),
+              ),
+              width: 405,
+            ),
+            'defeat' => Tablet(
+              'El altar ha caído',
+              null,
+              SingleChildScrollView(
+                child: Column(
+                  children: [
+                    Text('${s!.nightsSurvived} noches', style: book(35)),
+                    Text(
+                      '${s.kills} enemigos  ·  ${s.bosses} jefes  ·  ${s.built} obras',
+                      style: small,
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'La última chispa enciende otro universo. Tu historia queda en el legado de los mundos.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              footer: Rune('Volver al menú', _exit, lit: true),
+              width: 510,
+            ),
+            'map' ||
+            'pets' => ExplorePanel(sim: s!, pets: page == 'pets', close: _back),
+            'journal' => Journal(sim: s!, close: _back),
+            'hero' => HeroSheet(sim: s!, close: _back),
+            'trade' || 'rituals' => Market(s!, page == 'rituals', _back),
+            _ => const IgnorePointer(child: SizedBox.shrink()),
+          },
+          if (busy)
+            const ColoredBox(
+              color: Color(0x99081120),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (failure != null)
+            Tablet(
+              'Almacenamiento',
+              () => setState(() => failure = null),
+              Text(failure!),
+              width: 430,
+            ),
+        ],
+      ),
+    );
+  }
+}

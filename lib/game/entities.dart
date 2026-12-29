@@ -1,0 +1,159 @@
+typedef Data = Map<String, dynamic>;
+
+class Unit {
+  String type, order = 'Seguir', state = 'advance';
+  bool active = true, guardian = false, friendly, boss;
+  double x,
+      y,
+      hp,
+      maxHp,
+      cd = 0,
+      slow = 0,
+      poison = 0,
+      dirX = 0,
+      dirY = 1,
+      wind = 0,
+      special = 3,
+      tx = 0,
+      ty = 0;
+  int rank, pattern = 0;
+  Unit(
+    this.type,
+    this.x,
+    this.y,
+    double health, {
+    this.friendly = false,
+    this.boss = false,
+    this.rank = 1,
+  }) : hp = health,
+       maxHp = health;
+  bool get flying => type == 'harpy';
+  bool get enraged => boss && hp < maxHp * .25;
+  String get title => names[type] ?? type;
+  static const names = {
+    'wolf': 'Lobo',
+    'eagle': 'Águila',
+    'lion': 'León',
+    'cerberus': 'Cerbero',
+    'phoenix': 'Fénix',
+    'skeleton': 'Hoplita',
+    'archer': 'Arquero',
+    'harpy': 'Arpía',
+    'golem': 'Guardián',
+    'healer': 'Sacerdote',
+    'warlock': 'Cultista',
+    'ram': 'Demoledor',
+    'sapper': 'Infiltrado',
+    'summoner': 'Invocador',
+    'bomber': 'Explosivo',
+    'runner': 'Sabueso',
+    'hydra': 'Hidra',
+    'titan': 'Cronos',
+    'abyss': 'Vacío Primordial',
+    'minotaur': 'Minotauro',
+    'medusa': 'Medusa',
+    'hades': 'Hades',
+  };
+  Data toJson() => {
+    'type': type,
+    'x': x,
+    'y': y,
+    'hp': hp,
+    'maxHp': maxHp,
+    'friendly': friendly,
+    'boss': boss,
+    'guardian': guardian,
+    'rank': rank,
+    'order': order,
+    'state': state,
+    'active': active,
+    'cd': cd,
+    'slow': slow,
+    'poison': poison,
+    'dx': dirX,
+    'dy': dirY,
+    'wind': wind,
+    'special': special,
+    'tx': tx,
+    'ty': ty,
+    'pattern': pattern,
+  };
+  factory Unit.fromJson(Data j) =>
+      Unit(
+          j['type'],
+          j['x'],
+          j['y'],
+          j['maxHp'],
+          friendly: j['friendly'],
+          boss: j['boss'],
+          rank: j['rank'],
+        )
+        ..hp = j['hp']
+        ..guardian = j['guardian'] ?? false
+        ..order = j['order']
+        ..state = j['state']
+        ..active = j['active']
+        ..cd = j['cd']
+        ..slow = j['slow']
+        ..poison = j['poison']
+        ..dirX = j['dx']
+        ..dirY = j['dy']
+        ..wind = j['wind']
+        ..special = j['special']
+        ..tx = j['tx']
+        ..ty = j['ty']
+        ..pattern = j['pattern'];
+}
+
+class Structure {
+  String type, blessing = '';
+  final int x, y;
+  int level = 1;
+  double hp, maxHp, cd = 0, wear = 0;
+  Structure(this.type, this.x, this.y, double health)
+    : hp = health,
+      maxHp = health;
+  bool get tower =>
+      const {'archer', 'poison', 'catapult', 'divine', 'void'}.contains(type);
+  bool get factory =>
+      const {'sawmill', 'mine', 'quarry', 'garden'}.contains(type);
+  bool get trap => const {'gas', 'spikes', 'frost', 'bomb'}.contains(type);
+  Data toJson() => {
+    'type': type,
+    'x': x,
+    'y': y,
+    'level': level,
+    'hp': hp,
+    'maxHp': maxHp,
+    'cd': cd,
+    'blessing': blessing,
+    'wear': wear,
+  };
+  factory Structure.fromJson(Data j) =>
+      Structure(j['type'], j['x'], j['y'], j['maxHp'])
+        ..hp = j['hp']
+        ..level = j['level']
+        ..cd = j['cd']
+        ..blessing = j['blessing']
+        ..wear = j['wear'];
+}
+
+class Shot {
+  String type;
+  double x, y, tx, ty, life, total;
+  Shot(this.type, this.x, this.y, this.tx, this.ty, [double seconds = .24])
+    : life = seconds,
+      total = seconds;
+  Data toJson() => {
+    'type': type,
+    'x': x,
+    'y': y,
+    'tx': tx,
+    'ty': ty,
+    'total': total,
+    'life': life,
+  };
+  factory Shot.fromJson(Data j) =>
+      Shot(j['type'], j['x'], j['y'], j['tx'], j['ty'], j['total'])
+        ..life = j['life'];
+}

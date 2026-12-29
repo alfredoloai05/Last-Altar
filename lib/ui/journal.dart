@@ -1,0 +1,531 @@
+import 'package:material_ui/material_ui.dart' hide Simulation;
+import '../domain/story.dart';
+import '../game/simulation.dart';
+import '../render/scene.dart';
+
+const _night = Color(0xff101d35);
+const _gold = Color(0xfff4d58a);
+const _ivory = Color(0xfffff4d7);
+const _muted = Color(0xffc0cfdf);
+const _lilac = Color(0xffdeb3fc);
+const _title = TextStyle(
+  fontFamily: 'Myth',
+  color: _gold,
+  fontSize: 24,
+  height: 1.15,
+);
+const _prose = TextStyle(color: _ivory, fontSize: 15, height: 1.38);
+const _small = TextStyle(color: _muted, fontSize: 12, height: 1.25);
+const _line = Color(0x55d9b576);
+
+class Journal extends StatefulWidget {
+  final Simulation sim;
+  final VoidCallback close;
+  const Journal({super.key, required this.sim, required this.close});
+  @override
+  State<Journal> createState() => _JournalState();
+}
+
+class _JournalState extends State<Journal> {
+  Chronicle get book => Chronicle(widget.sim);
+  int tab = 0;
+  Data? result;
+  bool closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The system back gesture can dismiss this panel without visiting _close.
+    // Acknowledging the invitation never consumes the choice itself.
+    book.postpone();
+  }
+
+  void _close() {
+    if (closing) return;
+    closing = true;
+    widget.close();
+  }
+
+  void _commit(Chapter chapter, int i) {
+    if (result != null || closing || !book.choose(chapter.id, i)) return;
+    setState(() => result = book.entries.last);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sim = widget.sim;
+    final current = book.current;
+    final seen = (sim.extra['bestiary'] as List? ?? const [])
+        .whereType<String>()
+        .toList();
+    return Material(
+      color: _night,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/horizon.webp', fit: BoxFit.cover),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xe2050e21), Color(0xf9101d35)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1040),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 1, 6, 1),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.menu_book_outlined,
+                            color: _gold,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              'Diario  ·  Día ${sim.day}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _title.copyWith(fontSize: 18),
+                            ),
+                          ),
+                          if (MediaQuery.sizeOf(context).width > 610)
+                            Text(
+                              sim.affinity == 0
+                                  ? 'Equilibrio'
+                                  : sim.affinity > 0
+                                  ? 'Divinidad  +${sim.affinity}'
+                                  : 'Corrupción  ${sim.affinity}',
+                              style: _small.copyWith(
+                                color: sim.affinity < 0 ? _lilac : _gold,
+                              ),
+                            ),
+                          TextButton(
+                            onPressed: _close,
+                            style: TextButton.styleFrom(
+                              foregroundColor: _ivory,
+                            ),
+                            child: Text(
+                              tab == 0 && current != null && result == null
+                                  ? 'Posponer'
+                                  : 'Volver',
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Cerrar diario',
+                            onPressed: _close,
+                            icon: const Icon(Icons.close, color: _gold),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(color: _line, height: 1),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final narrow = constraints.maxWidth < 620;
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                width: narrow ? 56 : 156,
+                                child: ListView(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  children: [
+                                    _index(
+                                      0,
+                                      Icons.local_fire_department_outlined,
+                                      'Presente',
+                                      narrow,
+                                    ),
+                                    _index(
+                                      1,
+                                      Icons.history_edu_outlined,
+                                      'Crónicas',
+                                      narrow,
+                                    ),
+                                    _index(
+                                      2,
+                                      Icons.pets_outlined,
+                                      'Bestiario',
+                                      narrow,
+                                    ),
+                                    if (!narrow) ...[
+                                      const Divider(
+                                        indent: 12,
+                                        endIndent: 14,
+                                        color: _line,
+                                        height: 24,
+                                      ),
+                                      Center(
+                                        child: Text(
+                                          '${book.entries.length} decisiones',
+                                          style: _small,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: Text(
+                                          '${seen.toSet().length} criaturas vistas',
+                                          style: _small,
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              const VerticalDivider(width: 1, color: _line),
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: narrow ? 12 : 24,
+                                  ),
+                                  child: switch (tab) {
+                                    1 => _history(),
+                                    2 => Bestiary(seen: seen),
+                                    _ => _present(current),
+                                  },
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _index(int index, IconData icon, String text, bool narrow) {
+    final selected = tab == index;
+    final tone = selected ? _gold : _muted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: narrow ? text : null,
+      child: Material(
+        color: selected ? const Color(0x292a8ddd) : Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => tab = index),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  width: 3,
+                  color: selected ? _gold : Colors.transparent,
+                ),
+              ),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: narrow ? 4 : 12,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisAlignment: narrow
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
+              children: [
+                Icon(icon, color: tone, size: 21),
+                if (!narrow) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: _prose.copyWith(color: tone, fontSize: 14),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _present(Chapter? chapter) {
+    final answer = result;
+    if (answer != null) {
+      return ListView(
+        key: const ValueKey('outcome'),
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        children: [
+          Text(answer['title'], style: _title),
+          const SizedBox(height: 12),
+          _answered(answer),
+          const SizedBox(height: 18),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: _night,
+              ),
+              onPressed: _close,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Continuar'),
+            ),
+          ),
+        ],
+      );
+    }
+    if (chapter == null) {
+      final last = book.entries.lastOrNull;
+      final missing =
+          widget.sim.night || widget.sim.inDungeon || widget.sim.bossAlive;
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        children: [
+          Text(book.ending ?? 'La llama sigue encendida', style: _title),
+          const SizedBox(height: 12),
+          Text(
+            book.ending != null
+                ? 'El destino de esta realidad está sellado. Cada nueva noche sigue en tus manos.'
+                : missing
+                ? 'Vuelve al amanecer, fuera de la mazmorra y cuando no haya un jefe activo.'
+                : 'No hay nuevas visiones. Tus decisiones anteriores se conservan en las crónicas.',
+            style: _prose,
+          ),
+          if (last != null) ...[
+            const Divider(color: _line, height: 28),
+            _answered(last),
+          ],
+        ],
+      );
+    }
+    return ListView(
+      key: ValueKey(chapter.id),
+      padding: const EdgeInsets.only(top: 14, bottom: 22),
+      children: [
+        Text(
+          chapter.voice.toUpperCase(),
+          style: _small.copyWith(color: _gold, letterSpacing: 1.4),
+        ),
+        const SizedBox(height: 4),
+        Text(chapter.title, style: _title),
+        const SizedBox(height: 9),
+        Text(chapter.body, style: _prose),
+        const SizedBox(height: 12),
+        for (final pair in chapter.options.indexed)
+          _option(chapter, pair.$1, pair.$2),
+      ],
+    );
+  }
+
+  Widget _option(Chapter chapter, int i, Decision option) {
+    final color = option.affinity < 0
+        ? _lilac
+        : option.affinity > 0
+        ? _gold
+        : _muted;
+    final icon = option.affinity < 0
+        ? Icons.nightlight_outlined
+        : option.affinity > 0
+        ? Icons.wb_sunny_outlined
+        : Icons.diamond_outlined;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Material(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(7),
+          side: const BorderSide(color: _line),
+        ),
+        color: const Color(0xb91a304d),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _commit(chapter, i),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(icon, color: color, size: 20),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.title,
+                        style: _prose.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        option.effect(widget.sim.affinity),
+                        style: _small.copyWith(color: color),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 20, color: _gold),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _answered(Data entry) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        entry['decision'],
+        style: _prose.copyWith(color: _gold, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 5),
+      Text(entry['result'], style: _prose),
+      const SizedBox(height: 8),
+      Text(entry['effect'], style: _small.copyWith(color: _gold)),
+    ],
+  );
+
+  Widget _history() {
+    final items = book.entries.reversed.toList();
+    if (items.isEmpty)
+      return const Center(
+        child: Text('Tus decisiones se registrarán aquí.', style: _prose),
+      );
+    return ListView.builder(
+      padding: const EdgeInsets.only(top: 8, bottom: 20),
+      itemCount: items.length,
+      itemBuilder: (context, i) {
+        final e = items[i];
+        return ExpansionTile(
+          key: PageStorageKey(e['id']),
+          iconColor: _gold,
+          collapsedIconColor: _gold,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 16),
+          title: Text(
+            'Día ${e['day']}  ·  ${e['title']}',
+            style: _prose.copyWith(color: _gold),
+          ),
+          subtitle: Text(e['decision'], style: _small),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(e['voice'], style: _small),
+            const SizedBox(height: 5),
+            Text(e['body'], style: _prose),
+            const Divider(color: _line, height: 16),
+            _answered(e),
+          ],
+        );
+      },
+    );
+  }
+}
+
+const _fieldNotes = {
+  'wolf': 'Compañero de caza. Puede vigilar el altar.',
+  'eagle': 'Compañera alada que patrulla junto a su domador.',
+  'lion': 'Compañero que combate de cerca.',
+  'cerberus': 'Guardián tricéfalo de los santuarios.',
+  'phoenix': 'Criatura alada nacida del fuego.',
+  'skeleton': 'Guerrero de primera línea. Vulnerable al daño divino.',
+  'archer': 'Dispara desde lejos. Acércate para cortarle el paso.',
+  'harpy': 'Vuela sobre los muros. Vulnerable al daño divino.',
+  'golem': 'Resiste flechas y veneno. Usa hielo.',
+  'healer': 'Cura a sus aliados. Vulnerable al Vacío.',
+  'warlock': 'Hechicero que resiste el daño del Vacío.',
+  'ram': 'Asedia las murallas y las defensas.',
+  'sapper': 'Sabotea la producción y desactiva trampas.',
+  'summoner': 'Convoca guerreros durante el asedio.',
+  'bomber': 'Explota al alcanzar su objetivo.',
+  'runner': 'Avanza deprisa hacia el altar.',
+  'hydra': 'Se regenera al atacar. Vulnerable al fuego.',
+  'titan': 'Golpea su objetivo y el suelo bajo sus pies.',
+  'minotaur': 'Carga hasta el punto marcado. Sal del círculo.',
+  'medusa': 'Drena energía en el área marcada.',
+  'hades': 'Invoca cultistas y resiste el fuego.',
+  'abyss': 'Manifestación ancestral. Ataca mientras carga su golpe.',
+};
+
+/// Can occupy a whole scrolling tab or flow inside a longer statistics page.
+class Bestiary extends StatelessWidget {
+  final List<String> seen;
+  const Bestiary({super.key, required this.seen});
+  @override
+  Widget build(BuildContext context) {
+    final known = seen.where(Unit.names.containsKey).toSet();
+    if (known.isEmpty)
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Aún no has descubierto criaturas.', style: _small),
+      );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth.isFinite ? box.maxWidth : 320.0;
+        final count = (width / 245).floor().clamp(1, 4);
+        final cell = (width - 8 * (count - 1)) / count;
+        final list = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final id in known)
+              Container(
+                width: cell,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xb91a304d),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: _line),
+                ),
+                child: Row(
+                  children: [
+                    if (cell > 175) ...[
+                      SizedBox.square(dimension: 50, child: petPortrait(id, 0)),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            Unit.names[id]!,
+                            style: _prose.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _gold,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(_fieldNotes[id] ?? '', style: _small),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        );
+        final padded = Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: list,
+        );
+        return box.hasBoundedHeight
+            ? SingleChildScrollView(child: padded)
+            : padded;
+      },
+    );
+  }
+}
