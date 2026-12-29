@@ -15,7 +15,11 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Pedestal del editor | assets/hero_dais.webp y lib/ui/menu.dart |
 | Enemigos, jefes y monturas | lib/render/creatures.dart |
 | Altar, murallas, torres, trampas y producción | lib/render/buildings.dart |
-| Paisaje, ruinas y objetos del mundo | lib/render/ground.dart y lib/render/ruins.dart |
+| Suelos y niebla de guerra | lib/render/terrain.dart |
+| Costas, calzadas y transiciones entre suelos | lib/render/ground.dart |
+| Vegetación, minerales y acantilados | assets/images/wilds.webp |
+| Ruinas, cofres, santuarios, aldeas y portales | assets/images/relics.webp |
+| Recortes, anclajes, luz y posición de los objetos | lib/render/ruins.dart y lib/render/scene.dart |
 | Ataques, indicadores y partículas | lib/render/effects.dart |
 | Colores y emblemas de Olimpo, Bronce de Ares y Marea de Poseidón | lib/render/livery.dart |
 | Música original del día y del asedio | assets/audio/dawn.mp3 y assets/audio/siege.mp3 |
@@ -24,7 +28,7 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
-La escena genera sprites con primitivas de dibujo, conserva los cuadros reutilizables en un atlas de memoria y los escala sin suavizado. Los fotogramas y variantes del juego se definen en código. No hay que descargar paquetes de imágenes al iniciar la aplicación.
+La escena combina dibujos en código con dos láminas de ilustraciones originales. Flame carga ambas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
 
 ## Cambiar un aspecto
 
@@ -52,3 +56,11 @@ La base usa capas de píxeles de paleta indexada. Un punto representa transparen
 El editor, la ficha y la escena comparten el retrato. El indicador de vida usa la cabeza y el cuello del mismo personaje. La coraza se lee del equipo existente y el color de su gema refleja la rareza. El render toma la fase de ataque de la duración del proyectil y reconoce la recolección para mostrar un hacha o un pico. Estas decisiones visuales no escriben en el inventario ni cambian el daño, los tiempos o el formato de guardado.
 
 Para comprobar diferencias entre aspectos, afinidades y equipo, ejecutar `flutter test --no-pub test/render`. El conjunto incluye pruebas de bordes, actualización de los retratos y estabilidad de la simulación.
+
+### Ambiente y objetos · hito/02
+
+Cada uno de los diez suelos y la niebla tienen ocho variantes. La semilla y las coordenadas de la casilla determinan cuál se muestra. La orilla solo se dibuja si el jugador ya descubrió las dos casillas contiguas. Al construir, la cuadrícula sustituye a los adornos y las transiciones para que se vea el terreno disponible.
+
+Las láminas WebP transparentes miden 1448 × 1086 px y contienen doce piezas cada una. Para cambiar un dibujo, ajusta su recorte en `_Prop`, su ancho y alto en el mundo y la distancia desde la base hasta el punto de apoyo. En árboles inclinados, `dx` alinea el tronco con la casilla. Si una copa tapa al héroe se vuelve translúcida. El toque sobre la copa apunta al recurso. Las ánforas, los restos de columnas y los matorrales decorativos dejan pasar el toque.
+
+El entorno usa luz de día, de noche o de eclipse. Los braseros y portales conservan su luz y las chispas respetan la opción de partículas. La partida espera a que Flame cargue la escena antes de avanzar. Los recursos, el terreno transitable y las recompensas siguen definidos por la simulación.

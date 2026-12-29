@@ -21,149 +21,209 @@ const _temenos = <(int, int), String>{
   (4, 4): 'ruin',
 };
 
-const _ornaments = {'portico', 'stela', 'ruin', 'brazier', 'brush'};
+const _ornaments = {'portico', 'stela', 'ruin', 'brazier', 'brush', 'amphora'};
 
-void _shrub(_Brush b, int x, int y, int v, {int radius = 8}) {
-  final a = v.isEven ? 0x3c6237 : 0x385837;
-  b.oval(x, y, radius + 4, 3, 0x30482a);
-  for (var i = 0; i < 4; i++) {
-    final z = _hash(i, 7, v);
-    final dx = x + z % (radius * 2) - radius;
-    final dy = y - i - 1;
-    b.oval(dx, dy, radius - 1, 4, 0x233b30);
-    b.oval(dx + 1, dy - 1, radius - 2, 3, a);
-    for (var j = 0; j < 18; j++) {
-      final m = _hash(j, z, v);
-      final u = dx + (m >> 4) % (2 * radius) - radius;
-      final k = dy - 5 + m % 6;
-      final color = switch (m % 5) {
-        0 => 0x638333,
-        1 => 0x426938,
-        2 => 0x96a341,
-        3 => 0x294a32,
-        _ => 0x567f33,
-      };
-      b.box(u, k, m % 2 + 1, 1, color);
-      if (m % 23 == 0) b.box(u, k - 1, 2, 2, 0xffc85f);
-    }
-  }
+// Crops in the two 1448 × 1086 source sheets. Foot is the number of pixels
+// below each prop's logical tile centre. The trunk, not the canopy, anchors a
+// tree to its resource. Height and footprint also drive picking and fading.
+enum _Prop {
+  olive(0, Rect.fromLTRB(0, 15, 359, 361), 68, 67, 5, dx: 4),
+  pine(0, Rect.fromLTRB(364, 1, 721, 361), 67, 71, 5, dx: 9),
+  oak(0, Rect.fromLTRB(719, 6, 1092, 362), 70, 67, 5),
+  cypress(0, Rect.fromLTRB(1193, 5, 1344, 361), 32, 76, 4),
+  stone(0, Rect.fromLTRB(0, 384, 352, 676), 38, 27, 5),
+  ore(0, Rect.fromLTRB(373, 399, 721, 674), 43, 33, 6),
+  crystal(0, Rect.fromLTRB(743, 379, 1073, 675), 43, 40, 6),
+  herb(0, Rect.fromLTRB(1101, 400, 1440, 678), 29, 23, 4),
+  cliff(0, Rect.fromLTRB(0, 707, 359, 1086), 69, 64, 12),
+  volcanic(0, Rect.fromLTRB(364, 740, 724, 1045), 67, 57, 10),
+  scrub(0, Rect.fromLTRB(722, 752, 1081, 1031), 25, 17, 4),
+  spectral(0, Rect.fromLTRB(1083, 714, 1448, 1076), 66, 69, 5),
+  portico(1, Rect.fromLTRB(27, 0, 337, 351), 70, 77, 11),
+  column(1, Rect.fromLTRB(439, 0, 653, 359), 32, 57, 5),
+  rubble(1, Rect.fromLTRB(751, 98, 1070, 347), 43, 32, 5),
+  brazier(1, Rect.fromLTRB(1166, 0, 1373, 357), 23, 41, 4),
+  chest(1, Rect.fromLTRB(0, 402, 358, 693), 31, 25, 4),
+  shrine(1, Rect.fromLTRB(384, 367, 680, 709), 51, 59, 7),
+  tomb(1, Rect.fromLTRB(723, 367, 1084, 707), 60, 54, 6),
+  town(1, Rect.fromLTRB(1087, 362, 1448, 694), 68, 59, 8),
+  rift(1, Rect.fromLTRB(30, 722, 318, 1077), 43, 54, 5),
+  exit(1, Rect.fromLTRB(365, 720, 700, 1084), 50, 55, 6),
+  masonry(1, Rect.fromLTRB(735, 725, 1065, 1075), 68, 63, 17),
+  jars(1, Rect.fromLTRB(1087, 752, 1439, 1052), 24, 20, 4);
+
+  const _Prop(this.sheet, this.crop, this.w, this.h, this.foot, {this.dx = 0});
+  final int sheet;
+  final Rect crop;
+  final double w, h, foot, dx;
+
+  static _Prop select(String type, int v, String land) => switch (type) {
+    'wood' when land == 'void' || land == 'hades' => spectral,
+    'wood' when land == 'ash' => oak,
+    'wood' => const [olive, pine, oak, cypress][v],
+    'stone' => stone,
+    'iron' => ore,
+    'herb' => herb,
+    'crystal' => crystal,
+    'rock' => land == 'ash' ? volcanic : cliff,
+    'brush' => scrub,
+    'ruin' => rubble,
+    'stela' => column,
+    'portico' => portico,
+    'brazier' => brazier,
+    'amphora' => jars,
+    'crypt' => masonry,
+    'chest' => chest,
+    'shrine' => shrine,
+    'village' => town,
+    'dungeon' => tomb,
+    'rift' => rift,
+    'exit' => exit,
+    _ => throw ArgumentError.value(
+      type,
+      'type',
+      'Elemento del entorno desconocido',
+    ),
+  };
 }
 
-void _garland(_Brush b, int x, int y, int length, int seed) {
-  for (var i = 0; i < length; i++) {
-    final k = _hash(i, seed);
-    final u = x + (math.sin(i * .37) * 2).round();
-    b.box(u, y + i, 2, 1, 0x324029);
-    if (k % 3 != 0) {
-      b.box(u + k % 5 - 3, y + i - 1, 3, 2, 0x407341);
-      b.box(u + k % 5 - 3, y + i - 1, 2, 1, k % 4 == 0 ? 0xd2c34c : 0x97ae4b);
-    }
+extension _Scenery on AltarScene {
+  // Cache only three light states. Fire and the two portals emit their own
+  // light. Underground rooms have a separate palette and their own torches.
+  int? _moonlight(_Prop prop) {
+    if (sim.inDungeon || !sim.night) return null;
+    final eclipse = sim.nightEvent == 'Eclipse';
+    return switch (prop) {
+      _Prop.brazier || _Prop.rift || _Prop.exit => null,
+      _Prop.shrine ||
+      _Prop.crystal ||
+      _Prop.spectral => eclipse ? 0xffd7bcff : 0xffbbdfff,
+      _ => eclipse ? 0xff996fc2 : 0xff829fce,
+    };
   }
-}
 
-void _relic(_Brush b, String kind, int v, int f) {
-  switch (kind) {
-    case 'brush':
-      _shrub(b, 0, 0, v, radius: 5 + v);
-    case 'brazier':
-      _base(b, 0, 0, 7, 3, _ash);
-      _base(b, 0, -3, 5, 3, _marble);
-      b.box(-2, -27, 4, 23, 0x583b33);
-      b.box(-1, -27, 1, 21, _gold);
-      for (final i in [-25, -20, -10]) b.box(-3, i, 6, 2, _bronze);
-      b.oval(0, -27, 6, 3, _bronze);
-      b.oval(0, -28, 6, 2, _gold);
-      _flame(b, 0, -29, 9, 0, f);
-    case 'ruin':
-    case 'stela':
-    case 'portico':
-      final whole = kind == 'portico', low = kind == 'ruin';
-      _shrub(b, -11, -3, v);
-      _base(b, 0, 0, low ? 13 : 19, 3, 0x988b80);
-      _base(b, 0, -3, low ? 11 : 17, 3, 0xc4bdb3);
-      if (whole) {
-        _column(b, 16, -12, 50);
-        _column(b, -16, 3, 50);
-        for (var i = 0; i < 3; i++) {
-          int x = -24 + i * 16;
-          int y = -46 - i * 8;
-          b.polygon([x, y, x + 16, y - 8, x + 16, y - 17, x, y - 9], 0x796d6d);
-          b.polygon([
-            x,
-            y - 1,
-            x + 15,
-            y - 8,
-            x + 15,
-            y - 15,
-            x,
-            y - 8,
-          ], 0xcbbaa2);
-          b.polygon([
-            x,
-            y - 8,
-            x + 16,
-            y - 16,
-            x + 9,
-            y - 19,
-            x - 7,
-            y - 11,
-          ], 0xf8e6c5);
-          b.stroke(x + 2, y - 4, x + 12, y - 9, _ash);
-          b.stroke(x, y - 2, x + 14, y - 9, _gold);
-          b.stroke(x - 2, y - 10, x + 9, y - 15, 0xfff6ea);
-          if (i == 0)
-            b.polygon([x - 7, y - 11, x, y - 8, x, y, x - 7, y - 3], 0x9a9386);
-        }
-        for (var i = 0; i < 8; i++) {
-          final x = i * 5 - 22, y = -55 - i * 2;
-          _garland(b, x, y, 4 + _hash(i, v) % 17, i);
-        }
-      } else {
-        _column(b, 0, -5, low ? 17 + v * 4 : 47 + v * 4, broken: low || v == 1);
-        _garland(b, -7, low ? -22 : -45, low ? 13 : 29, v + 2);
-      }
-      for (var i = 0; i < 9; i++) {
-        final k = _hash(v, i);
-        final x = k % 42 - 21, y = (k >> 8) % 9 + 1;
-        _base(b, x, y, 2 + k % 5, 3 + k % 3, i.isOdd ? 0xbfb4a4 : 0x8f8784);
-      }
-      _shrub(b, 12, 7, v, radius: 6);
-      _shrub(b, -16, 4, v + 1, radius: 5);
+  // Baking a prop at 2x gives dense leaves a stable silhouette at high zoom.
+  void _paintProp(
+    Canvas c,
+    _Prop prop,
+    Offset p,
+    double opacity, {
+    bool mirror = false,
+    double scale = 1,
+    double rise = 1,
+  }) {
+    final sheets = _landscapes;
+    if (sheets == null) return;
+    final tint = _moonlight(prop);
+    _atlas.stamp(
+      c,
+      (prop, tint, rise),
+      p,
+      (b) {
+        _resample.colorFilter = tint == null
+            ? null
+            : ColorFilter.mode(Color(tint), BlendMode.modulate);
+        b.c.drawImageRect(
+          sheets[prop.sheet],
+          prop.crop,
+          Rect.fromLTWH(
+            -prop.w + prop.dx * 2,
+            (prop.foot - prop.h) * rise * 2,
+            prop.w * 2,
+            ((prop.h - prop.foot) * rise + prop.foot) * 2,
+          ),
+          _resample,
+        );
+      },
+      w: 184,
+      h: 192,
+      foot: 36,
+      scale: scale * .5,
+      alpha: opacity,
+      mirror: mirror,
+    );
   }
-}
 
-/// The room border is solid terrain. Columns, volcanic seams and the torch
-/// fixtures remain attached to their cells at any camera angle.
-void _crypt(_Brush b, int variant, int frame) {
-  final stone = variant.isEven ? 0x555066 : 0x464560;
-  for (var i = 0; i < 4; i++) {
-    _base(b, 0, -8 * i, 32, 8, _mix(stone, _ink, i * .05));
-    for (final m in [true, false]) {
-      b.flip(m, () {
-        for (var j = 3; j < 31; j += 13) {
-          final x = j + i % 2 * 5;
-          b.box(x, 8 - x ~/ 2 - i * 8, 1, 8, 0x2f2d40);
-          b.box(x + 1, 8 - x ~/ 2 - i * 8, 1, 2, 0x7c7586);
+  void _detailLight(
+    Canvas c,
+    _Prop prop,
+    Offset p,
+    int seed,
+    bool portal,
+    double alpha,
+  ) {
+    if (alpha < .8) return;
+    final phase = _t * 3 + seed % 17;
+    final pulse = math.sin(phase);
+    switch (prop) {
+      case _Prop.brazier:
+        final center = p.translate(0, -30);
+        _glow(c, center, (sim.night ? 37 : 20) + pulse * 2, 0x8bff9a35);
+        if (_particles) _embers(c, center, 0xffdd74, 4);
+      case _Prop.tomb:
+        for (final x in [-17.0, 17.0]) {
+          _glow(c, p.translate(x, -12), 10 + pulse * 1.2, 0x9fffac47);
         }
-      });
-    }
-  }
-  _base(b, 0, -32, 32, 2, 0x867386);
-  _base(b, 0, -34, 31, 3, 0x4b4963);
-  _base(b, 0, -37, 23, 2, 0x67607b);
-  if (variant == 0) {
-    _base(b, 0, -39, 12, 3, _bronze);
-    b.oval(0, -43, 12, 5, _gold);
-    b.oval(0, -44, 10, 4, _ink);
-    _flame(b, 0, -43, 15, 0, frame);
-  } else {
-    b.stroke(-12, -7, -7, -8, 0x776f80);
-    b.stroke(-7, -8, -3, 0, 0x242432);
-    b.stroke(-3, 0, 1, 2, 0x393445);
-    if (variant == 3) {
-      b.gem(0, -7, 7, 0x1e1e31);
-      b.gem(0, -7, 4, 0xb780ce);
-      b.gem(0, -7, 2, 0x6f3c8c);
+      case _Prop.town:
+        if (sim.night) {
+          for (final (x, y) in const [
+            (-16.0, -12.0),
+            (8.0, -25.0),
+            (17.0, -7.0),
+          ]) {
+            _glow(c, p.translate(x, y), 11 + pulse, 0xc4ffaf4b);
+          }
+        }
+      case _Prop.rift:
+      case _Prop.exit:
+        final exit = prop == _Prop.exit;
+        final center = p.translate(0, exit ? -21 : -23);
+        final tone = portal
+            ? 0xffff5368
+            : exit
+            ? 0xff53fff7
+            : 0xffde83ff;
+        _glow(
+          c,
+          center,
+          28 + pulse * 3,
+          portal
+              ? 0x78ff1757
+              : exit
+              ? 0x503bffc4
+              : 0x766e30ff,
+        );
+        if (!_particles) break;
+        for (int i = 0; i < 14; i++) {
+          final a = phase * 1.4 + 2.4 * i;
+          final radius = 4 + (.5 + i) % 6 * 1.5;
+          final x = (math.cos(a) * radius).roundToDouble();
+          final y = (math.sin(a) * radius * 1.42).roundToDouble();
+          c.drawRect(
+            Rect.fromLTWH(center.dx + x, center.dy + y, i % 3 == 0 ? 2 : 1, 1),
+            _brush..color = Color(tone),
+          );
+        }
+      case _Prop.crystal:
+      case _Prop.shrine:
+        final center = p.translate(0, prop == _Prop.shrine ? -20 : -13);
+        _glow(c, center, 17 + pulse * 3, 0x663cffee);
+        if (_particles && pulse > .25) {
+          final spot = prop == _Prop.shrine ? center : center.translate(4, -15);
+          final radius = 3 * pulse;
+          c.drawRect(
+            Rect.fromCenter(center: spot, width: 2 * radius, height: 1),
+            _brush..color = const Color(0xffedffff),
+          );
+          c.drawRect(
+            Rect.fromCenter(center: spot, width: 1, height: 3 * radius),
+            _brush,
+          );
+        }
+      case _Prop.volcanic:
+        _glow(c, p.translate(1, -19), 19 + pulse * 2, 0x5bff421d);
+      default:
+        break;
     }
   }
 }

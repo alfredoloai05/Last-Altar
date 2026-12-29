@@ -276,7 +276,10 @@ class _RealmState extends State<Realm>
         ? 0.0
         : ((now - previous!).inMicroseconds / 1000000).clamp(0.0, .18);
     previous = now;
-    if (s == null || inactive || busy || page != 'play') return;
+    // Never charge campaign time for decoding the map when resuming a save.
+    if (s == null || inactive || busy || page != 'play' || !scene.isLoaded) {
+      return;
+    }
     // Rendering cadence can adapt independently from combat steps.
     draw += delta;
     if (draw + 1e-5 >= 1 / fps) {

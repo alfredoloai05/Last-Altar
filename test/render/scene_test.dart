@@ -14,6 +14,7 @@ void main() {
       sim.extra['weapon'] = 'Espada y escudo';
       sim.structures.add(Structure('archer', 2, -2, 120)..level = 4);
       final game = AltarScene(sim);
+      await tester.runAsync(game.loadScenery);
       await tester.pumpWidget(GameWidget(game: game));
       await tester.pump();
       game.onGameResize(Vector2(600, 320));
@@ -68,6 +69,7 @@ void main() {
     (tester) async {
       final sim = Simulation(seed: 123, difficulty: 'Héroe');
       final game = AltarScene(sim);
+      await tester.runAsync(game.loadScenery);
       await tester.pumpWidget(GameWidget(game: game));
       await tester.pump();
       for (final zoom in [.7, 1.0, 1.45, 2.3]) {
@@ -100,6 +102,7 @@ void main() {
     (tester) async {
       final sim = Simulation(seed: 504, difficulty: 'Héroe');
       final game = AltarScene(sim);
+      await tester.runAsync(game.loadScenery);
       await tester.pumpWidget(GameWidget(game: game));
       await tester.pump();
       var i = 0;

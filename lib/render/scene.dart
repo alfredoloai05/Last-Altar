@@ -9,6 +9,7 @@ import 'package:last_altar/game/simulation.dart';
 part 'pigments.dart';
 part 'livery.dart';
 part 'ground.dart';
+part 'terrain.dart';
 part 'ruins.dart';
 part 'buildings.dart';
 part 'hero.dart';
@@ -28,6 +29,23 @@ class AltarScene extends FlameGame {
 
   final Simulation sim;
   final _atlas = _Atlas();
+  final _seams = <_Seam>[];
+  final _resample = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.medium;
+  List<ui.Image>? _landscapes;
+
+  // Flame owns the textures. Load the two sheets just once across campaigns.
+  Future<void> loadScenery() async {
+    _landscapes ??= await images.loadAll(['wilds.webp', 'relics.webp']);
+  }
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    await loadScenery();
+  }
+
   final _layers = <_Layer>[];
   final _labels = <void Function()>[];
   final _occupied = <(int, int)>{};
@@ -151,6 +169,7 @@ class AltarScene extends FlameGame {
       }
     }
     _drawFloor(canvas, view);
+    _drawEdges(canvas);
     if (!sim.inDungeon) {
       for (final (x, y) in sim.portals) {
         final p = _project(x, y);
@@ -204,10 +223,16 @@ class AltarScene extends FlameGame {
     // visibility or feature query, even far from the origin.
     final first = (sim.x + sim.y + (view.top - 18) / 16).floor();
     final last = (sim.x + sim.y + (view.bottom + 86) / 16).ceil();
+    // The widest asymmetric canopy reaches 45 px past its trunk.
+    const lateral = 46;
     for (int row = first; row <= last; row++) {
       final pivot = (row + sim.x - sim.y) / 2;
-      final right = (pivot + (view.right + 36) / 64).floor();
-      for (int x = (pivot + (view.left - 36) / 64).ceil(); x <= right; x++) {
+      final right = (pivot + (view.right + lateral) / 64).floor();
+      for (
+        int x = (pivot + (view.left - lateral) / 64).ceil();
+        x <= right;
+        x++
+      ) {
         final y = row - x, p = _project(x, y);
         final visible = p.dy < view.bottom + 18;
         final hash = _hash(x, y, sim.seed);
@@ -216,9 +241,9 @@ class AltarScene extends FlameGame {
           if (visible)
             _atlas.stamp(
               c,
-              ('fog', hash % 6),
+              ('fog', hash % 8),
               p,
-              (b) => _mist(b, hash % 6),
+              (b) => _mist(b, hash % 8),
               w: 68,
               h: 36,
               foot: 18,
@@ -236,6 +261,8 @@ class AltarScene extends FlameGame {
             h: 36,
             foot: 18,
           );
+          if (!sim.inDungeon && preview == null)
+            _queueEdges(x, y, land, p, hash);
           if (land == 'water' && _particles) {
             final f = (_t * .65 + hash % 32 / 32) % 1;
             final a = (125 * math.sin(f * math.pi)).round();
@@ -251,7 +278,14 @@ class AltarScene extends FlameGame {
             ? (sim.inDungeon ? 'crypt' : 'rock')
             : sim.feature(x, y);
         if (f.isNotEmpty) {
-          _decoration(c, f, p, x, y, hash % 4);
+          final volcanic =
+              f == 'rock' &&
+              const [(0, -1), (0, 1), (-1, 0), (1, 0)].any(
+                (d) =>
+                    sim.revealed(x + d.$1, y + d.$2) &&
+                    sim.terrain(x + d.$1, y + d.$2) == 'ash',
+              );
+          _decoration(c, f, p, x, y, hash % 4, land: volcanic ? 'ash' : land);
         } else if (!sim.inDungeon &&
             !_occupied.contains((x, y)) &&
             preview == null) {
@@ -259,6 +293,10 @@ class AltarScene extends FlameGame {
               _temenos[(x, y)] ??
               switch (land) {
                 'forest' when hash % 3 == 0 => 'brush',
+                'grass' when hash % 17 == 0 => 'brush',
+                'marble' || 'grass'
+                    when (x.abs() > 2 || y.abs() > 2) && hash % 37 == 0 =>
+                  'amphora',
                 'marble' when (x.abs() > 2 || y.abs() > 2) && hash % 13 == 0 =>
                   'ruin',
                 _ => '',
@@ -316,67 +354,79 @@ class AltarScene extends FlameGame {
     int y,
     int variant, {
     bool portal = false,
+    String land = 'grass',
   }) {
-    final height = switch (kind) {
-      'wood' || 'stela' => 57.0,
-      'portico' => 75.0,
-      'crypt' => 40.0,
-      'herb' => 16.0,
-      'chest' => 18.0,
-      'shrine' => 58.0,
-      'village' || 'dungeon' || 'rift' || 'exit' => 43.0,
-      _ => 25.0,
-    };
-    final animated = kind == 'rift' || kind == 'exit';
-    final fire = kind == 'brazier' || kind == 'crypt' && variant == 0;
-    final frame = animated || fire ? _frame : 0;
+    final prop = _Prop.select(kind, variant, land);
+    final natural =
+        kind == 'wood' ||
+        kind == 'stone' ||
+        kind == 'iron' ||
+        kind == 'herb' ||
+        kind == 'brush';
+    final seed = _hash(x, y, sim.seed);
+    final scale = natural ? .93 + (seed >> 7) % 6 * .025 : 1.0;
+    // Keep adjacent cliff feet joined and vary just the crest. Shrinking the
+    // entire rock would expose walkable-looking gaps between blocked tiles.
+    final cliff = kind == 'rock';
+    final rise = cliff ? .70 + ((seed >> 9) % 7) * .075 : 1.0;
+    final height = (prop.h - prop.foot) * scale * rise;
+    final width = prop.w * scale;
+    final ornaments = _ornaments.contains(kind);
+    final marker = const {
+      'shrine',
+      'chest',
+      'village',
+      'dungeon',
+      'exit',
+      'rift',
+    }.contains(kind);
+    final fire = prop == _Prop.masonry && variant == 0;
     _layers.add((
       depth: p.dy,
       paint: () {
-        _shadow(
-          c,
-          p,
-          kind == 'brazier'
-              ? 15
-              : height > 35
-              ? 42
-              : 28,
-        );
-        if (animated)
+        final fade =
+            p.dx.abs() < math.min(38, width * .46 + 7) &&
+            p.dy > 0 &&
+            p.dy < height + 2;
+        final alpha = fade ? 0.40 : 1.0;
+        if (prop != _Prop.masonry) _shadow(c, p, width * .90);
+        if (prop == _Prop.rift || prop == _Prop.exit) {
           _glow(
             c,
-            p + const Offset(0, -19),
+            p.translate(0, -21),
             34,
-            portal ? 0x88fe315b : 0x77a070ff,
-          );
-        _atlas.stamp(
-          c,
-          ('feature', kind, variant, frame),
-          p,
-          (b) => _feature(b, kind, variant, frame),
-          alpha: _occlusion(p, height),
-        );
-        if (fire) {
-          _glow(
-            c,
-            p.translate(0, kind == 'crypt' ? -51 : -35),
-            sim.night || sim.inDungeon ? 35 : 19,
-            0x7bffa12a,
+            portal
+                ? 0x99fc3662
+                : prop == _Prop.exit
+                ? 0x7620d3eb
+                : 0x779545fa,
           );
         }
-        if (!portal &&
-            !_ornaments.contains(kind) &&
-            kind != 'rock' &&
-            kind != 'crypt')
-          _hit(p, x, y, height > 36 ? 38 : 26, height);
-        if (const {
-          'shrine',
-          'chest',
-          'village',
-          'dungeon',
-          'exit',
-          'rift',
-        }.contains(kind)) {
+        _paintProp(
+          c,
+          prop,
+          p,
+          alpha,
+          mirror: (natural || cliff) && ((seed >> 6) & 1) == 1,
+          scale: scale,
+          rise: rise,
+        );
+        _detailLight(c, prop, p, seed, portal, alpha);
+        if (fire) {
+          final torch = p.translate(0, -30);
+          _paintProp(c, _Prop.brazier, torch, alpha, scale: .72);
+          if (alpha > .8)
+            _glow(
+              c,
+              torch.translate(0, -20),
+              42 + math.sin(_t * 3 + variant) * 2,
+              0x97ff9a38,
+            );
+        }
+        if (!portal && !ornaments && kind != 'rock' && kind != 'crypt') {
+          _hit(p, x, y, width.clamp(26.0, 56.0), height);
+        }
+        if (marker) {
           final q = p.translate(0, -height - 8 + 2 * math.sin(_t * 3 + x));
           _gem(
             c,
