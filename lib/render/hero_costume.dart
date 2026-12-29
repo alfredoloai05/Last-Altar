@@ -88,6 +88,27 @@ extension _HeroCostume on _HeroPixels {
     }
   }
 
+  // The far leg is hidden behind the saddle. Keep the stirrup fixed
+  // relative to the horse while the rider breathes or swings a weapon.
+  void ridingLeg() {
+    final armored = look.stage.abs() >= 2 || look.armor >= 0;
+    tile(-4, -14, [
+      '##########...',
+      '#rsttutttt##.',
+      '#rssttttutu#.',
+      '.##rssttuts#.',
+      '...###rsts#..',
+      armored ? '.....#AGHB#..' : '.....#GBlB#..',
+      armored ? '....#nGBa#...' : '....#mbbm#...',
+      armored ? '...#nBGa#....' : '...#rltm#....',
+      armored ? '...#aHBa#....' : '...#lmbb#....',
+      '...#blml#....',
+      '...#bmmmll##.',
+      '...#blblmsll#',
+      '...##AGG#####',
+    ]);
+  }
+
   void tunic(bool back) {
     tile(-9, -30, const [
       '.....#########',

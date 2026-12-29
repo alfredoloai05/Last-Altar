@@ -13,7 +13,12 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Armas y escudos | lib/render/hero_gear.dart |
 | Alas, halo y partículas de afinidad | lib/render/hero_evolution.dart |
 | Pedestal del editor | assets/hero_dais.webp y lib/ui/menu.dart |
-| Enemigos, jefes y monturas | lib/render/creatures.dart |
+| Enemigos y jefes | lib/render/creatures.dart |
+| Lobo, león y Cerbero | assets/images/wolf.webp, lion.webp y cerberus.webp |
+| Águila y fénix | assets/images/eagle.webp y phoenix.webp |
+| Caballo y jinete | assets/images/horse.webp, lib/render/hero_costume.dart y lib/render/scene.dart |
+| Posturas, desplazamiento y retratos de los animales | lib/render/familiars.dart |
+| Santuario, órdenes y botón de montura | lib/ui/companions.dart y lib/ui/hud.dart |
 | Altar y variantes de afinidad | assets/images/altars.webp |
 | Torres y catapultas | assets/images/towers.webp |
 | Murallas y puertas abiertas y cerradas | assets/images/ramparts.webp |
@@ -33,7 +38,7 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
-La escena combina dibujos en código con seis láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
+La escena combina dibujos en código con doce láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
 
 ## Cambiar un aspecto
 
@@ -84,3 +89,20 @@ Las cuatro láminas contienen 39 dibujos para 17 tipos de construcción. El mapa
 | Pinchos, explosivos, gas y escarcha | Una silueta por trampa. Las trampas pierden color durante la recarga |
 
 La orientación de muros y puertas considera las piezas contiguas. Al trasladar una pieza se omite su posición anterior para orientar la vista previa. Los aspectos de Olimpo, Ares y Poseidón son independientes de la afinidad. Las brasas, los vapores y las partículas del prisma respetan la configuración gráfica.
+
+### Compañeros y monturas · hito/02
+
+Cada especie usa una lámina WebP transparente de 810 × 486 píxeles con tres filas y cinco poses. Las seis láminas suman 90 dibujos. Los valores de afinidad definen qué fila se dibuja.
+
+| Fila | Apariencia | Afinidad |
+|---|---|---|
+| 0 | Natural | De −49 a +49 y criaturas sin domesticar |
+| 1 | Divina | De +50 a +100 |
+| 2 | Corrupta | De −50 a −100 |
+
+El mapa, el santuario, el bestiario y los botones comparten los recortes de `_Familiar`. El bestiario muestra la forma natural. Cada postura tiene su propio punto de anclaje. Para cambiar una lámina, revisar las divisiones y pivotes en `familiars.dart` y comprobar que al invertir el sentido de marcha se mantenga el apoyo.
+
+- El lobo, el león, Cerbero y el caballo usan la primera postura al detenerse. La distancia recorrida marca la cadencia de las otras cuatro.
+- La posición de la silla cambia con cada postura del caballo. El jinete conserva la indumentaria, el arma y la afinidad del personaje.
+- Las aves baten las alas con el pecho como referencia. El fénix emite brasas si las partículas están activadas.
+- Si varios aliados ocupan el mismo punto al reclutarlos, la escena separa las figuras. Las coordenadas de la simulación, las órdenes y el alcance de los ataques se conservan.

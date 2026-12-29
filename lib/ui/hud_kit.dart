@@ -95,9 +95,9 @@ class HudAction extends StatelessWidget {
     this.height = 42,
     this.selected = false,
     this.emphasis = false,
+    this.tooltip = false,
   }) : leading = illustration,
        icon = null,
-       tooltip = false,
        content = null;
 
   final String label;

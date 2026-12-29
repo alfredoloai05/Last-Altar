@@ -692,9 +692,14 @@ class _GameHudState extends State<GameHud> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            HudAction(
+            HudAction.illustrated(
               sim.mounted ? 'Desmontar' : 'Montura',
-              Icons.directions_run,
+              SizedBox.square(
+                dimension: 32,
+                child: RepaintBoundary(
+                  child: petPortrait('horse', sim.affinity),
+                ),
+              ),
               sim.ride,
               selected: sim.mounted,
               tooltip: true,

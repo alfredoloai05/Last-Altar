@@ -19,6 +19,7 @@ part 'hero_costume.dart';
 part 'hero_gear.dart';
 part 'hero_evolution.dart';
 part 'creatures.dart';
+part 'familiars.dart';
 part 'effects.dart';
 
 typedef _Layer = ({double depth, void Function() paint});
@@ -36,12 +37,13 @@ class AltarScene extends FlameGame {
     ..filterQuality = FilterQuality.medium;
   List<ui.Image>? _landscapes;
 
-  // Flame owns both scenery and building sheets across campaigns.
+  // Flame owns scenery, building and animal sheets across campaigns.
   Future<void> loadScenery() async {
     _landscapes ??= await images.loadAll([
       'wilds.webp',
       'relics.webp',
       for (final sheet in _Sheet.values) sheet.asset,
+      for (final animal in _Familiar.values) animal.asset,
     ]);
   }
 
@@ -85,6 +87,9 @@ class AltarScene extends FlameGame {
   Offset? pending;
   double _width = 0, _height = 0, _t = 0;
   Offset? _lastPosition;
+  final _strides = Expando<_Gait>();
+  _Gait? _rideGait;
+  final _presentPets = <Offset>[];
   Shot? _heroStrike;
   bool _mirror = false, _facingAway = false;
   bool get _particles => sim.extra['particles'] != false;
@@ -175,6 +180,7 @@ class AltarScene extends FlameGame {
     _occupied.clear();
     _walls.clear();
     _muzzles.clear();
+    _presentPets.clear();
     if (!sim.inDungeon) {
       for (final s in sim.structures) {
         _occupied.add((s.x, s.y));
@@ -208,7 +214,7 @@ class AltarScene extends FlameGame {
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
       if (u.hp > 0 &&
-          view.inflate(u.boss ? 170 : 70).contains(p) &&
+          view.inflate(u.boss ? 170 : 80).contains(p) &&
           (u.friendly || sim.revealed(u.x.round(), u.y.round()))) {
         _actor(canvas, u, p);
       }
@@ -456,16 +462,20 @@ class AltarScene extends FlameGame {
   }
 
   void _actor(Canvas c, Unit u, Offset p) {
-    final tier = u.friendly ? _stage(sim.affinity) : 0;
+    final animal = _Familiar.species[u.type];
+    if (animal != null) {
+      _companion(c, u, p, animal);
+      return;
+    }
     final f = ((_t * (u.slow > 0 ? 4 : 9)).floor() + u.type.length) % 8;
-    final winged = u.flying || u.type == 'eagle' || u.type == 'phoenix';
+    final winged = u.flying;
     final scale = u.boss
         ? ((u.type == 'titan' || u.type == 'abyss') ? 1.95 : 1.48)
         : 1.0;
     final loc = winged ? p.translate(0, -15 + math.sin(_t * 4) * 3) : p;
     final h = switch (u.type) {
       'titan' || 'abyss' || 'minotaur' || 'hades' || 'hydra' => 64.0,
-      'wolf' || 'lion' || 'runner' || 'cerberus' => 26.0,
+      'runner' => 26.0,
       _ => 44.0,
     };
     _layers.add((
@@ -490,9 +500,9 @@ class AltarScene extends FlameGame {
           _glow(c, loc.translate(0, -26 * scale), 48 * scale, 0x98ff3821);
         _atlas.stamp(
           c,
-          ('unit', u.type, f, u.enraged, tier),
+          ('unit', u.type, f, u.enraged),
           loc,
-          (b) => _unitSprite(b, u.type, f, u.enraged, tier),
+          (b) => _unitSprite(b, u.type, f, u.enraged),
           mirror: u.dirX < u.dirY,
           scale: scale,
           alpha: u.boss ? _occlusion(p, h * scale) : 1,
@@ -547,16 +557,31 @@ class AltarScene extends FlameGame {
       }
     }
     final particles = _particles && style.stage.abs() >= 3;
-    final back = _facingAway && strike == 0 && !guarding;
+    final back = !sim.mounted && _facingAway && strike == 0 && !guarding;
+    if (!sim.mounted) _rideGait = null;
+    final pose = sim.mounted
+        ? (_rideGait ??= _Gait()).sample(_t, sim.x, sim.y, sim.inDungeon)
+        : 0;
+    final rider = Offset(0, sim.mounted ? _Familiar.seats[pose] + 12 : 0);
     _layers.add((
       depth: .01,
       paint: () {
-        _shadow(c, Offset.zero, sim.mounted ? 37 : 29);
-        _ring(c, Offset.zero, 17, 0xffffdc76);
+        _shadow(c, Offset.zero, sim.mounted ? 50 : 29);
+        _ring(c, Offset.zero, sim.mounted ? 22 : 17, 0xffffdc76);
+        if (sim.mounted) {
+          _stampAnimal(
+            c,
+            _Familiar.horse,
+            _bondRow(sim.affinity),
+            pose,
+            Offset.zero,
+            _mirror,
+          );
+        }
         _atlas.stamp(
           c,
           ('hero', style, f, strike, guarding, idle, back, harvest, particles),
-          Offset.zero,
+          rider,
           (b) => _hero(
             b,
             style,
@@ -571,11 +596,12 @@ class AltarScene extends FlameGame {
           mirror: _mirror,
         );
         if (guarding || sim.invulnerable > 0) {
-          const middle = Offset(0, -21);
-          c.drawCircle(middle, 26, _brush..color = const Color(0x334dcdff));
+          final middle = rider.translate(0, sim.mounted ? -13 : -21);
+          final radius = sim.mounted ? 34.0 : 26.0;
+          c.drawCircle(middle, radius, _brush..color = const Color(0x334dcdff));
           c.drawCircle(
             middle,
-            26,
+            radius,
             _line
               ..color = const Color(0xdd89edff)
               ..strokeWidth = 1.5,
@@ -584,10 +610,7 @@ class AltarScene extends FlameGame {
         if (sim.hp < sim.maxHp)
           _health(
             c,
-            Offset(
-              0,
-              (style.stage.abs() >= 3 ? -59.0 : -51.0) - (sim.mounted ? 14 : 0),
-            ),
+            rider.translate(0, style.stage.abs() >= 3 ? -59 : -51),
             sim.hp / sim.maxHp,
             28,
             0xff82f2a8,

@@ -60,16 +60,16 @@ void _hero(
   final lunge = const [0, -1, 2, 2, 1][strike];
   final lift = breath + (guarding ? 2 : 0) + (strike == 3 ? 1 : 0);
   b.c.save();
-  if (style.mounted) {
-    _animal(b, 'horse', frame, style.stage);
-    b.c.translate(0, -14);
-  }
   b.c.save();
   b.c.translate(lunge.toDouble(), lift.toDouble());
   if (style.stage.abs() >= 3) pixels.ascension(frame, particles);
   if (style.stage.abs() != 4) pixels.cloak(frame, !idle);
   b.c.restore();
-  pixels.legs(frame, !walking);
+  if (style.mounted) {
+    pixels.ridingLeg();
+  } else {
+    pixels.legs(frame, !walking);
+  }
   b.c.translate(lunge.toDouble(), lift.toDouble());
 
   final (x, y) = guarding

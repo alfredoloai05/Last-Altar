@@ -44,9 +44,12 @@ class _CompanionsState extends State<_Companions> {
                 else
                   ..._encounter(),
                 if (sim.canRide && !sim.inDungeon)
-                  HudAction(
+                  HudAction.illustrated(
                     sim.mounted ? 'Desmontar' : 'Montar',
-                    Icons.directions_run,
+                    SizedBox.square(
+                      dimension: 34,
+                      child: petPortrait('horse', sim.affinity),
+                    ),
                     () => setState(sim.ride),
                   ),
                 if (note.isNotEmpty)
@@ -101,10 +104,7 @@ class _CompanionsState extends State<_Companions> {
     return [
       Row(
         children: [
-          SizedBox.square(
-            dimension: 52,
-            child: petPortrait(kind, sim.affinity),
-          ),
+          SizedBox.square(dimension: 52, child: petPortrait(kind, 0)),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

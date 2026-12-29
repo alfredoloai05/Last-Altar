@@ -32,41 +32,12 @@ void _wing(_Brush b, int x, int y, int tone, int frame) {
   }
 }
 
-void _animal(_Brush b, String kind, int frame, int stage) {
-  final bird = kind == 'phoenix' || kind == 'eagle';
-  final horse = kind == 'horse';
-  final lion = kind == 'lion';
-  final color = switch (kind) {
-    'eagle' => _marble,
-    'phoenix' => 0xff9f31,
-    'lion' => 0xe19049,
-    'wolf' => 0x94a6bd,
-    'horse' => 0xb97646,
-    'runner' => 0x67405b,
-    _ => 0x574567,
-  };
-  final tone = stage.abs() >= 2
-      ? _mix(color, stage < 0 ? _violet : _gold, .55)
-      : color;
+void _runner(_Brush b, int frame) {
+  const tone = 0x67405b;
   final shade = _mix(tone, _ink, .48);
-  final eye = stage < 0
-      ? _violet
-      : kind == 'runner'
-      ? 0xff633f
-      : _gold;
+  const eye = 0xff633f;
   final leg = [0, 2, 3, 1, 0, -2, -3, -1][frame];
-  if (bird) {
-    b.polygon([-12, -12, 0, -18, 4, -11, -14, -5, -11, -10, -20, -6], shade);
-    _wing(b, 0, -16, tone, frame);
-    b.flip(true, () => _wing(b, 0, -15, tone, frame));
-    b.oval(0, -15, 7, 5, _ink);
-    b.oval(0, -16, 6, 4, shade);
-    b.box(2, -22, 8, 9, tone);
-    b.box(6, -20, 3, 2, _ink);
-    b.polygon([9, -18, 14, -16, 11, -13, 10, -15, 7, -16], _gold);
-    return;
-  }
-  final y = horse ? -15 : -11;
+  const y = -11;
   for (var i = 0; i < 4; i++) {
     final x = i.isEven ? -9 : 8;
     final s = i < 2 ? leg : -leg;
@@ -82,13 +53,6 @@ void _animal(_Brush b, String kind, int frame, int stage) {
   b.oval(0, y, 15, 7, _ink);
   b.oval(0, y - 1, 14, 5, shade);
   b.oval(0, y - 3, 13, 3, tone);
-  if (horse) {
-    b.stroke(8, y - 3, 12, y - 15, _ink, 7);
-    b.stroke(9, y - 3, 13, y - 15, tone, 5);
-    b.box(-7, y - 5, 15, 6, _azure);
-    b.box(-7, y + 1, 15, 2, _gold);
-  }
-  if (lion) b.oval(11, y - 4, 10, 10, 0x85432c);
   void head(int x, int h) {
     b.polygon([
       x - 6,
@@ -133,11 +97,7 @@ void _animal(_Brush b, String kind, int frame, int stage) {
     b.stroke(x - 4, h, x - 3, h + 6, eye);
   }
 
-  if (kind == 'cerberus') {
-    head(6, y - 11);
-    head(17, y - 8);
-  }
-  head(horse ? 16 : 12, horse ? y - 13 : y - 4);
+  head(12, y - 4);
 }
 
 void _golem(_Brush b, String kind, int frame, bool angry) {
@@ -269,18 +229,13 @@ void _hydra(_Brush b, int frame, bool medusa) {
   }
 }
 
-void _unitSprite(_Brush b, String kind, int frame, bool furious, int stage) {
+void _unitSprite(_Brush b, String kind, int frame, bool furious) {
   final step = [0, 2, 3, 2, 0, -2, -3, -2][frame];
   switch (kind) {
     case 'abyss':
       _abyss(b, frame, furious);
-    case 'wolf':
-    case 'eagle':
-    case 'lion':
-    case 'cerberus':
-    case 'phoenix':
     case 'runner':
-      _animal(b, kind, frame, stage);
+      _runner(b, frame);
     case 'golem':
     case 'titan':
     case 'ram':
@@ -403,15 +358,18 @@ void _unitSprite(_Brush b, String kind, int frame, bool furious, int stage) {
 }
 
 /// Shares the in-world unit silhouettes with the bestiary and pet manager.
-Widget petPortrait(String type, int affinity) => CustomPaint(
-  painter: _UnitPortrait(type, _stage(affinity)),
-  child: const SizedBox.expand(),
-);
+Widget petPortrait(String type, int affinity) {
+  final animal = _Familiar.species[type];
+  if (animal != null) return _FamiliarPortrait(animal, _bondRow(affinity));
+  return CustomPaint(
+    painter: _UnitPortrait(type),
+    child: const SizedBox.expand(),
+  );
+}
 
 class _UnitPortrait extends CustomPainter {
   final String kind;
-  final int stage;
-  const _UnitPortrait(this.kind, this.stage);
+  const _UnitPortrait(this.kind);
   @override
   void paint(Canvas canvas, Size size) {
     final giant = const {
@@ -422,7 +380,7 @@ class _UnitPortrait extends CustomPainter {
       'hydra',
       'ram',
     }.contains(kind);
-    final low = const {'wolf', 'cerberus', 'lion', 'runner'}.contains(kind);
+    final low = kind == 'runner';
     final scale = math.min(size.width, size.height) / (giant ? 74 : 56);
     canvas.save();
     canvas.translate(
@@ -436,13 +394,12 @@ class _UnitPortrait extends CustomPainter {
                   : 19),
     );
     canvas.scale(scale);
-    _unitSprite(_Brush(canvas), kind, 0, false, stage);
+    _unitSprite(_Brush(canvas), kind, 0, false);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_UnitPortrait old) =>
-      kind != old.kind || stage != old.stage;
+  bool shouldRepaint(_UnitPortrait old) => kind != old.kind;
 }
 
 void _abyss(_Brush b, int frame, bool furious) {
