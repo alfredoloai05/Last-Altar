@@ -284,8 +284,7 @@ extension Campaign on Simulation {
   void summonVoid() {
     if (over || inDungeon || bossAlive) return;
     final u = _spawn('abyss', 9, 0, rank: day, boss: true);
-    announcement = 'Se manifiesta el ${u.title}';
-    _introTime = 2.8;
+    _announceBoss(u, 'Se manifiesta el ${u.title}');
   }
 
   void summonBoss() {
@@ -311,7 +310,6 @@ extension Campaign on Simulation {
       rank: day,
       boss: true,
     );
-    announcement = 'Se acerca ${u.title}';
-    _introTime = 2.8;
+    _announceBoss(u, 'Se acerca ${u.title}');
   }
 }

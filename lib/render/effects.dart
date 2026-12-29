@@ -187,6 +187,13 @@ extension _Effects on AltarScene {
 
   void _effect(Canvas c, Shot s, Rect view) {
     final source = s.source;
+    final boss = source != null && source.boss
+        ? _Boss.byType[source.type]
+        : null;
+    if (boss != null && s.type == 'fire') {
+      _bossImpact(c, s, boss, view);
+      return;
+    }
     final kind = source == null ? null : _Invader.byType[source.type];
     final from = _project(s.x, s.y);
     if (kind == _Invader.bomber && source != null) {
@@ -203,7 +210,7 @@ extension _Effects on AltarScene {
     final muzzle =
         source == null && s.x == s.x.truncate() && s.y == s.y.truncate()
         ? _muzzles[(s.x.toInt(), s.y.toInt())]
-        : kind?.muzzle(s);
+        : boss?.muzzle(s) ?? kind?.muzzle(s);
     final start = from + (muzzle ?? const Offset(0, -19));
     final end = kind == _Invader.summoner && s.type == 'void'
         ? start

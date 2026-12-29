@@ -124,10 +124,19 @@ class Simulation {
   final Set<Cell> _looted = {};
   double _introTime = 0;
   String announcement = '';
+  String? announcedBoss;
+
+  void _announceBoss(Unit boss, String message, {bool defeated = false}) {
+    announcedBoss = boss.type;
+    announcement = message;
+    _introTime = defeated ? 2.4 : 2.8;
+  }
+
   bool get showingBoss => _introTime > 0 && announcement.isNotEmpty;
   void skipAnnouncement() {
     _introTime = 0;
     announcement = '';
+    announcedBoss = null;
   }
 
   Simulation({required this.seed, required this.difficulty}) {

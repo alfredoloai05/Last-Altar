@@ -19,6 +19,7 @@ part 'hero_costume.dart';
 part 'hero_gear.dart';
 part 'hero_evolution.dart';
 part 'creatures.dart';
+part 'bosses.dart';
 part 'invaders.dart';
 part 'familiars.dart';
 part 'effects.dart';
@@ -46,6 +47,7 @@ class AltarScene extends FlameGame {
       for (final sheet in _Sheet.values) sheet.asset,
       for (final animal in _Familiar.values) animal.asset,
       for (final group in _Host.values) group.asset,
+      for (final boss in _Boss.values) boss.asset,
     ]);
   }
 
@@ -69,6 +71,9 @@ class AltarScene extends FlameGame {
   final _muzzles = <(int, int), Offset>{};
   final _walls = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
+  final _bossInk = Paint()
+    ..filterQuality = FilterQuality.low
+    ..isAntiAlias = false;
   final _brush = Paint();
   final _line = Paint()..style = PaintingStyle.stroke;
   final _shading = Paint();
@@ -214,9 +219,18 @@ class AltarScene extends FlameGame {
       _ring(canvas, p, 12 + math.sin(_t * 6) * 3, 0xfffff4c8);
     }
     for (final shot in sim.shots) {
-      if (shot.type == 'warn') _warning(canvas, shot);
+      if (shot.type == 'warn') {
+        _warnAttack(canvas, shot);
+        continue;
+      }
       final source = shot.source;
-      if (source != null) _attacks[source] = shot;
+      if (source == null) continue;
+      // Twin impacts share an attacker. The first strike faces the target.
+      if (source.boss) {
+        _attacks.putIfAbsent(source, () => shot);
+      } else {
+        _attacks[source] = shot;
+      }
     }
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
@@ -479,53 +493,8 @@ class AltarScene extends FlameGame {
       _invader(c, u, p, invader);
       return;
     }
-    final f = ((_t * (u.slow > 0 ? 4 : 9)).floor() + u.type.length) % 8;
-    final scale = u.boss
-        ? ((u.type == 'titan' || u.type == 'abyss') ? 1.95 : 1.48)
-        : 1.0;
-    final h = switch (u.type) {
-      'titan' || 'abyss' || 'minotaur' || 'hades' || 'hydra' => 64.0,
-      _ => 44.0,
-    };
-    _layers.add((
-      depth: p.dy,
-      paint: () {
-        _shadow(c, p, scale * 24);
-        if (u.friendly || u.boss || u.poison > 0 || u.slow > 0) {
-          _ring(
-            c,
-            p,
-            scale * 14,
-            u.poison > 0
-                ? 0xffa3ec53
-                : u.slow > 0
-                ? 0xff70efff
-                : u.friendly
-                ? 0xff77ffdb
-                : 0xffed5e60,
-          );
-        }
-        if (u.enraged)
-          _glow(c, p.translate(0, -26 * scale), 48 * scale, 0x98ff3821);
-        _atlas.stamp(
-          c,
-          ('unit', u.type, f, u.enraged),
-          p,
-          (b) => _unitSprite(b, u.type, f, u.enraged),
-          mirror: u.dirX < u.dirY,
-          scale: scale,
-          alpha: u.boss ? _occlusion(p, h * scale) : 1,
-        );
-        if (u.boss || u.hp < u.maxHp)
-          _health(
-            c,
-            p.translate(0, -h * scale - 5),
-            u.hp / u.maxHp,
-            u.boss ? 60 : 20,
-            u.friendly ? 0xff62dfc0 : 0xfff56050,
-          );
-      },
-    ));
+    final boss = _Boss.byType[u.type];
+    if (boss != null) _boss(c, u, p, boss);
   }
 
   void _player(Canvas c) {

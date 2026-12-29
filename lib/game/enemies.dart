@@ -40,7 +40,7 @@ extension Enemies on Simulation {
     u.pattern++;
     u.wind = u.enraged ? .9 : 1.5;
     u.state = 'charge';
-    shots.add(Shot('warn', u.x, u.y, u.tx, u.ty, u.wind));
+    shots.add(Shot.fromUnit('warn', u, u.tx, u.ty, u.wind));
     return true;
   }
 

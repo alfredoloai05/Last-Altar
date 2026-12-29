@@ -248,8 +248,7 @@ extension Exploration on Simulation {
         };
         final boss = _spawn(type, x + 3, y, rank: day + depth ~/ 12, boss: true)
           ..guardian = true;
-        announcement = 'Guardián del tesoro · ${boss.title}';
-        _introTime = 2.8;
+        _announceBoss(boss, 'Guardián del tesoro · ${boss.title}');
       }
       return;
     }

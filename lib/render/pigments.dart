@@ -8,7 +8,6 @@ const _spark = 0xfff5b5;
 const _bronze = 0x9b592f;
 const _azure = 0x285598;
 const _marble = 0xf8e6bb;
-const _ash = 0xbcac9d;
 const _violet = 0xc66dff;
 
 int _mix(int a, int b, double f) {

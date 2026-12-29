@@ -322,7 +322,9 @@ class _GameHudState extends State<GameHud> {
     final inspect =
         selected != null && sim.structures.contains(selected) && !sim.inDungeon;
     final building = _tool != null && !sim.inDungeon;
-    final boss = sim.units.where((u) => u.boss && !u.friendly).firstOrNull;
+    final boss = sim.units
+        .where((u) => u.boss && !u.friendly && u.hp > 0)
+        .firstOrNull;
     final down = sim.respawn > 0;
     return Stack(
       clipBehavior: Clip.none,
@@ -365,7 +367,7 @@ class _GameHudState extends State<GameHud> {
             ],
           ),
         ),
-        if (boss != null)
+        if (boss != null && !sim.showingBoss)
           Positioned(
             top: sim.nightEvent.isNotEmpty ? 65 : 54,
             left: 0,
@@ -394,7 +396,7 @@ class _GameHudState extends State<GameHud> {
           Positioned(left: 8, right: 8, bottom: 7, child: _structure(selected)),
         if (!down && sim.message.isNotEmpty && !sim.showingBoss)
           Positioned(
-            top: boss == null ? 79 : 109,
+            top: boss == null ? 79 : 116,
             left: w * .2,
             right: w * .2,
             child: IgnorePointer(
@@ -457,40 +459,7 @@ class _GameHudState extends State<GameHud> {
                 sim.skipAnnouncement();
                 setState(() {});
               },
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xDE050815),
-                      Color(0x32050815),
-                      Color(0xDE050815),
-                    ],
-                  ),
-                ),
-                child: Center(
-                  child: HudTablet(
-                    background: hudInk,
-                    highlight: true,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                      horizontal: 28,
-                    ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(sim.announcement, style: hudTitle(26)),
-                        const SizedBox(height: 7),
-                        Text(
-                          'Toca para omitir',
-                          style: hudLetter(13, hudMuted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              child: _bossAnnouncement(boss),
             ),
           ),
         if (_sheet != null) Positioned.fill(child: _overlay(w, h)),
@@ -663,28 +632,142 @@ class _GameHudState extends State<GameHud> {
     );
   }
 
-  Widget _boss(Unit boss) => SizedBox(
-    width: 198,
-    child: HudTablet(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            boss.enraged ? '${boss.title} · Furia' : boss.title,
-            style: hudTitle(14, boss.enraged ? hudRose : hudCream),
-          ),
-          const SizedBox(height: 3),
-          HudMeter(
-            boss.hp,
-            boss.maxHp,
-            boss.enraged ? hudRose : const Color(0xFFB74CDF),
-            height: 6,
-          ),
-        ],
+  Widget _boss(Unit boss) {
+    final exposed = boss.wind > 0;
+    return SizedBox(
+      width: 212,
+      child: HudTablet(
+        highlight: exposed,
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        Row(
+          children: [
+            SizedBox.square(
+              dimension: 32,
+              child: RepaintBoundary(
+                child: bossPortrait(
+                  boss.type,
+                  enraged: boss.enraged,
+                  charged: exposed,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      boss.enraged ? '${boss.title} · Furia' : boss.title,
+                      style: hudTitle(14, boss.enraged ? hudRose : hudCream),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  HudMeter(
+                    boss.hp,
+                    boss.maxHp,
+                    boss.enraged ? hudRose : const Color(0xFFB74CDF),
+                    height: 6,
+                  ),
+                  if (exposed) ...[
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Vulnerable · Tus ataques ×2,1',
+                        style: hudLetter(11, hudGold, true),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _bossAnnouncement(Unit? boss) {
+    // An old save can carry only the announcement text. Keep it readable
+    // without inferring a portrait from a translated name.
+    final type = sim.announcedBoss ?? boss?.type;
+    final defeated = boss == null || boss.type != type;
+    final hint = defeated
+        ? 'Jefes derrotados en esta partida · ${sim.bosses}'
+        : switch (type) {
+            'minotaur' => 'Sal de la zona marcada antes de la embestida.',
+            'hydra' => 'Se regenera al atacar. Usa fuego.',
+            'medusa' => 'Esquiva su ataque para conservar tu energía.',
+            'hades' => 'Invoca cultistas y resiste el fuego.',
+            'titan' => 'Aléjate del titán y de la zona marcada.',
+            'abyss' => 'Reduce tu energía y la carga de tu definitiva.',
+            _ => '',
+          };
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xDD050815), Color(0x66050815), Color(0xDD050815)],
+        ),
+      ),
+      child: Center(
+        child: HudTablet(
+          background: hudInk,
+          highlight: true,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (type != null) ...[
+                SizedBox.square(
+                  dimension: 128,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        colors: [
+                          defeated
+                              ? const Color(0x70FAC75C)
+                              : const Color(0x807654CF),
+                          const Color(0x0009172C),
+                        ],
+                      ),
+                    ),
+                    child: bossPortrait(type),
+                  ),
+                ),
+                const SizedBox(width: 14),
+              ],
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 384),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: type == null
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(sim.announcement, style: hudTitle(28)),
+                    ),
+                    if (hint.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(hint, style: hudLetter(14)),
+                    ],
+                    const SizedBox(height: 16),
+                    Text('Toca para omitir', style: hudLetter(12, hudMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _quickTools() => Column(
     mainAxisSize: MainAxisSize.min,
     children: [

@@ -98,6 +98,7 @@ extension Snapshot on Simulation {
     'looted': _cells(_looted),
     'introTime': _introTime,
     'announcement': announcement,
+    if (announcedBoss != null) 'announcedBoss': announcedBoss,
   };
 }
 
@@ -186,7 +187,8 @@ Simulation _restore(Data j) {
     .._outsideShots = _shots(j['outsideShots'])
     .._outsidePortals = _positions(j['outsidePortals'])
     .._introTime = j['introTime']
-    ..announcement = j['announcement'];
+    ..announcement = j['announcement']
+    ..announcedBoss = j['announcedBoss'];
   if (s._worldRevision < 1 || s._worldRevision > World.latest) {
     throw const FormatException('Generador de mundo incompatible.');
   }

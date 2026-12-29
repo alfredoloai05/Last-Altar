@@ -83,8 +83,7 @@ extension Combat on Simulation {
       gain('crystal', 6);
       gain('divine', 2);
       gain('void', 2);
-      announcement = '${u.title} ha caído';
-      _introTime = 2.4;
+      _announceBoss(u, '${u.title} ha caído', defeated: true);
     }
     gainXp(
       u.boss

@@ -18,7 +18,11 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Guardián, demoledor y explosivo | assets/images/siege.webp |
 | Sabueso y arpía | assets/images/beasts.webp |
 | Poses y anclajes de los invasores | lib/render/invaders.dart |
-| Retratos del bestiario y dibujos de los jefes | lib/render/creatures.dart |
+| Retratos del bestiario | lib/render/creatures.dart |
+| Minotauro, Hidra y Medusa | assets/images/minotaur.webp, hydra.webp y medusa.webp |
+| Hades, Cronos y Vacío Primordial | assets/images/hades.webp, titan.webp y abyss.webp |
+| Poses, puntos vulnerables y zonas de peligro de los jefes | lib/render/bosses.dart |
+| Presentación, barra de vida y derrota de los jefes | lib/ui/hud.dart |
 | Lobo, león y Cerbero | assets/images/wolf.webp, lion.webp y cerberus.webp |
 | Águila y fénix | assets/images/eagle.webp y phoenix.webp |
 | Caballo y jinete | assets/images/horse.webp, lib/render/hero_costume.dart y lib/render/scene.dart |
@@ -43,7 +47,7 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
-La escena combina dibujos en código con dieciséis láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
+La escena combina dibujos en código con veintidós láminas de ilustraciones originales. Flame carga las láminas desde la aplicación y conserva los sprites en memoria. Los jefes se dibujan directamente desde sus láminas con filtrado suave al cambiar el zoom. El juego funciona sin descargar imágenes.
 
 ## Cambiar un aspecto
 
@@ -120,3 +124,11 @@ Los once tipos de invasores tienen cinco poses cada uno. Las láminas de infante
 - La marcha avanza con la distancia recorrida. El ciclo de vuelo es independiente de la marcha y se ralentiza con el hielo. La posición del héroe se mantiene visible mediante transparencia cuando un atacante lo tapa.
 - `Shot.fromUnit` identifica al atacante mientras el disparo esté en pantalla. La escena lo usa para orientar las armas, iniciar los destellos y mostrar la detonación aunque el explosivo ya haya desaparecido. El origen del proyectil queda fijado en el instante del disparo.
 - La identidad del atacante es temporal. Si se carga una campaña en mitad de un ataque, los proyectiles guardados terminan su recorrido con la animación genérica. El siguiente ataque usa de nuevo la animación del enemigo.
+
+### Jefes y titanes · hito/02
+
+Los seis jefes usan una lámina WebP transparente de 888 × 444 píxeles cada uno. La primera fila contiene la pose de reposo, dos pasos y el ataque normal. La segunda contiene el inicio de la carga, la carga completa, el impacto y la furia. Al sustituir una lámina, ajustar los cortes, los puntos de apoyo y las dos posiciones del punto vulnerable en `_Boss`. La ilustración de reposo aparece también en el bestiario.
+
+- Durante la carga, un rombo dorado marca el punto vulnerable. El multiplicador de ×2,1 se aplica a los ataques del protagonista. No hace falta tocar el rombo. Con menos de un cuarto de la vida del jefe, el retrato y la barra indican furia.
+- El borde rojo delimita un radio de dos casillas. El arco dorado avanza hasta el impacto. Cronos y el Vacío Primordial también golpean en torno a su posición, por lo que se muestran ambas áreas. Al reanudar una carga, la escena identifica al jefe por el origen y el destino del aviso guardado.
+- Los avisos de aparición y derrota se pueden omitir. El campo opcional `announcedBoss` permite recuperar el retrato al reanudar una partida durante el aviso. Las partidas antiguas conservan el texto aunque el jefe ya no esté presente.
