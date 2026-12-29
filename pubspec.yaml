@@ -1,0 +1,35 @@
+name: last_altar
+description: "Defiende la última llama. Supervivencia isométrica sin conexión."
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flame: ^1.30.0
+  material_ui: ^1.14.0
+  flutter_riverpod: ^3.0.0
+  drift: ^2.31.0
+  sqlite3: ^3.1.0
+  path_provider: ^2.1.5
+  audioplayers: ^6.5.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/audio/
+  fonts:
+    - family: Myth
+      fonts:
+        - asset: assets/Title.ttf
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        linux: system
+        android: sqlite3
+        ios: sqlite3
