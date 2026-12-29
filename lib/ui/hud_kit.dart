@@ -78,16 +78,31 @@ class HudTablet extends StatelessWidget {
 class HudAction extends StatelessWidget {
   const HudAction(
     this.label,
-    this.icon,
+    IconData icon,
     this.tap, {
     this.height = 42,
     this.selected = false,
     this.emphasis = false,
     this.tooltip = false,
     this.content,
-  });
+  }) : icon = icon,
+       leading = null;
+
+  const HudAction.illustrated(
+    this.label,
+    Widget illustration,
+    this.tap, {
+    this.height = 42,
+    this.selected = false,
+    this.emphasis = false,
+  }) : leading = illustration,
+       icon = null,
+       tooltip = false,
+       content = null;
+
   final String label;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? leading;
   final VoidCallback? tap;
   final bool selected, emphasis, tooltip;
   final double height;
@@ -125,7 +140,12 @@ class HudAction extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(icon, size: tooltip ? 21 : 17, color: color),
+                            leading ??
+                                Icon(
+                                  icon,
+                                  size: tooltip ? 21 : 17,
+                                  color: color,
+                                ),
                             if (!tooltip) ...[
                               const SizedBox(width: 5),
                               Text(

@@ -14,7 +14,12 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Alas, halo y partículas de afinidad | lib/render/hero_evolution.dart |
 | Pedestal del editor | assets/hero_dais.webp y lib/ui/menu.dart |
 | Enemigos, jefes y monturas | lib/render/creatures.dart |
-| Altar, murallas, torres, trampas y producción | lib/render/buildings.dart |
+| Altar y variantes de afinidad | assets/images/altars.webp |
+| Torres y catapultas | assets/images/towers.webp |
+| Murallas y puertas abiertas y cerradas | assets/images/ramparts.webp |
+| Trampas y edificios de producción | assets/images/workshops.webp |
+| Recortes, niveles, iluminación y miniaturas de construcciones | lib/render/buildings.dart |
+| Selector, fichas y traslado de construcciones | lib/ui/hud_panels.dart |
 | Suelos y niebla de guerra | lib/render/terrain.dart |
 | Costas, calzadas y transiciones entre suelos | lib/render/ground.dart |
 | Vegetación, minerales y acantilados | assets/images/wilds.webp |
@@ -28,7 +33,7 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
-La escena combina dibujos en código con dos láminas de ilustraciones originales. Flame carga ambas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
+La escena combina dibujos en código con seis láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
 
 ## Cambiar un aspecto
 
@@ -64,3 +69,18 @@ Cada uno de los diez suelos y la niebla tienen ocho variantes. La semilla y las 
 Las láminas WebP transparentes miden 1448 × 1086 px y contienen doce piezas cada una. Para cambiar un dibujo, ajusta su recorte en `_Prop`, su ancho y alto en el mundo y la distancia desde la base hasta el punto de apoyo. En árboles inclinados, `dx` alinea el tronco con la casilla. Si una copa tapa al héroe se vuelve translúcida. El toque sobre la copa apunta al recurso. Las ánforas, los restos de columnas y los matorrales decorativos dejan pasar el toque.
 
 El entorno usa luz de día, de noche o de eclipse. Los braseros y portales conservan su luz y las chispas respetan la opción de partículas. La partida espera a que Flame cargue la escena antes de avanzar. Los recursos, el terreno transitable y las recompensas siguen definidos por la simulación.
+
+### Construcciones · hito/02
+
+Las cuatro láminas contienen 39 dibujos para 17 tipos de construcción. El mapa, la vista previa, la ficha y los botones usan los mismos recortes de `_Facade`. La base se alinea con la casilla mediante `foot`. Los valores `focus` y `dx` sitúan la luz y el origen visual de los proyectiles.
+
+| Construcción | Cambios visibles |
+|---|---|
+| Altar | Tres formas desde los niveles 1, 4 y 8, cada una con variantes mortal, divina y corrupta |
+| Arqueros y catapulta | Tres diseños desde los niveles 1, 3 y 5 |
+| Torres divina, venenosa y del Vacío | Segunda forma desde el nivel 4 |
+| Muralla y puerta | Madera, piedra y mármol desde los niveles 1, 3 y 5. Cada puerta tiene dos posiciones |
+| Aserradero, mina, cantera, huerto y prisma | Una silueta por edificio. El prisma se ilumina mientras está en producción |
+| Pinchos, explosivos, gas y escarcha | Una silueta por trampa. Las trampas pierden color durante la recarga |
+
+La orientación de muros y puertas considera las piezas contiguas. Al trasladar una pieza se omite su posición anterior para orientar la vista previa. Los aspectos de Olimpo, Ares y Poseidón son independientes de la afinidad. Las brasas, los vapores y las partículas del prisma respetan la configuración gráfica.

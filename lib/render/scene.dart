@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flame/flame.dart' show Flame;
 import 'package:flame/game.dart' show FlameGame, Vector2;
 import 'package:flutter/widgets.dart' hide Simulation;
 import 'package:last_altar/game/simulation.dart';
@@ -35,9 +36,19 @@ class AltarScene extends FlameGame {
     ..filterQuality = FilterQuality.medium;
   List<ui.Image>? _landscapes;
 
-  // Flame owns the textures. Load the two sheets just once across campaigns.
+  // Flame owns both scenery and building sheets across campaigns.
   Future<void> loadScenery() async {
-    _landscapes ??= await images.loadAll(['wilds.webp', 'relics.webp']);
+    _landscapes ??= await images.loadAll([
+      'wilds.webp',
+      'relics.webp',
+      for (final sheet in _Sheet.values) sheet.asset,
+    ]);
+  }
+
+  Widget buildingPortrait(String kind, {int level = 1}) {
+    final art = _Facade.choose(kind, level, _tier, false);
+    if (_landscapes == null) return const SizedBox.expand();
+    return _portrait(images.fromCache(art.sheet.asset), art, _livery, _tier);
   }
 
   @override
@@ -49,6 +60,7 @@ class AltarScene extends FlameGame {
   final _layers = <_Layer>[];
   final _labels = <void Function()>[];
   final _occupied = <(int, int)>{};
+  final _muzzles = <(int, int), Offset>{};
   final _walls = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
   final _brush = Paint();
@@ -162,6 +174,7 @@ class AltarScene extends FlameGame {
     _hits.clear();
     _occupied.clear();
     _walls.clear();
+    _muzzles.clear();
     if (!sim.inDungeon) {
       for (final s in sim.structures) {
         _occupied.add((s.x, s.y));
@@ -442,68 +455,6 @@ class AltarScene extends FlameGame {
     ));
   }
 
-  void _structure(Canvas c, Structure s, Offset p) {
-    final k = s.type;
-    final frame =
-        const {'altar', 'void', 'divine', 'poison', 'prism'}.contains(k)
-        ? _frame
-        : 0;
-    final open =
-        k == 'gate' && (s.x - sim.x).abs() < 1.2 && (s.y - sim.y).abs() < 1.2;
-    final tier = _tier;
-    final wall = k == 'wall' || k == 'gate';
-    final turn =
-        wall &&
-        (_walls.contains((s.x, s.y - 1)) || _walls.contains((s.x, s.y + 1))) &&
-        !_walls.contains((s.x - 1, s.y)) &&
-        !_walls.contains((s.x + 1, s.y));
-    final h = k == 'altar'
-        ? 76.0
-        : s.trap
-        ? 14.0
-        : s.tower
-        ? k == 'catapult'
-              ? 42.0
-              : 71.0 + s.level * 3
-        : s.factory
-        ? 42.0
-        : 27.0;
-    _layers.add((
-      depth: p.dy - (s.trap || open ? 12 : 0),
-      paint: () {
-        _shadow(c, p, s.trap ? 35 : 57);
-        final alpha = _occlusion(p, h);
-        _atlas.stamp(
-          c,
-          ('building', k, s.level, tier, frame, open, _livery),
-          p,
-          (b) => _building(b, k, s.level, tier, frame, open, _livery),
-          h: 124,
-          foot: 22,
-          alpha: alpha,
-          mirror: turn,
-        );
-        _hit(p, s.x, s.y, 43, h);
-        if (k == 'altar') {
-          final q = p.translate(0, -54);
-          _glow(
-            c,
-            q,
-            44 + math.sin(_t * 9) * 3,
-            tier < 0 ? 0x7db953ff : 0x78ffca3b,
-          );
-          if (_particles) _embers(c, q, tier < 0 ? 0xffca7cff : 0xffffed94, 14);
-        } else if (s.blessing.isNotEmpty) {
-          _gem(c, p.translate(0, -h - 4), 0xffba9bff);
-        } else if (s.factory && s.wear >= 1) {
-          _gem(c, p.translate(0, -h - 4), 0xffff755c);
-        }
-        if (s.hp < s.maxHp)
-          _health(c, p.translate(0, -h - 9), s.hp / s.maxHp, 32, 0xfff7ca62);
-      },
-    ));
-  }
-
   void _actor(Canvas c, Unit u, Offset p) {
     final tier = u.friendly ? _stage(sim.affinity) : 0;
     final f = ((_t * (u.slow > 0 ? 4 : 9)).floor() + u.type.length) % 8;
@@ -662,23 +613,18 @@ class AltarScene extends FlameGame {
                   .entries
                   .every((e) => (sim.resources[e.key] ?? 0) >= e.value);
     final color = valid ? 0xff83ffd0 : 0xffff4f3e;
+    final level = moving?.level ?? 1;
     final range = switch (kind) {
-      'catapult' => 7.85,
       'divine' => math.sqrt(30.0),
-      'void' || 'poison' || 'archer' => 5.35,
+      'catapult' || 'void' || 'poison' || 'archer' =>
+        ((kind == 'catapult' ? 7.5 : 5.0) + level * .35) *
+            (sim.nightEvent == 'Niebla' ? .76 : 1.0),
       'spikes' || 'bomb' || 'gas' || 'frost' => .97,
       _ => 0.0,
     };
     if (range > 0) _ring(c, p, range * 32 * math.sqrt2, color);
     _tileOutline(c, p, color, fill: color & 0x66ffffff);
-    _atlas.stamp(
-      c,
-      ('building', kind, moving?.level ?? 1, _tier, 0, false, _livery),
-      p,
-      (b) => _building(b, kind, moving?.level ?? 1, _tier, 0, false, _livery),
-      h: 124,
-      foot: 22,
-      alpha: .7,
-    );
+    final model = _Architecture(kind, level, _tier, open: _open(kind, x, y));
+    _stampBuilding(c, model, p, .70, _turn(kind, x, y, moving: moving));
   }
 }

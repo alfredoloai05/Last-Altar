@@ -186,7 +186,12 @@ extension _Effects on AltarScene {
   }
 
   void _effect(Canvas c, Shot s, Rect view) {
-    final start = _project(s.x, s.y).translate(0, -19);
+    // Only towers fire from an occupied tower tile. Preserve the original
+    // launch point for moving units, traps, and all dungeon projectiles.
+    final muzzle = s.x == s.x.truncate() && s.y == s.y.truncate()
+        ? _muzzles[(s.x.toInt(), s.y.toInt())]
+        : null;
+    final start = _project(s.x, s.y) + (muzzle ?? const Offset(0, -19));
     final end = _project(s.tx, s.ty).translate(0, -17);
     final bounds = Rect.fromPoints(start, end).inflate(58);
     if (!view.overlaps(bounds)) return;

@@ -72,28 +72,3 @@ enum _Livery {
     seal(b, x, y + (large ? 8 : 5));
   }
 }
-
-/// Uses the live altar artwork in the appearance selector.
-Widget fortressPortrait(int style, int affinity) => CustomPaint(
-  painter: _FortressPortrait(_Livery.decode(style), _stage(affinity).sign),
-  child: const SizedBox.expand(),
-);
-
-class _FortressPortrait extends CustomPainter {
-  final _Livery style;
-  final int tier;
-  const _FortressPortrait(this.style, this.tier);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = math.min(size.width / 84, size.height / 96);
-    canvas.save();
-    canvas.translate(size.width / 2, size.height / 2 + scale * 28);
-    canvas.scale(scale);
-    _altar(_Brush(canvas), tier, 2, style);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_FortressPortrait old) =>
-      style != old.style || tier != old.tier;
-}

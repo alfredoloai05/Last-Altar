@@ -19,24 +19,24 @@ const _groups = [
   ),
 ];
 
-const _blueprints = <String, (String, IconData)>{
-  'altar': ('Último altar', Icons.local_fire_department),
-  'archer': ('Arqueros', Icons.north_east),
-  'catapult': ('Catapulta', Icons.track_changes),
-  'divine': ('Divina', Icons.wb_sunny_outlined),
-  'void': ('Vacío', Icons.blur_circular),
-  'poison': ('Venenosa', Icons.science_outlined),
-  'wall': ('Muralla', Icons.fence),
-  'gate': ('Puerta', Icons.meeting_room_outlined),
-  'spikes': ('Pinchos', Icons.grass),
-  'bomb': ('Explosivos', Icons.flare),
-  'frost': ('Escarcha', Icons.ac_unit),
-  'gas': ('Gas', Icons.cloud_outlined),
-  'sawmill': ('Aserradero', Icons.forest_outlined),
-  'quarry': ('Cantera', Icons.landscape_outlined),
-  'mine': ('Mina', Icons.hardware),
-  'garden': ('Huerto', Icons.spa_outlined),
-  'prism': ('Prisma', Icons.diamond_outlined),
+const _blueprints = <String, String>{
+  'altar': 'Último altar',
+  'archer': 'Arqueros',
+  'catapult': 'Catapulta',
+  'divine': 'Divina',
+  'void': 'Vacío',
+  'poison': 'Venenosa',
+  'wall': 'Muralla',
+  'gate': 'Puerta',
+  'spikes': 'Pinchos',
+  'bomb': 'Explosivos',
+  'frost': 'Escarcha',
+  'gas': 'Gas',
+  'sawmill': 'Aserradero',
+  'quarry': 'Cantera',
+  'mine': 'Mina',
+  'garden': 'Huerto',
+  'prism': 'Prisma',
 };
 
 const _materials = <String, String>{
@@ -77,6 +77,14 @@ class _Price extends StatelessWidget {
 }
 
 extension _HudPanels on _GameHudState {
+  Widget _buildingThumb(String kind, {int level = 1, double size = 34}) =>
+      ExcludeSemantics(
+        child: SizedBox.square(
+          dimension: size,
+          child: scene.buildingPortrait(kind, level: level),
+        ),
+      );
+
   Widget _construction() {
     final moving = scene.relocating;
     if (moving != null) {
@@ -91,7 +99,7 @@ extension _HudPanels on _GameHudState {
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             Row(
               children: [
-                const Icon(Icons.open_with, color: hudGold, size: 23),
+                _buildingThumb(moving.type, level: moving.level),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -99,7 +107,7 @@ extension _HudPanels on _GameHudState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_blueprints[moving.type]!.$1} · Nv. ${moving.level}',
+                        '${_blueprints[moving.type]!} · Nv. ${moving.level}',
                         style: hudTitle(16),
                       ),
                       Text(
@@ -168,10 +176,11 @@ extension _HudPanels on _GameHudState {
                 children: [
                   for (final t in types)
                     Expanded(
-                      child: HudAction(
-                        _blueprints[t]!.$1,
-                        _blueprints[t]!.$2,
+                      child: HudAction.illustrated(
+                        _blueprints[t]!,
+                        _buildingThumb(t, size: 30),
                         () => _toolMode(t),
+                        selected: t == _tool,
                         emphasis: t == _tool,
                         height: 38,
                       ),
@@ -223,7 +232,7 @@ extension _HudPanels on _GameHudState {
 
   Widget _structure(Structure s) {
     final max = s.type == 'altar' ? 10 : 5;
-    final info = _blueprints[s.type]!;
+    final name = _blueprints[s.type]!;
     final extra = s.blessing.isNotEmpty ? ' · ${s.blessing}' : '';
     return Center(
       child: SizedBox(
@@ -235,7 +244,7 @@ extension _HudPanels on _GameHudState {
             children: [
               Row(
                 children: [
-                  Icon(info.$2, color: hudGold, size: 20),
+                  _buildingThumb(s.type, level: s.level),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Align(
@@ -243,7 +252,7 @@ extension _HudPanels on _GameHudState {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '${info.$1} · Nv. ${s.level}$extra',
+                          '$name · Nv. ${s.level}$extra',
                           style: hudTitle(17),
                         ),
                       ),
