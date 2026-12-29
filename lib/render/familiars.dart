@@ -120,7 +120,13 @@ class _Gait {
     return _offset;
   }
 
-  int sample(double now, double px, double py, bool interior) {
+  int sample(
+    double now,
+    double px,
+    double py,
+    bool interior, {
+    double cadence = 1,
+  }) {
     final dx = px - (x ?? px), dy = py - (y ?? py);
     final changedRoom = _interior != interior;
     final distance = math.sqrt(dx * dx + dy * dy);
@@ -133,72 +139,11 @@ class _Gait {
     _interior = interior;
     if (!changedRoom && distance > .0001 && distance <= 2) {
       _changed = now;
-      _distance = (_distance + distance) % 2;
+      _distance = (_distance + distance * cadence) % 2;
     }
     if (now - _changed > .085) return 0;
     return const [4, 1, 2, 3][(_distance * 2).floor()];
   }
-}
-
-class _FamiliarPortrait extends StatefulWidget {
-  final _Familiar animal;
-  final int row;
-  const _FamiliarPortrait(this.animal, this.row);
-  @override
-  State<_FamiliarPortrait> createState() => _FamiliarPortraitState();
-}
-
-class _FamiliarPortraitState extends State<_FamiliarPortrait> {
-  // The bestiary can be opened before a campaign has ever been loaded.
-  late Future<ui.Image> sheet = Flame.images.load(widget.animal.asset);
-  @override
-  void didUpdateWidget(_FamiliarPortrait oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animal != widget.animal)
-      sheet = Flame.images.load(widget.animal.asset);
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<ui.Image>(
-    future: sheet,
-    builder: (context, data) {
-      if (data.connectionState != ConnectionState.done || !data.hasData)
-        return const SizedBox.expand();
-      return CustomPaint(
-        painter: _AnimalIcon(data.requireData, widget.animal, widget.row),
-        child: const SizedBox.expand(),
-      );
-    },
-  );
-}
-
-class _AnimalIcon extends CustomPainter {
-  final ui.Image image;
-  final _Familiar animal;
-  final int row;
-  const _AnimalIcon(this.image, this.animal, this.row);
-  @override
-  void paint(Canvas c, Size size) {
-    final source = animal.crop(row, 0);
-    final fit = math.min(
-      size.width / source.width,
-      size.height / source.height,
-    );
-    c.drawImageRect(
-      image,
-      source,
-      Rect.fromCenter(
-        center: size.center(Offset.zero),
-        width: source.width * fit,
-        height: source.height * fit,
-      ),
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_AnimalIcon old) =>
-      image != old.image || animal != old.animal || row != old.row;
 }
 
 extension _Pack on AltarScene {
@@ -275,7 +220,8 @@ extension _Pack on AltarScene {
     double pounce = 0;
     if (u.friendly && u.cd > (animal == _Familiar.wolf ? .4 : .76)) {
       for (final s in sim.shots.reversed) {
-        if (s.x != u.x ||
+        if (s.source != null ||
+            s.x != u.x ||
             s.y != u.y ||
             s.total <= 0 ||
             s.type == 'heal' ||

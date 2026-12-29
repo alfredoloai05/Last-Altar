@@ -13,7 +13,12 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Armas y escudos | lib/render/hero_gear.dart |
 | Alas, halo y partículas de afinidad | lib/render/hero_evolution.dart |
 | Pedestal del editor | assets/hero_dais.webp y lib/ui/menu.dart |
-| Enemigos y jefes | lib/render/creatures.dart |
+| Hoplita, arquero e infiltrado | assets/images/legion.webp |
+| Sacerdote, cultista e invocador | assets/images/oracles.webp |
+| Guardián, demoledor y explosivo | assets/images/siege.webp |
+| Sabueso y arpía | assets/images/beasts.webp |
+| Poses y anclajes de los invasores | lib/render/invaders.dart |
+| Retratos del bestiario y dibujos de los jefes | lib/render/creatures.dart |
 | Lobo, león y Cerbero | assets/images/wolf.webp, lion.webp y cerberus.webp |
 | Águila y fénix | assets/images/eagle.webp y phoenix.webp |
 | Caballo y jinete | assets/images/horse.webp, lib/render/hero_costume.dart y lib/render/scene.dart |
@@ -38,7 +43,7 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
-La escena combina dibujos en código con doce láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
+La escena combina dibujos en código con dieciséis láminas de ilustraciones originales. Flame carga las láminas desde la aplicación. Los sprites se guardan en memoria y se escalan sin suavizado al cambiar el zoom. El juego funciona sin descargar imágenes.
 
 ## Cambiar un aspecto
 
@@ -106,3 +111,12 @@ El mapa, el santuario, el bestiario y los botones comparten los recortes de `_Fa
 - La posición de la silla cambia con cada postura del caballo. El jinete conserva la indumentaria, el arma y la afinidad del personaje.
 - Las aves baten las alas con el pecho como referencia. El fénix emite brasas si las partículas están activadas.
 - Si varios aliados ocupan el mismo punto al reclutarlos, la escena separa las figuras. Las coordenadas de la simulación, las órdenes y el alcance de los ataques se conservan.
+
+### Enemigos · hito/02
+
+Los once tipos de invasores tienen cinco poses cada uno. Las láminas de infantería, magia y asedio miden 810 × 486 píxeles. La de bestias mide 992 × 397 píxeles para acomodar el salto del sabueso y la envergadura de la arpía. La primera pose de cada fila sirve también para el bestiario.
+
+- Para cambiar un dibujo, ajustar los cortes laterales, la altura de la fila, el eje horizontal de cada pose y la línea de apoyo en `_Invader`. La arpía se alinea por el pecho y tiene un recorte adicional entre las alas de dos fotogramas contiguos.
+- La marcha avanza con la distancia recorrida. El ciclo de vuelo es independiente de la marcha y se ralentiza con el hielo. La posición del héroe se mantiene visible mediante transparencia cuando un atacante lo tapa.
+- `Shot.fromUnit` identifica al atacante mientras el disparo esté en pantalla. La escena lo usa para orientar las armas, iniciar los destellos y mostrar la detonación aunque el explosivo ya haya desaparecido. El origen del proyectil queda fijado en el instante del disparo.
+- La identidad del atacante es temporal. Si se carga una campaña en mitad de un ataque, los proyectiles guardados terminan su recorrido con la animación genérica. El siguiente ataque usa de nuevo la animación del enemigo.

@@ -19,6 +19,7 @@ part 'hero_costume.dart';
 part 'hero_gear.dart';
 part 'hero_evolution.dart';
 part 'creatures.dart';
+part 'invaders.dart';
 part 'familiars.dart';
 part 'effects.dart';
 
@@ -37,13 +38,14 @@ class AltarScene extends FlameGame {
     ..filterQuality = FilterQuality.medium;
   List<ui.Image>? _landscapes;
 
-  // Flame owns scenery, building and animal sheets across campaigns.
+  // Flame owns the shared sprite sheets across campaigns.
   Future<void> loadScenery() async {
     _landscapes ??= await images.loadAll([
       'wilds.webp',
       'relics.webp',
       for (final sheet in _Sheet.values) sheet.asset,
       for (final animal in _Familiar.values) animal.asset,
+      for (final group in _Host.values) group.asset,
     ]);
   }
 
@@ -62,6 +64,8 @@ class AltarScene extends FlameGame {
   final _layers = <_Layer>[];
   final _labels = <void Function()>[];
   final _occupied = <(int, int)>{};
+  final _attacks = <Unit, Shot>{};
+  final _aimLeft = Expando<bool>();
   final _muzzles = <(int, int), Offset>{};
   final _walls = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
@@ -180,6 +184,7 @@ class AltarScene extends FlameGame {
     _occupied.clear();
     _walls.clear();
     _muzzles.clear();
+    _attacks.clear();
     _presentPets.clear();
     if (!sim.inDungeon) {
       for (final s in sim.structures) {
@@ -210,6 +215,8 @@ class AltarScene extends FlameGame {
     }
     for (final shot in sim.shots) {
       if (shot.type == 'warn') _warning(canvas, shot);
+      final source = shot.source;
+      if (source != null) _attacks[source] = shot;
     }
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
@@ -467,21 +474,23 @@ class AltarScene extends FlameGame {
       _companion(c, u, p, animal);
       return;
     }
+    final invader = _Invader.byType[u.type];
+    if (invader != null) {
+      _invader(c, u, p, invader);
+      return;
+    }
     final f = ((_t * (u.slow > 0 ? 4 : 9)).floor() + u.type.length) % 8;
-    final winged = u.flying;
     final scale = u.boss
         ? ((u.type == 'titan' || u.type == 'abyss') ? 1.95 : 1.48)
         : 1.0;
-    final loc = winged ? p.translate(0, -15 + math.sin(_t * 4) * 3) : p;
     final h = switch (u.type) {
       'titan' || 'abyss' || 'minotaur' || 'hades' || 'hydra' => 64.0,
-      'runner' => 26.0,
       _ => 44.0,
     };
     _layers.add((
-      depth: p.dy + (winged ? 24 : 0),
+      depth: p.dy,
       paint: () {
-        _shadow(c, p, scale * (winged ? 18 : 24));
+        _shadow(c, p, scale * 24);
         if (u.friendly || u.boss || u.poison > 0 || u.slow > 0) {
           _ring(
             c,
@@ -497,11 +506,11 @@ class AltarScene extends FlameGame {
           );
         }
         if (u.enraged)
-          _glow(c, loc.translate(0, -26 * scale), 48 * scale, 0x98ff3821);
+          _glow(c, p.translate(0, -26 * scale), 48 * scale, 0x98ff3821);
         _atlas.stamp(
           c,
           ('unit', u.type, f, u.enraged),
-          loc,
+          p,
           (b) => _unitSprite(b, u.type, f, u.enraged),
           mirror: u.dirX < u.dirY,
           scale: scale,
@@ -510,7 +519,7 @@ class AltarScene extends FlameGame {
         if (u.boss || u.hp < u.maxHp)
           _health(
             c,
-            loc.translate(0, -h * scale - 5),
+            p.translate(0, -h * scale - 5),
             u.hp / u.maxHp,
             u.boss ? 60 : 20,
             u.friendly ? 0xff62dfc0 : 0xfff56050,
@@ -536,7 +545,11 @@ class AltarScene extends FlameGame {
     Shot? action;
     if (!guarding) {
       for (final s in sim.shots.reversed) {
-        if (s.type == 'heal' || s.type == 'warn' || s.total <= 0) continue;
+        if (s.source != null ||
+            s.type == 'heal' ||
+            s.type == 'warn' ||
+            s.total <= 0)
+          continue;
         if (harvest == null && s.x == s.tx && s.y == s.ty) continue;
         if (harvest != null && s.type != 'hit') continue;
         if (identical(s, _heroStrike) ||

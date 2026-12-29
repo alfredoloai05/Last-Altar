@@ -9,7 +9,6 @@ const _bronze = 0x9b592f;
 const _azure = 0x285598;
 const _marble = 0xf8e6bb;
 const _ash = 0xbcac9d;
-const _slate = 0x60627c;
 const _violet = 0xc66dff;
 
 int _mix(int a, int b, double f) {

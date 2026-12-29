@@ -1,113 +1,8 @@
 part of 'scene.dart';
 
-void _wing(_Brush b, int x, int y, int tone, int frame) {
-  final up = [-9, -13, -8, 6, 12, 8, 4, 0][frame];
-  for (var i = 0; i < 6; i++) {
-    final xx = x - 26 + 2 * i, yy = y + up - 9 + 3 * i;
-    b.polygon([
-      x,
-      y - 5,
-      x - 12,
-      y + up - 8,
-      xx,
-      yy,
-      xx + 6,
-      yy + 5,
-      x,
-      y + 6,
-    ], _ink);
-    b.polygon([
-      x,
-      y - 4,
-      x - 12,
-      y + up - 7,
-      xx + 2,
-      yy + 1,
-      xx + 7,
-      yy + 4,
-      x,
-      y + 5,
-    ], _mix(tone, _ink, i * .11));
-    b.stroke(x - 2, y + i - 3, xx + 4, yy + 1, _mix(tone, _marble, .28));
-  }
-}
-
-void _runner(_Brush b, int frame) {
-  const tone = 0x67405b;
-  final shade = _mix(tone, _ink, .48);
-  const eye = 0xff633f;
-  final leg = [0, 2, 3, 1, 0, -2, -3, -1][frame];
-  const y = -11;
-  for (var i = 0; i < 4; i++) {
-    final x = i.isEven ? -9 : 8;
-    final s = i < 2 ? leg : -leg;
-    final fy = i < 2 ? -1 : 2;
-    b.stroke(x, y, x + s, fy - 4, _ink, 4);
-    b.stroke(x + 1, y, x + s + 1, fy - 3, i < 2 ? shade : tone, 2);
-    b.box(x + s, fy - 2, 5, 2, _ink);
-  }
-  b.stroke(-11, y, -19, y + 3, _ink, 4);
-  b.stroke(-19, y + 3, -24, y - 4 + leg, _ink, 4);
-  b.stroke(-11, y, -19, y + 3, shade, 2);
-  b.stroke(-19, y + 3, -24, y - 4 + leg, tone, 2);
-  b.oval(0, y, 15, 7, _ink);
-  b.oval(0, y - 1, 14, 5, shade);
-  b.oval(0, y - 3, 13, 3, tone);
-  void head(int x, int h) {
-    b.polygon([
-      x - 6,
-      h - 9,
-      x - 1,
-      h - 6,
-      x + 5,
-      h - 8,
-      x + 6,
-      h - 1,
-      x + 10,
-      h,
-      x + 8,
-      h + 5,
-      x + 1,
-      h + 6,
-      x - 6,
-      h + 1,
-    ], _ink);
-    b.polygon([
-      x - 5,
-      h - 8,
-      x - 1,
-      h - 4,
-      x + 4,
-      h - 6,
-      x + 5,
-      h - 1,
-      x + 8,
-      h + 1,
-      x + 7,
-      h + 3,
-      x,
-      h + 4,
-      x - 4,
-      h + 1,
-    ], tone);
-    b.box(x + 1, h - 2, 5, 2, _ink);
-    b.dot(x + 3, h - 2, eye);
-    b.box(x + 7, h + 1, 3, 2, _ink);
-    b.box(x + 2, h + 3, 6, 1, _marble);
-    b.stroke(x - 4, h, x - 3, h + 6, eye);
-  }
-
-  head(12, y - 4);
-}
-
-void _golem(_Brush b, String kind, int frame, bool angry) {
+void _giant(_Brush b, String kind, int frame, bool angry) {
   final titan = kind == 'titan';
-  final horn = kind == 'minotaur' || kind == 'ram';
-  final tone = titan
-      ? 0x9985ad
-      : horn
-      ? 0x854e38
-      : 0x9e9390;
+  final tone = titan ? 0x9985ad : 0x854e38;
   final accent = angry
       ? 0xff482c
       : titan
@@ -172,7 +67,7 @@ void _golem(_Brush b, String kind, int frame, bool angry) {
   b.box(5, -43, 4, 2, accent);
   b.stroke(-2, -46, 2, -44, dark);
   b.box(2, -43, 2, 5, edge);
-  if (horn) {
+  if (!titan) {
     for (final m in [true, false])
       b.flip(m, () {
         b.polygon([-6, -44, -14, -47, -17, -58, -11, -51, -6, -51], _marble);
@@ -182,7 +77,7 @@ void _golem(_Brush b, String kind, int frame, bool angry) {
     b.box(3, -38, 2, 2, _ink);
     b.box(8, -38, 2, 2, _ink);
     b.gem(5, -34, 2, _gold);
-  } else if (titan) {
+  } else {
     for (var i = 0; i < 7; i++) {
       b.oval(-7 + i * 2, -37, 3, 6 + i % 3, dark);
       b.stroke(-8 + i * 2, -38, -6 + i * 2, -33 + i % 3, edge);
@@ -230,43 +125,17 @@ void _hydra(_Brush b, int frame, bool medusa) {
 }
 
 void _unitSprite(_Brush b, String kind, int frame, bool furious) {
-  final step = [0, 2, 3, 2, 0, -2, -3, -2][frame];
   switch (kind) {
     case 'abyss':
       _abyss(b, frame, furious);
-    case 'runner':
-      _runner(b, frame);
-    case 'golem':
     case 'titan':
-    case 'ram':
     case 'minotaur':
-      _golem(b, kind, frame, furious);
+      _giant(b, kind, frame, furious);
     case 'hydra':
     case 'medusa':
       _hydra(b, frame, kind == 'medusa');
-    case 'harpy':
-      for (final m in [false, true])
-        b.flip(m, () {
-          _wing(b, -3, -23, 0x925471, frame);
-          b.stroke(-1, -16, -6, -9, _gold, 2);
-          b.stroke(-6, -9, -10, -8, _bronze);
-        });
-      b.oval(0, -20, 6, 8, 0x542d52);
-      b.oval(1, -29, 7, 7, _ink);
-      b.oval(3, -28, 5, 5, 0xe2a579);
-      b.box(3, -30, 3, 2, 0xbf2342);
-      b.box(5, -27, 3, 1, _ink);
-      b.polygon([-7, -27, -17, -24, -7, -34, 4, -36], 0x582849);
-    case 'healer':
-    case 'warlock':
-    case 'summoner':
     case 'hades':
-      final tone = switch (kind) {
-        'healer' => 0x42d8b2,
-        'warlock' => 0xc03d4b,
-        'hades' => 0xcc64f3,
-        _ => 0x994eae,
-      };
+      const tone = 0xcc64f3;
       final dim = _mix(tone, _ink, .65);
       b.polygon([
         -11,
@@ -298,73 +167,87 @@ void _unitSprite(_Brush b, String kind, int frame, bool furious) {
       b.gem(13, -32, 6, _gold);
       b.gem(13, -32, 4, _ink);
       b.gem(13, -32, 3, tone);
-      if (kind == 'hades') {
-        for (var i = 0; i < 5; i++)
-          b.stroke(-8 + i * 4, -32, -10 + i * 5, -43 - i % 2 * 3, _gold, 2);
-        b.gem(0, -35, 4, tone);
+      for (var i = 0; i < 5; i++) {
+        b.stroke(-8 + i * 4, -32, -10 + i * 5, -43 - i % 2 * 3, _gold, 2);
       }
-    default:
-      final sneak = kind == 'sapper';
-      final bone = sneak ? 0x887899 : _marble;
-      for (final m in [false, true]) {
-        final x = m ? 3 : -4, dx = m ? step : -step;
-        b.stroke(x, -13, x + dx, -4, _ink, 4);
-        b.stroke(x, -13, x + dx, -4, bone, 2);
-        b.box(x + dx, -3, 6, 3, 0x392334);
-      }
-      b.box(-5, -24, 10, 12, _ink);
-      for (var i = 0; i < 4; i++) {
-        b.box(-4, -22 + i * 3, 8, 2, bone);
-        b.dot(0, -21 + i * 3, _slate);
-      }
-      b.box(-6, -14, 13, 3, 0x97323b);
-      b.gem(1, -13, 2, _gold);
-      b.oval(0, -28, 8, 8, _ink);
-      b.oval(0, -28, 7, 7, bone);
-      b.box(-1, -25, 7, 6, bone);
-      b.dot(2, -25, _ink);
-      b.box(0, -22, 5, 1, _ink);
-      b.oval(0, -28, 2, 2, _ink);
-      b.oval(5, -28, 2, 2, _ink);
-      b.dot(0, -28, 0xff4123);
-      b.dot(5, -28, 0xff4123);
-      b.oval(-1, -33, 9, 5, sneak ? 0x33234c : _bronze);
-      b.box(-9, -33, 16, 2, sneak ? _violet : _gold);
-      b.box(-8, -32, 3, 8, _bronze);
-      b.stroke(-11, -37, -5, -41, 0x8b2539, 3);
-      b.stroke(-4, -41, 3, -38, 0xd14346, 3);
-      b.stroke(6, -22, 10, -17, bone, 3);
-      if (kind == 'archer') {
-        b.stroke(7, -30, 15, -19, _bronze, 2);
-        b.stroke(15, -19, 8, -9, _bronze, 2);
-        b.stroke(7, -30, 8, -9, _marble);
-        b.stroke(1, -19, 20, -19, _marble);
-      } else if (kind == 'bomber') {
-        b.oval(4, -17, 10, 10, _ink);
-        b.gem(4, -17, 6, 0xe7602f);
-        b.star(4, -17, 3, _spark);
-        b.stroke(9, -25, 14, -32, _bronze);
-        b.star(15, -33, 3, _gold);
-      } else {
-        b.stroke(7, -13, 22, -21, _bronze, 2);
-        b.polygon([19, -20, 28, -24, 22, -18], _marble);
-        b.oval(-6, -16, 9, 11, _ink);
-        b.oval(-6, -16, 8, 10, _bronze);
-        b.oval(-6, -16, 7, 9, 0x402e44);
-        b.stroke(-10, -13, -6, -20, _gold);
-        b.stroke(-6, -20, -2, -13, _gold);
-      }
+      b.gem(0, -35, 4, tone);
   }
 }
 
 /// Shares the in-world unit silhouettes with the bestiary and pet manager.
 Widget petPortrait(String type, int affinity) {
   final animal = _Familiar.species[type];
-  if (animal != null) return _FamiliarPortrait(animal, _bondRow(affinity));
+  if (animal != null) {
+    return _SheetPortrait(animal.asset, animal.crop(_bondRow(affinity), 0));
+  }
+  final invader = _Invader.byType[type];
+  if (invader != null) {
+    return _SheetPortrait(invader.asset, invader.crop(0));
+  }
   return CustomPaint(
     painter: _UnitPortrait(type),
     child: const SizedBox.expand(),
   );
+}
+
+class _SheetPortrait extends StatefulWidget {
+  final String asset;
+  final Rect source;
+  const _SheetPortrait(this.asset, this.source);
+  @override
+  State<_SheetPortrait> createState() => _SheetPortraitState();
+}
+
+class _SheetPortraitState extends State<_SheetPortrait> {
+  // The bestiary can be opened before a campaign has ever been loaded.
+  late Future<ui.Image> sheet = Flame.images.load(widget.asset);
+  @override
+  void didUpdateWidget(_SheetPortrait oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.asset != widget.asset) {
+      sheet = Flame.images.load(widget.asset);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ui.Image>(
+    future: sheet,
+    builder: (context, data) {
+      if (data.connectionState != ConnectionState.done || !data.hasData)
+        return const SizedBox.expand();
+      return CustomPaint(
+        painter: _SheetIcon(data.requireData, widget.source),
+        child: const SizedBox.expand(),
+      );
+    },
+  );
+}
+
+class _SheetIcon extends CustomPainter {
+  final ui.Image image;
+  final Rect source;
+  const _SheetIcon(this.image, this.source);
+  @override
+  void paint(Canvas c, Size size) {
+    final fit = math.min(
+      size.width / source.width,
+      size.height / source.height,
+    );
+    c.drawImageRect(
+      image,
+      source,
+      Rect.fromCenter(
+        center: size.center(Offset.zero),
+        width: source.width * fit,
+        height: source.height * fit,
+      ),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SheetIcon old) =>
+      image != old.image || source != old.source;
 }
 
 class _UnitPortrait extends CustomPainter {
@@ -372,26 +255,12 @@ class _UnitPortrait extends CustomPainter {
   const _UnitPortrait(this.kind);
   @override
   void paint(Canvas canvas, Size size) {
-    final giant = const {
-      'titan',
-      'abyss',
-      'minotaur',
-      'golem',
-      'hydra',
-      'ram',
-    }.contains(kind);
-    final low = kind == 'runner';
+    final giant = const {'titan', 'abyss', 'minotaur', 'hydra'}.contains(kind);
     final scale = math.min(size.width, size.height) / (giant ? 74 : 56);
     canvas.save();
     canvas.translate(
       size.width / 2,
-      size.height / 2 +
-          scale *
-              (giant
-                  ? 29
-                  : low
-                  ? 11
-                  : 19),
+      size.height / 2 + scale * (giant ? 29 : 19),
     );
     canvas.scale(scale);
     _unitSprite(_Brush(canvas), kind, 0, false);

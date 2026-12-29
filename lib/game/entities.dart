@@ -141,9 +141,26 @@ class Structure {
 class Shot {
   String type;
   double x, y, tx, ty, life, total;
-  Shot(this.type, this.x, this.y, this.tx, this.ty, [double seconds = .24])
-    : life = seconds,
-      total = seconds;
+  // Transient identity for animation. Save files keep just the trajectory
+  // and remaining lifetime, even if the attacker is already gone.
+  final Unit? source;
+  Shot(
+    this.type,
+    this.x,
+    this.y,
+    this.tx,
+    this.ty, [
+    double seconds = .24,
+    this.source,
+  ]) : life = seconds,
+       total = seconds;
+  Shot.fromUnit(
+    String type,
+    Unit unit,
+    double tx,
+    double ty, [
+    double seconds = .24,
+  ]) : this(type, unit.x, unit.y, tx, ty, seconds, unit);
   Data toJson() => {
     'type': type,
     'x': x,

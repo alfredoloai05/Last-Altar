@@ -51,7 +51,7 @@ extension Enemies on Simulation {
         _spawn('skeleton', u.x, u.y, rank: math.max(1, u.rank ~/ 2));
         u.pattern++;
         u.special = 6;
-        shots.add(Shot('void', u.x, u.y, u.x, u.y));
+        shots.add(Shot.fromUnit('void', u, u.x, u.y));
         return true;
       }
       return false;
@@ -69,7 +69,7 @@ extension Enemies on Simulation {
       }
       if (target != null) {
         target.hp = math.min(target.maxHp, target.hp + 11 + u.rank * 1.6);
-        shots.add(Shot('heal', u.x, u.y, target.x, target.y));
+        shots.add(Shot.fromUnit('heal', u, target.x, target.y));
         u.special = 2.5;
         u.state = 'heal';
         return true;
@@ -226,7 +226,7 @@ extension Enemies on Simulation {
           : reach > 2
           ? 'arrow'
           : 'hit';
-      shots.add(Shot(element, u.x, u.y, tx, ty));
+      shots.add(Shot.fromUnit(element, u, tx, ty));
     }
     if (target != null) {
       _harmStructure(target, u, damage * (siege && target != _altar ? 2.5 : 1));

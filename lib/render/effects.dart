@@ -186,13 +186,28 @@ extension _Effects on AltarScene {
   }
 
   void _effect(Canvas c, Shot s, Rect view) {
-    // Only towers fire from an occupied tower tile. Preserve the original
-    // launch point for moving units, traps, and all dungeon projectiles.
-    final muzzle = s.x == s.x.truncate() && s.y == s.y.truncate()
+    final source = s.source;
+    final kind = source == null ? null : _Invader.byType[source.type];
+    final from = _project(s.x, s.y);
+    if (kind == _Invader.bomber && source != null) {
+      if (view.inflate(65).contains(from)) {
+        _detonation(
+          c,
+          from,
+          source.dirX < source.dirY,
+          (1 - s.life / s.total).clamp(0.0, 1.0),
+        );
+      }
+      return;
+    }
+    final muzzle =
+        source == null && s.x == s.x.truncate() && s.y == s.y.truncate()
         ? _muzzles[(s.x.toInt(), s.y.toInt())]
-        : null;
-    final start = _project(s.x, s.y) + (muzzle ?? const Offset(0, -19));
-    final end = _project(s.tx, s.ty).translate(0, -17);
+        : kind?.muzzle(s);
+    final start = from + (muzzle ?? const Offset(0, -19));
+    final end = kind == _Invader.summoner && s.type == 'void'
+        ? start
+        : _project(s.tx, s.ty).translate(0, -17);
     final bounds = Rect.fromPoints(start, end).inflate(58);
     if (!view.overlaps(bounds)) return;
     final color = switch (s.type) {

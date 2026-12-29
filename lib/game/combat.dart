@@ -301,7 +301,7 @@ extension Combat on Simulation {
 
   void _areaStrike(Unit u, double cx, double cy, double radius, double damage) {
     final r2 = radius * radius;
-    shots.add(Shot('fire', u.x, u.y, cx, cy, .5));
+    shots.add(Shot.fromUnit('fire', u, cx, cy, .5));
     if (dist2(x, y, cx, cy) <= r2) _harmHero(u, damage);
     for (final p in _allies) {
       if (dist2(p.x, p.y, cx, cy) <= r2) p.hp -= damage;
