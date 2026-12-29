@@ -524,7 +524,6 @@ class _GameHudState extends State<GameHud> {
             ],
           ),
         );
-    int part(String key) => (sim.extra[key] as num?)?.toInt() ?? 0;
     return Semantics(
       label: 'Personaje. Salud ${sim.hp.ceil()}. Altar ${sim.altarHp.ceil()}',
       button: true,
@@ -540,14 +539,10 @@ class _GameHudState extends State<GameHud> {
                 height: 53,
                 child: Stack(
                   children: [
-                    CustomPaint(
-                      size: const Size.square(42),
-                      painter: _Portrait(
-                        part('skin'),
-                        part('hair'),
-                        part('gender'),
-                        part('face'),
-                        sim.affinity,
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: const Size.square(42),
+                        painter: HeroBadge(sim.extra, sim.affinity),
                       ),
                     ),
                     Positioned(

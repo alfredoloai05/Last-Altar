@@ -296,9 +296,44 @@ class _ForgeHeroState extends State<ForgeHero> {
           child: Column(
             children: [
               Expanded(
-                child: HeroPortrait(
-                  appearance: {...data, 'outfit': widget.outfit},
-                  affinity: 0,
+                child: LayoutBuilder(
+                  builder: (context, bounds) {
+                    final u = math.min(
+                      bounds.maxWidth / 70,
+                      bounds.maxHeight / 64,
+                    );
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox.expand(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                colors: [Color(0x505982af), Color(0x00132a46)],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          width: 52 * u,
+                          height: 17.5 * u,
+                          top: bounds.maxHeight / 2 + 12 * u,
+                          child: Image.asset(
+                            'assets/hero_dais.webp',
+                            cacheWidth: 520,
+                          ),
+                        ),
+                        Positioned(
+                          width: 62 * u,
+                          height: 64 * u,
+                          top: bounds.maxHeight / 2 - 39 * u,
+                          child: HeroPortrait(
+                            appearance: {...data, 'outfit': widget.outfit},
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               Row(

@@ -12,6 +12,10 @@ part 'ground.dart';
 part 'ruins.dart';
 part 'buildings.dart';
 part 'hero.dart';
+part 'hero_pixels.dart';
+part 'hero_costume.dart';
+part 'hero_gear.dart';
+part 'hero_evolution.dart';
 part 'creatures.dart';
 part 'effects.dart';
 
@@ -49,8 +53,10 @@ class AltarScene extends FlameGame {
   String? preview;
   Structure? relocating;
   Offset? pending;
-  double _width = 0, _height = 0, _t = 0, _lastScreenX = 0;
-  bool _mirror = false;
+  double _width = 0, _height = 0, _t = 0;
+  Offset? _lastPosition;
+  Shot? _heroStrike;
+  bool _mirror = false, _facingAway = false;
   bool get _particles => sim.extra['particles'] != false;
   bool get _shadows => sim.extra['shadows'] != false;
   int get _frame => (_t * 9).floor() % 8;
@@ -99,9 +105,11 @@ class AltarScene extends FlameGame {
   void update(double dt) {
     super.update(dt);
     _t += math.min(.1, dt);
-    final x = sim.x - sim.y;
-    if ((x - _lastScreenX).abs() > .001) _mirror = x < _lastScreenX;
-    _lastScreenX = x;
+    final pos = Offset(sim.x - sim.y, sim.x + sim.y);
+    final delta = pos - (_lastPosition ?? pos);
+    if (delta.dx.abs() > .001) _mirror = delta.dx < 0;
+    if (delta.distanceSquared > .00001) _facingAway = delta.dy < -.001;
+    _lastPosition = pos;
   }
 
   @override
@@ -501,21 +509,44 @@ class AltarScene extends FlameGame {
   }
 
   void _player(Canvas c) {
-    if (sim.respawn > 0 || sim.over) return;
+    if (sim.respawn > 0 || sim.over) {
+      _heroStrike = null;
+      return;
+    }
     final style = _look(sim.extra, sim.affinity, sim.mounted);
-    var attack = false;
-    for (final s in sim.shots.reversed) {
-      if ((s.x - sim.x).abs() < .2 &&
-          (s.y - sim.y).abs() < .2 &&
-          s.type != 'heal' &&
-          s.type != 'warn') {
-        attack = true;
-        _mirror = s.tx - s.x < s.ty - s.y;
-        break;
+    final guarding = sim.guard > 0;
+    final harvest = sim.gathering && !guarding
+        ? sim.feature(sim.x.round(), sim.y.round())
+        : null;
+    final idle = !sim.moving || harvest != null;
+    final f = idle ? (_t * 5).floor() % 8 : _frame;
+    // A shot keeps its launch coordinates as the hero walks. Track its
+    // identity through recovery, and drop it as soon as it leaves the scene.
+    Shot? action;
+    if (!guarding) {
+      for (final s in sim.shots.reversed) {
+        if (s.type == 'heal' || s.type == 'warn' || s.total <= 0) continue;
+        if (harvest == null && s.x == s.tx && s.y == s.ty) continue;
+        if (harvest != null && s.type != 'hit') continue;
+        if (identical(s, _heroStrike) ||
+            ((s.x - sim.x).abs() < .2 && (s.y - sim.y).abs() < .2)) {
+          action = s;
+          break;
+        }
       }
     }
-    final guarding = sim.guard > 0, idle = !sim.moving;
-    final f = idle ? (_t * 3).floor() % 8 : _frame;
+    _heroStrike = action;
+    var strike = 0;
+    if (action != null) {
+      final t = (1 - action.life / action.total).clamp(0.0, 1.0);
+      strike = 1 + (t * 4).floor().clamp(0, 3);
+      if (harvest == null) {
+        _mirror = action.tx - action.x < action.ty - action.y;
+        _facingAway = false;
+      }
+    }
+    final particles = _particles && style.stage.abs() >= 3;
+    final back = _facingAway && strike == 0 && !guarding;
     _layers.add((
       depth: .01,
       paint: () {
@@ -523,9 +554,19 @@ class AltarScene extends FlameGame {
         _ring(c, Offset.zero, 17, 0xffffdc76);
         _atlas.stamp(
           c,
-          ('hero', style, f, attack, guarding, idle),
+          ('hero', style, f, strike, guarding, idle, back, harvest, particles),
           Offset.zero,
-          (b) => _hero(b, style, f, attack, guarding, idle: idle),
+          (b) => _hero(
+            b,
+            style,
+            f,
+            strike,
+            guarding,
+            idle: idle,
+            back: back,
+            particles: particles,
+            harvest: harvest,
+          ),
           mirror: _mirror,
         );
         if (guarding || sim.invulnerable > 0) {
@@ -542,7 +583,10 @@ class AltarScene extends FlameGame {
         if (sim.hp < sim.maxHp)
           _health(
             c,
-            Offset(0, sim.mounted ? -64 : -51),
+            Offset(
+              0,
+              (style.stage.abs() >= 3 ? -59.0 : -51.0) - (sim.mounted ? 14 : 0),
+            ),
             sim.hp / sim.maxHp,
             28,
             0xff82f2a8,
