@@ -15,7 +15,7 @@ const _groups = [
   (
     label: 'Producción',
     icon: Icons.agriculture,
-    types: ['sawmill', 'quarry', 'mine', 'garden'],
+    types: ['sawmill', 'quarry', 'mine', 'garden', 'prism'],
   ),
 ];
 
@@ -36,6 +36,7 @@ const _blueprints = <String, (String, IconData)>{
   'quarry': ('Cantera', Icons.landscape_outlined),
   'mine': ('Mina', Icons.hardware),
   'garden': ('Huerto', Icons.spa_outlined),
+  'prism': ('Prisma', Icons.diamond_outlined),
 };
 
 const _materials = <String, String>{
@@ -77,7 +78,60 @@ class _Price extends StatelessWidget {
 
 extension _HudPanels on _GameHudState {
   Widget _construction() {
-    final types = _groups[_category].types;
+    final moving = scene.relocating;
+    if (moving != null) {
+      final tile = scene.pending;
+      final valid =
+          tile != null &&
+          sim.canRelocate(moving, tile.dx.round(), tile.dy.round());
+      return Center(
+        child: SizedBox(
+          width: 605,
+          child: HudTablet(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            Row(
+              children: [
+                const Icon(Icons.open_with, color: hudGold, size: 23),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${_blueprints[moving.type]!.$1} · Nv. ${moving.level}',
+                        style: hudTitle(16),
+                      ),
+                      Text(
+                        tile == null
+                            ? 'Toca una casilla para mover sin coste.'
+                            : valid
+                            ? 'Conservas la vida y las mejoras.'
+                            : 'Elige otra casilla libre y explorada.',
+                        style: hudLetter(
+                          12,
+                          tile != null && !valid ? hudRose : hudCream,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                HudAction('Cancelar', Icons.close, () => _toolMode(null)),
+                HudAction(
+                  'Confirmar traslado',
+                  Icons.check,
+                  valid ? _place : null,
+                  emphasis: valid,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final types = _groups[_category].types.where(
+      (type) => type != 'prism' || sim.day >= 3,
+    );
     return Center(
       child: SizedBox(
         width: 642,
@@ -254,6 +308,14 @@ extension _HudPanels on _GameHudState {
                         'Fusionar',
                         Icons.auto_awesome,
                         () => _show(_Sheet.fuse),
+                      ),
+                    ),
+                  if (s.type != 'altar')
+                    Expanded(
+                      child: HudAction(
+                        'Reubicar',
+                        Icons.open_with,
+                        () => _toolMode(s.type, moving: s),
                       ),
                     ),
                   if (s.type != 'altar')
@@ -440,7 +502,7 @@ extension _HudPanels on _GameHudState {
       ),
       (
         'Defiende',
-        'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Toca el edificio para repararlo, mejorarlo o desmontarlo.',
+        'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Toca el edificio para repararlo, mejorarlo, reubicarlo o desmontarlo.',
       ),
       (
         'Combate',
@@ -529,7 +591,10 @@ class _Choices extends StatelessWidget {
               style: hudLetter(13, hudGold, true),
             ),
             const SizedBox(height: 6),
-            Text(title, style: hudTitle(26, hudCream)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(title, style: hudTitle(26, hudCream)),
+            ),
             const SizedBox(height: 15),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

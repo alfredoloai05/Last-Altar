@@ -232,7 +232,8 @@ class Slots extends StatelessWidget {
 }
 
 class ForgeHero extends StatefulWidget {
-  const ForgeHero(this.back, this.start, {super.key});
+  const ForgeHero(this.back, this.start, {super.key, this.outfit = 0});
+  final int outfit;
   final VoidCallback back;
   final void Function(Data, String) start;
   @override
@@ -294,8 +295,35 @@ class _ForgeHeroState extends State<ForgeHero> {
           flex: 4,
           child: Column(
             children: [
-              Expanded(child: HeroPortrait(appearance: data, affinity: 0)),
-              Text(modes[mode], style: book(22)),
+              Expanded(
+                child: HeroPortrait(
+                  appearance: {...data, 'outfit': widget.outfit},
+                  affinity: 0,
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Dificultad anterior',
+                    onPressed: () =>
+                        setState(() => mode = (mode - 1) % modes.length),
+                    icon: const Icon(Icons.chevron_left, color: gold),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(modes[mode], style: book(22)),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Dificultad siguiente',
+                    onPressed: () =>
+                        setState(() => mode = (mode + 1) % modes.length),
+                    icon: const Icon(Icons.chevron_right, color: gold),
+                  ),
+                ],
+              ),
               Text(modeHelp[mode], textAlign: TextAlign.center, style: small),
             ],
           ),
@@ -332,18 +360,6 @@ class _ForgeHeroState extends State<ForgeHero> {
                   'Cobrizo',
                 ]),
                 cycle('Rasgos', 'face', ['I', 'II', 'III', 'IV']),
-                Wrap(
-                  spacing: 5,
-                  runSpacing: 4,
-                  children: [
-                    for (int i = 0; i < 4; i++)
-                      Rune(
-                        modes[i],
-                        () => setState(() => mode = i),
-                        lit: mode == i,
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -456,6 +472,52 @@ class Settings extends StatelessWidget {
             const Text(
               'El juego ajusta sombras, partículas y frecuencia de dibujo al rendimiento del dispositivo.',
               style: small,
+            ),
+          const SizedBox(height: 14),
+          const Divider(),
+          Text('Aspectos', style: book(20)),
+          const Text(
+            'Elige el aspecto del héroe y de la fortaleza por separado. Todos son gratuitos y conservan las mismas estadísticas.',
+            style: small,
+          ),
+          for (final (k, label) in [
+            ('outfit', 'Héroe'),
+            ('style', 'Fortaleza'),
+          ])
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: 68,
+                  child: k == 'style'
+                      ? fortressPortrait(data[k] ?? 0, 0)
+                      : HeroPortrait(
+                          appearance: {'outfit': data[k] ?? 0},
+                          affinity: 0,
+                        ),
+                ),
+                Expanded(
+                  child: ListEntry(
+                    label,
+                    ['Olimpo', 'Bronce de Ares', 'Marea de Poseidón'][data[k] ??
+                        0],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: '$label anterior',
+                          onPressed: () => change(k, ((data[k] ?? 0) - 1) % 3),
+                          icon: const Icon(Icons.chevron_left, color: gold),
+                        ),
+                        IconButton(
+                          tooltip: '$label siguiente',
+                          onPressed: () => change(k, ((data[k] ?? 0) + 1) % 3),
+                          icon: const Icon(Icons.chevron_right, color: gold),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           TextButton(
             onPressed: () => showLicensePage(

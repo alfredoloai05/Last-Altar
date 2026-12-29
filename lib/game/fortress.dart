@@ -16,12 +16,14 @@ const _materials = <String, Map<String, int>>{
   'quarry': {'wood': 24, 'stone': 10},
   'mine': {'wood': 28, 'stone': 18, 'iron': 3},
   'garden': {'wood': 18, 'herb': 2},
+  'prism': {'stone': 36, 'iron': 12, 'divine': 1},
 };
 const _output = {
   'sawmill': 'wood',
   'quarry': 'stone',
   'mine': 'iron',
   'garden': 'herb',
+  'prism': 'crystal',
 };
 
 extension Fortress on Simulation {
@@ -44,16 +46,52 @@ extension Fortress on Simulation {
     );
   }
 
+  bool _siteAvailable(int tx, int ty) {
+    final cell = (tx, ty);
+    return revealed(tx, ty) &&
+        !_blocked(cell) &&
+        !_buildings.containsKey(cell) &&
+        feature(tx, ty).isEmpty &&
+        !portals.contains(cell) &&
+        (x.round(), y.round()) != cell;
+  }
+
+  bool canRelocate(Structure s, int tx, int ty) =>
+      s.type != 'altar' &&
+      _modifiable(s) &&
+      _siteAvailable(tx, ty) &&
+      !units.any((u) => u.hp > 0 && u.x.round() == tx && u.y.round() == ty);
+
+  /// Revalidate at confirmation time: an enemy can occupy a previously free
+  /// tile while the player is moving the preview. Preserve structure order,
+  /// cooldowns and wear without issuing a refund or granting construction XP.
+  bool relocate(Structure s, int tx, int ty) {
+    if (!canRelocate(s, tx, ty)) {
+      message = 'Elige un terreno libre y explorado.';
+      return false;
+    }
+    final next = Structure(s.type, tx, ty, s.maxHp)
+      ..hp = s.hp
+      ..level = s.level
+      ..blessing = s.blessing
+      ..cd = s.cd
+      ..wear = s.wear;
+    structures[structures.indexOf(s)] = next;
+    _buildings.remove((s.x, s.y));
+    _buildings[(tx, ty)] = next;
+    _fieldDirty = true;
+    message = 'Estructura reubicada.';
+    return true;
+  }
+
   bool build(String type, int tx, int ty) {
     if (_locked || inDungeon || !_materials.containsKey(type)) return false;
+    if (type == 'prism' && day < 3) {
+      message = 'El prisma se descubre al amanecer del día 3.';
+      return false;
+    }
     final current = (tx, ty);
-    final occupied = (x.round(), y.round()) == current;
-    if (!revealed(tx, ty) ||
-        _blocked(current) ||
-        _buildings.containsKey(current) ||
-        feature(tx, ty).isNotEmpty ||
-        portals.contains(current) ||
-        occupied) {
+    if (!_siteAvailable(tx, ty)) {
       message = 'Elige un terreno libre y explorado.';
       return false;
     }
@@ -204,8 +242,12 @@ extension Fortress on Simulation {
         if (night || s.wear >= 1) continue;
         s.cd -= dt;
         if (s.cd <= 0) {
-          s.cd = 12;
-          final base = s.type == 'sawmill'
+          s.cd = s.type == 'prism' ? 42 : 12;
+          // Bronze bearings and the heliostat improve all existing buildings.
+          if (day >= 6) s.cd /= 1.15;
+          final base = s.type == 'prism'
+              ? 1
+              : s.type == 'sawmill'
               ? 5
               : s.type == 'quarry'
               ? 4
@@ -214,7 +256,7 @@ extension Fortress on Simulation {
             _output[s.type]!,
             ((base + s.level - 1) * (1 + .01 * _mod('engineering'))).round(),
           );
-          s.wear += .025;
+          s.wear += day >= 11 ? .015 : .025;
           if (s.wear >= 1) message = 'Producción detenida. Repara el edificio.';
         }
         continue;

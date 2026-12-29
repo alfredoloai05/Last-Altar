@@ -15,6 +15,8 @@ Data _copy(Data extra) => jsonDecode(jsonEncode(extra)) as Data;
 extension Snapshot on Simulation {
   Data _save() => {
     'version': 1,
+    'worldRevision': _worldRevision,
+    'harvest': _harvest,
     'seed': seed,
     'difficulty': difficulty,
     'rng': _rng,
@@ -111,6 +113,8 @@ Simulation _restore(Data j) {
     );
   }
   final s = Simulation(seed: j['seed'], difficulty: j['difficulty'])
+    .._worldRevision = j['worldRevision'] ?? 1
+    .._harvest = (j['harvest'] as num?)?.toDouble() ?? 0
     .._rng = j['rng']
     .._insideRng = j['insideRng']
     ..day = j['day']
@@ -183,6 +187,9 @@ Simulation _restore(Data j) {
     .._outsidePortals = _positions(j['outsidePortals'])
     .._introTime = j['introTime']
     ..announcement = j['announcement'];
+  if (s._worldRevision < 1 || s._worldRevision > World.latest) {
+    throw const FormatException('Generador de mundo incompatible.');
+  }
   if (s.structures.isEmpty || s.structures.first.type != 'altar') {
     throw const FormatException('Falta el altar de la campaña.');
   }

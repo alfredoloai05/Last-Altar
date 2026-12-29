@@ -116,7 +116,7 @@ class Structure {
   bool get tower =>
       const {'archer', 'poison', 'catapult', 'divine', 'void'}.contains(type);
   bool get factory =>
-      const {'sawmill', 'mine', 'quarry', 'garden'}.contains(type);
+      const {'sawmill', 'mine', 'quarry', 'garden', 'prism'}.contains(type);
   bool get trap => const {'gas', 'spikes', 'frost', 'bomb'}.contains(type);
   Data toJson() => {
     'type': type,

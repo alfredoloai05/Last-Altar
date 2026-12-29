@@ -8,6 +8,62 @@ import 'package:last_altar/render/scene.dart';
 
 void main() {
   testWidgets(
+    'Los aspectos cambian el dibujo y conservan las reglas de juego',
+    (tester) async {
+      final sim = Simulation(seed: 5, difficulty: 'Héroe')..affinity = -75;
+      sim.extra['weapon'] = 'Espada y escudo';
+      sim.structures.add(Structure('archer', 2, -2, 120)..level = 4);
+      final game = AltarScene(sim);
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      game.onGameResize(Vector2(600, 320));
+      final before = sim.toJson();
+      Future<int?> capture(int outfit, int style) async {
+        sim.extra['outfit'] = outfit;
+        sim.extra['style'] = style;
+        final recorder = ui.PictureRecorder();
+        game.render(ui.Canvas(recorder));
+        final pic = recorder.endRecording();
+        final value = await tester.runAsync(() async {
+          final bitmap = await pic.toImage(600, 320);
+          final pixels = await bitmap.toByteData();
+          bitmap.dispose();
+          return Object.hashAll(pixels!.buffer.asUint32List());
+        });
+        pic.dispose();
+        return value;
+      }
+
+      final original = await capture(0, 0);
+      final variants = {
+        original,
+        await capture(1, 0),
+        await capture(2, 0),
+        await capture(0, 1),
+        await capture(0, 2),
+      };
+      expect(variants.length, 5);
+      expect(await capture(0, 0), original);
+      sim.extra.remove('outfit');
+      sim.extra.remove('style');
+      expect(sim.toJson(), before);
+      await tester.pumpWidget(
+        Row(
+          textDirection: TextDirection.ltr,
+          children: [
+            for (final style in [0, 1, 2])
+              SizedBox.square(
+                dimension: 64,
+                child: fortressPortrait(style, sim.affinity),
+              ),
+          ],
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'El zoom conserva las coordenadas y la construcción usa el suelo',
     (tester) async {
       final sim = Simulation(seed: 123, difficulty: 'Héroe');

@@ -12,13 +12,47 @@ int hashCell(int x, int y, int seed) {
 
 typedef Tile = ({String land, String feature});
 
+// Existing tiles double as landmarks for specialist harvests. Unique drops
+// use the same resource ledger as building, combat and trade.
+typedef RegionYield = ({String node, String extra, String guardian});
+const specialties = <String, RegionYield>{
+  'forest': (node: 'wood', extra: 'herb', guardian: 'harpy'),
+  'grass': (node: 'herb', extra: 'wood', guardian: 'runner'),
+  'marble': (node: 'stone', extra: 'divine', guardian: 'golem'),
+  'ash': (node: 'iron', extra: 'gold', guardian: 'archer'),
+  'hades': (node: 'iron', extra: 'void', guardian: 'skeleton'),
+  'void': (node: 'crystal', extra: 'void', guardian: 'warlock'),
+};
+
 class World {
   static const side = 32;
+  static const latest = 2;
   final int seed;
+  final int revision;
   final _chunks = LinkedHashMap<Cell, List<Tile>>();
-  World(this.seed);
+  World(this.seed, {this.revision = latest});
+
+  Cell _key(int x, int y) => ((x / side).floor(), (y / side).floor());
+  bool resident(int x, int y) => _chunks.containsKey(_key(x, y));
+  int get regionCount => _chunks.length;
+
+  // Load at most one region ahead of the camera per crossed tile. Side
+  // probes handle diagonal motion without revealing or saving unvisited land.
+  void prefetch(int x, int y, double dx, double dy) {
+    final length = math.sqrt(dx * dx + dy * dy);
+    if (length < .01) return;
+    for (final offset in [0, 8, -8]) {
+      final px = x + ((dx * 17 - dy * offset) / length).round();
+      final py = y + ((dy * 17 + dx * offset) / length).round();
+      if (!resident(px, py)) {
+        tile(px, py);
+        return;
+      }
+    }
+  }
+
   Tile tile(int x, int y) {
-    final k = ((x / side).floor(), (y / side).floor());
+    final k = _key(x, y);
     var chunk = _chunks[k];
     if (chunk == null) {
       if (_chunks.length >= 25) _chunks.remove(_chunks.keys.first);
@@ -27,8 +61,114 @@ class World {
         (i) => _make(k.$1 * side + i % side, k.$2 * side + i ~/ side),
         growable: false,
       );
+      if (revision >= 2) _landmarks(k, chunk);
     }
     return chunk[(y % side) * side + x % side];
+  }
+
+  // Each bordering pair of chunks agrees on one crossing coordinate.
+  // A road turns one axis at a time so the hero's four-way A* can follow it.
+  void _landmarks(Cell key, List<Tile> tiles) {
+    final (cx, cy) = key;
+    final west = cx * side, north = cy * side;
+    final region = hashCell(cx, cy, seed + 811);
+    final mx = 13 + region % 7, my = 13 + (region ~/ 13) % 7;
+    int index(int x, int y) => y * side + x;
+    bool safe(int x, int y) =>
+        math.max((west + x).abs(), (north + y).abs()) <= 14;
+    final remote = cx.abs() > 1 || cy.abs() > 1;
+    final coast = remote && region % 5 == 0;
+    if (coast) {
+      // A volcanic island encircled by a channel and broken basalt cliffs.
+      // The approaches carved below also serve as its causeways.
+      for (int j = -12; j <= 12; j++) {
+        for (int i = -12; i <= 12; i++) {
+          final x = mx + i, y = my + j;
+          final r2 = i * i + j * j;
+          final jitter = hashCell(west + x, north + y, seed + 919) % 11;
+          final idx = index(x, y);
+          if (r2 < 19 + jitter) {
+            tiles[idx] = (
+              land: 'ash',
+              feature: r2 == 0
+                  ? 'shrine'
+                  : jitter < 2
+                  ? 'iron'
+                  : '',
+            );
+          } else if (r2 < 88 + jitter) {
+            tiles[idx] = (land: 'water', feature: '');
+          } else if (r2 < 112 + jitter && i + j < 4) {
+            tiles[idx] = (land: 'rock', feature: '');
+          }
+        }
+      }
+    }
+    final roads = <Cell>{};
+    const sights = {'village', 'dungeon', 'shrine', 'rift'};
+    void mark(int x, int y) {
+      roads.add((x, y));
+      if (safe(x, y)) return;
+      final idx = index(x, y);
+      if (sights.contains(tiles[idx].feature)) return;
+      tiles[idx] = (land: 'road', feature: '');
+    }
+
+    void route(int x, int y, int tx, int ty) {
+      final dx = (tx - x).abs(), dy = (ty - y).abs();
+      final sx = (tx - x).sign, sy = (ty - y).sign;
+      var error = dx - dy;
+      mark(x, y);
+      while (x != tx || y != ty) {
+        final next = error * 2;
+        if (next > -dy) {
+          error -= dy;
+          x += sx;
+          mark(x, y);
+        }
+        if (next < dx) {
+          error += dx;
+          y += sy;
+          mark(x, y);
+        }
+      }
+    }
+
+    int border(int x, int y, int axis) => 6 + hashCell(x, y, seed + axis) % 20;
+    if (!safe(mx, my) && !coast) {
+      final idx = index(mx, my);
+      final tile = tiles[idx];
+      final land = specialties.containsKey(tile.land) ? tile.land : 'grass';
+      final feature = const [
+        'village',
+        'dungeon',
+        'shrine',
+        'rift',
+      ][region % 4];
+      tiles[idx] = (land: land, feature: feature);
+    }
+    route(mx, my, 0, border(cx, cy, 341));
+    route(mx, my, side - 1, border(cx + 1, cy, 341));
+    route(mx, my, border(cx, cy, 342), 0);
+    route(mx, my, border(cx, cy + 1, 342), side - 1);
+
+    // A short spur is enough to make outlying villages and ruins accessible,
+    // even if the surrounding unmodified terrain was impassable.
+    for (int i = 0; i < tiles.length; i++) {
+      if (!sights.contains(tiles[i].feature)) continue;
+      final x = i % side, y = i ~/ side;
+      if (safe(x, y) || roads.contains((x, y))) continue;
+      var best = side * 2;
+      Cell nearest = (mx, my);
+      for (final p in roads) {
+        final d = (x - p.$1).abs() + (y - p.$2).abs();
+        if (d < best) {
+          nearest = p;
+          best = d;
+        }
+      }
+      route(x, y, nearest.$1, nearest.$2);
+    }
   }
 
   // Value noise sampled in world space, including across chunk boundaries.
@@ -77,7 +217,7 @@ class World {
         feature: f,
       );
     }
-    if (road) return (land: 'road', feature: '');
+    if (road && (revision < 2 || d <= 14)) return (land: 'road', feature: '');
     final elevation = _noise(x, y, 13, 1) * .76 + _noise(x, y, 5, 4) * .24;
     final river = (x + math.sin(y / 8 + seed % 11) * 4).round() % 47;
     final climate = _noise(x, y, 23, 3) + _noise(x, y, 7, 5) * .12;
@@ -93,11 +233,16 @@ class World {
         ? 'void'
         : climate > .68
         ? 'ash'
-        : h % 2 == 0
+        : (revision >= 2 && d > 14
+              ? _noise(x, y, 8, 17) + h % 11 * .012 < .57
+              : h % 2 == 0)
         ? 'grass'
         : 'forest';
     if (land == 'water' || land == 'rock') return (land: land, feature: '');
     final roll = h % 1000;
+    if (revision >= 2 && d > 14 && roll >= 207 && roll < 287) {
+      return (land: land, feature: specialties[land]!.node);
+    }
     return (
       land: land,
       feature: switch (roll) {

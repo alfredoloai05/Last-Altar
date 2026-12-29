@@ -221,4 +221,141 @@ void main() {
     expect(game.scene.zoom, greaterThan(1));
     expect(game.sim.targetX, isNull);
   });
+
+  test('Reubicar preserva nivel, bendición, vida y posición en la campaña', () {
+    final sim = Simulation(seed: 95, difficulty: 'Aprendiz');
+    expect(sim.build('archer', 2, 0), isTrue);
+    final tower = sim.structures.last;
+    sim.upgrade(tower);
+    expect(tower.level, 2);
+    expect(sim.build('poison', 2, 1), isTrue);
+    sim.fuse(tower);
+    expect(tower.blessing, 'Colmillo');
+    tower.hp -= 25;
+    tower.cd = 2.3;
+    tower.wear = .17;
+    final count = sim.built;
+    final xp = sim.xp;
+    final stock = Map.of(sim.resources);
+    final expected = {...tower.toJson(), 'x': 0, 'y': 2};
+    expect(sim.relocate(tower, 0, 2), isTrue);
+    expect(sim.built, count);
+    expect(sim.xp, xp);
+    expect(sim.resources, stock);
+    expect(sim.structures.last.toJson(), expected);
+    expect(
+      sim.relocate(tower, 1, 2),
+      isFalse,
+      reason: 'La referencia anterior ya no pertenece al mundo.',
+    );
+    expect(sim.build('wall', 0, 2), isFalse);
+    expect(sim.build('wall', 2, 0), isTrue);
+    final saved = Simulation.fromJson(sim.toJson());
+    expect(saved.structures[1].toJson(), expected);
+    expect(saved.build('gate', 0, 2), isFalse);
+  });
+
+  test('El altar, la niebla y las casillas ocupadas impiden el traslado', () {
+    final sim = Simulation(seed: 95, difficulty: 'Aprendiz');
+    expect(sim.build('wall', 2, 0), isTrue);
+    expect(sim.build('gate', 0, 2), isTrue);
+    final wall = sim.structures[1];
+    final old = wall.toJson();
+    expect(sim.relocate(sim.structures.first, 2, 2), isFalse);
+    sim.portals = [(2, 2)];
+    sim.units.add(Unit('skeleton', 2, 1, 60));
+    for (final (x, y) in [
+      (0, 0),
+      (0, 2),
+      (1, 1),
+      (2, 0),
+      (2, 1),
+      (2, 2),
+      (4, -1),
+      (99, 99),
+    ]) {
+      expect(sim.relocate(wall, x, y), isFalse, reason: 'Casilla ($x,$y)');
+      expect(sim.structures[1].toJson(), old);
+    }
+    sim.inDungeon = true;
+    expect(sim.relocate(wall, 1, 2), isFalse);
+    sim.inDungeon = false;
+    wall.hp = 0;
+    expect(sim.relocate(wall, 1, 2), isFalse);
+  });
+
+  testWidgets(
+    'La confirmación táctil vuelve a verificar la casilla antes de mover',
+    (tester) async {
+      final game = _Campaign();
+      final sim = game.sim;
+      expect(sim.build('wall', 2, 0), isTrue);
+      sim.resources.updateAll((_, _) => 0);
+      await game.mount(tester);
+      final scene = game.scene;
+      final before = scene.worldToScreen(const Offset(2, 0));
+      final after = scene.worldToScreen(const Offset(0, 2));
+      await tester.tapAt(before);
+      await tester.pump();
+      await _tap(tester, find.text('Reubicar'));
+      expect(scene.relocating, sim.structures.last);
+      await tester.tapAt(after);
+      await tester.pump();
+      expect(scene.pending, const Offset(0, 2));
+      sim.units.add(Unit('skeleton', 0, 2, 10));
+      await _tap(tester, find.text('Confirmar traslado'));
+      expect(sim.structures.last.x, 2);
+      expect(scene.relocating, isNotNull);
+      sim.units.clear();
+      await game.repaint(tester);
+      await _tap(tester, find.text('Confirmar traslado'));
+      expect((sim.structures.last.x, sim.structures.last.y), (0, 2));
+      expect(scene.relocating, isNull);
+      expect(scene.pending, isNull);
+      expect(scene.preview, isNull);
+      expect(find.text('Construir'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Cancelar, entrar en una mazmorra o perder el edificio cierra el traslado',
+    (tester) async {
+      final game = _Campaign();
+      expect(game.sim.build('wall', 2, 0), isTrue);
+      await game.mount(tester);
+      final scene = game.scene;
+      Future<void> start() async {
+        await tester.tapAt(scene.worldToScreen(const Offset(2, 0)));
+        await tester.pump();
+        await _tap(tester, find.text('Reubicar'));
+        await tester.tapAt(scene.worldToScreen(const Offset(0, 2)));
+        await tester.pump();
+        expect(scene.relocating, isNotNull);
+      }
+
+      await start();
+      await _tap(tester, find.text('Cancelar'));
+      expect(scene.pending, isNull);
+      expect(scene.relocating, isNull);
+      expect(game.sim.structures.last.x, 2);
+      await start();
+      game.sim.target(6, -5);
+      game.sim.step(6);
+      expect(game.sim.inDungeon, isTrue);
+      await game.repaint(tester);
+      expect(scene.relocating, isNull);
+      expect(scene.preview, isNull);
+      game.sim.returnHome();
+      game.sim.x = 1;
+      game.sim.y = 1;
+      await game.repaint(tester);
+      await start();
+      game.sim.structures.last.hp = 0;
+      game.sim.step(.1);
+      await game.repaint(tester);
+      expect(scene.relocating, isNull);
+      expect(scene.pending, isNull);
+      expect(find.text('Confirmar traslado'), findsNothing);
+    },
+  );
 }

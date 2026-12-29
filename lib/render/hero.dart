@@ -7,6 +7,7 @@ typedef _Look = ({
   int skin,
   int hair,
   int face,
+  _Livery outfit,
   String weapon,
   int stage,
   bool mounted,
@@ -20,6 +21,7 @@ _Look _look(Map<String, dynamic> choices, int affinity, bool mounted) {
     skin: feature('skin', 4),
     hair: feature('hair', 3),
     face: feature('face', 3),
+    outfit: _Livery.decode(choices['outfit']),
     weapon: (choices['weapon'] as String?) ?? 'Espada',
     stage: _stage(affinity),
     mounted: mounted,
@@ -36,14 +38,22 @@ void _hero(
 }) {
   final dark = style.stage < 0;
   final rank = style.stage.abs();
-  final accent = dark ? _violet : _gold;
+  final suit = style.outfit;
+  final custom = suit != _Livery.original;
+  final accent = dark
+      ? _violet
+      : rank > 0
+      ? _gold
+      : suit.metal;
   final light = dark ? 0xf9beff : 0xfff7b4;
-  final cloak = dark
+  final cloak = custom
+      ? _mix(suit.dye, dark ? 0x60248c : 0xffe693, rank * .065)
+      : dark
       ? 0x612f97
       : rank >= 3
       ? 0xe6c772
       : _azure;
-  final fabric = dark && rank >= 3 ? 0x51436f : _marble;
+  final fabric = dark && rank >= 3 ? 0x51436f : suit.stone;
   final crease = _mix(fabric, 0x343454, .47);
   final skin = [0xffdaac, 0xecac7c, 0xc78658, 0x9b6043, 0x62382c][style.skin];
   final shade = _mix(skin, _ink, .43);
@@ -114,6 +124,10 @@ void _hero(
   ], cloak);
   b.stroke(-13, -25, -20, -19 - wind, _mix(cloak, 0xffffff, .5));
   b.stroke(-19, -19 - wind, -18, -16 - wind, accent);
+  if (custom) {
+    b.stroke(-24, -15 - wind, -16, -17, suit.metal);
+    b.stroke(-17, -17, -10, -23, suit.metal);
+  }
   if (rank >= 3) {
     b.polygon([
       -5,
@@ -235,6 +249,13 @@ void _hero(
   b.stroke(-5, -18, 5, -18, _ink, 2);
   b.box(1, -18, 3, 2, accent);
   b.dot(2, -18, _spark);
+  if (custom) {
+    b.stroke(-4, -15, 5, -16, cloak, 2);
+    b.stroke(-4, -13, 5, -14, suit.metal);
+    b.polygon([-6, -25, 4, -25, 4, -20, -1, -19, -6, -21], suit.shade);
+    b.stroke(-5, -24, 2, -24, suit.metal);
+    b.gem(0, -22, 2, cloak);
+  }
   if (woman) {
     b.stroke(-6, -13, -4, -11, accent);
     b.stroke(-3, -11, 1, -13, accent);
@@ -258,9 +279,13 @@ void _hero(
     final sx = guarding ? 10 : -8;
     b.oval(sx, -19, 8, 9, _ink);
     b.oval(sx, -19, 7, 8, accent);
-    b.oval(sx, -19, 5, 6, 0x23365b);
-    b.stroke(sx - 3, -16, sx, -22, _gold);
-    b.stroke(sx, -22, sx + 3, -16, _gold);
+    b.oval(sx, -19, 5, 6, custom ? suit.dye : 0x23365b);
+    if (custom) {
+      suit.seal(b, sx, -19);
+    } else {
+      b.stroke(sx - 3, -16, sx, -22, _gold);
+      b.stroke(sx, -22, sx + 3, -16, _gold);
+    }
     b.dot(sx - 4, -24, _spark);
   }
   if (!guarding) {
@@ -360,6 +385,51 @@ void _hero(
   b.stroke(-7, -28, 2, -26, _ink, 3);
   b.stroke(-7, -28, 2, -26, cloak, 2);
   b.gem(5, -26, 2, _gold);
+  if (custom) {
+    b.oval(-7, -26, 5, 3, suit.shade);
+    b.oval(-7, -27, 4, 2, suit.metal);
+    b.gem(-7, -26, 2, cloak);
+    if (rank < 3) {
+      b.stroke(-7, -39, 5, -40, suit.metal);
+      if (suit == _Livery.ares) {
+        b.polygon([
+          -7,
+          -39,
+          -14,
+          -45,
+          -13,
+          -50,
+          -11,
+          -47,
+          -7,
+          -48,
+          -3,
+          -44,
+        ], _ink);
+        b.polygon([
+          -7,
+          -40,
+          -13,
+          -45,
+          -12,
+          -48,
+          -11,
+          -46,
+          -8,
+          -47,
+          -4,
+          -44,
+        ], cloak);
+        b.stroke(-12, -45, -9, -44, 0xff8568);
+      } else {
+        for (var i = 0; i < 3; i++) {
+          b.stroke(-8, -38 + i, -14 + i, -44 + i * 3, suit.shade, 2);
+          b.stroke(-8, -38 + i, -14 + i, -44 + i * 3, suit.metal);
+        }
+      }
+      b.gem(-7, -38, 2, cloak);
+    }
+  }
   if (rank >= 3) {
     b.stroke(-8, -39, 6, -40, accent, 2);
     b.gem(4, -40, 3, light);

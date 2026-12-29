@@ -1,5 +1,54 @@
-# LAST ALTAR
+# LAST ALTAR · El último altar
 
-Juego de estrategia y supervivencia para Android e iOS con Flutter y Flame. Campañas sin conexión, sin anuncios ni ventajas de pago.
+Una llama, una fortaleza y un universo que solo sobrevive mientras el altar siga en pie. Juego isométrico para Android e iOS con Flutter y Flame. Las campañas se ejecutan y guardan en el dispositivo, sin cuentas, anuncios ni ventajas de pago.
 
-El trabajo se organiza en ramas `hito/XX`. La integración ocurre en `desarrollo` y las versiones estables pasan a `main`.
+## Primeros pasos
+
+1. Elige uno de los tres espacios, crea el personaje y selecciona la dificultad con las flechas bajo el retrato. El diario guarda cada decisión.
+2. Durante el día, toca árboles, rocas y vetas. Puedes mover al héroe con el joystick y ajustar el zoom con dos dedos. Los recursos llegan al almacén sin viajes de regreso.
+3. Abre **Construir** y levanta torres cerca de la llama. Toca una construcción para repararla, mejorarla, trasladarla o desmontarla. Las torres cercanas admiten fusiones.
+4. Al anochecer, vigila los portales. El protagonista ataca automáticamente. Un bloqueo justo antes del impacto permite contraatacar. Los ataques y las bajas personales cargan Tempestad.
+5. En el menú de campaña consulta el mapa, la mochila, los compañeros, el comercio y el diario. Si sales a explorar durante la noche, la fortaleza sigue luchando. Dentro de una mazmorra o grieta, el exterior se congela.
+6. Usa **Pausa → Guardar y salir** para volver al título. Si el altar se destruye, la campaña termina y sus estadísticas se incorporan al legado. Ninguna mejora de combate se transfiere a otro universo.
+
+## Entorno
+
+Versión de referencia de Flutter 3.50.4 y Dart 3.14.4. Para Android se usaron JDK 21, plataformas SDK 35 y 36 y NDK 28.2.13676358. Para iOS se necesita un equipo macOS con Xcode. Las pruebas de SQLite en Linux utilizan la biblioteca del sistema, disponible en Debian y Ubuntu con el paquete libsqlite3-dev. La descarga de dependencias durante el desarrollo necesita conexión. El juego instalado incluye sus recursos locales.
+
+```sh
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub --coverage
+dart tool/coverage.dart
+dart test/game/headless.dart
+dart tool/survival.dart 240425 10
+flutter run
+```
+
+La prueba estadística recorre 12 semillas por dificultad con dos torres en la primera noche. La prueba de carga mide la mediana de cinco muestras de simulación de 120 pasos con 100, 500 y 1.000 enemigos. Los tiempos excluyen dibujo, audio y pantalla táctil. La simulación de supervivencia usa las acciones del jugador en cuatro campañas. Recibe una semilla y un objetivo de 1 a 100 noches, y distingue una derrota del límite de ejecución.
+
+### Compilar
+
+```sh
+flutter build apk --release
+flutter build ios --release --no-codesign
+```
+
+La configuración de Android usa la firma local de desarrollo. El comando de iOS comprueba la compilación sin firma. Para distribuir hacen falta las identidades definitivas de aplicación y firma del propietario. No se incluyen secretos ni claves en el repositorio.
+
+## Organización
+
+| Carpeta | Contenido |
+|---|---|
+| lib/game | Simulación determinista, navegación, economía, oleadas, IA y regiones del mundo |
+| lib/domain | Historia ramificada, fabricación, equipo y sacrificios |
+| lib/render | Escena isométrica, cámara y sprites de pixel art |
+| lib/ui | Menús, diario, bestiario, controles y paneles táctiles |
+| lib/data | Persistencia con Drift, SQLite y regiones comprimidas. Reproducción de audio local |
+| lib/main.dart | Arranque, Riverpod, ciclo de vida, paso fijo y coordinación de pantallas |
+| test | Pruebas de reglas, guardado, presentación, renderizado y simulaciones |
+
+El trabajo se desarrolla en ramas hito/XX y se integra en desarrollo. La rama main se reserva para versiones estables. GitHub Actions ejecuta el análisis, las pruebas, la comprobación del 80 % de cobertura en juego y dominio y las compilaciones móviles. El flujo no publica en tiendas.
+
+- [Estado y validación para lanzamiento](docs/estado.md)
+- [Arte, sonido y personalización](docs/recursos.md)

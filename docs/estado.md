@@ -1,0 +1,30 @@
+# Estado de la campaña y criterios de salida
+
+## Contenido implementado
+
+- Cuatro dificultades, exploración continua por regiones de 32 × 32, niebla de guerra, terreno inicial protegido, caminos, islas, aldeas, santuarios y mazmorras con rutas alternativas.
+- Cinco grandes ambientes de lanzamiento. El paisaje boscoso combina claros y árboles. También hay mármol, ceniza, inframundo y Vacío. Cada terreno tiene recursos y encuentros propios. Los siete ambientes adicionales pertenecen a la expansión prevista.
+- Ciclos de duración progresiva, velocidad de 1× a 3×, pausa del sistema, recompensa al amanecer, defensa durante la exploración y combate a velocidad normal con jefes.
+- Cinco torres base, murallas y puertas, cuatro trampas, producción diurna con mantenimiento y prisma de cristales. Hay mejoras, fusiones, reparación, reubicación y desmontaje.
+- Diez estilos de combate, seis rarezas de equipo, atributos manuales, especializaciones aleatorias, mochila, fabricación, comercio, sacrificios y compañeros con órdenes.
+- Afinidad irreversible en los extremos. El diario conserva decisiones de 18 capítulos y el último desenlace modifica la campaña sin detener la supervivencia.
+- Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. La derrota consolida estadísticas y libera el espacio en una transacción. La pantalla de legado también contabiliza el último guardado de las campañas activas.
+
+## Valores iniciales de balance
+
+El primer día dura 150 segundos a velocidad normal. La primera invasión tiene una ventana de 53 segundos y termina tras la última aparición y la eliminación de los enemigos. La resurrección tarda 6 segundos, devuelve la mitad de la vida y concede 4 segundos de protección. El regreso mágico consume 5 cristales. El protagonista recibe tres puntos de atributo por nivel. Las afinidades cambian mediante decisiones y acciones. El prisma se habilita el día 3, la producción mejora el día 6 y el desgaste baja el día 11. Son parámetros ajustables de esta versión.
+
+Los encuentros nocturnos especiales priorizan al jefe más poderoso cuando coinciden varios intervalos. La primera aparición de cada categoría se programa para las noches 5, 10, 25, 50 y 100. Las escenas de jefe son presentaciones y despedidas breves que se pueden omitir.
+
+## Guardado y uso sin red
+
+Hay puntos de guardado cada 20 segundos de juego activo, al cambiar de fase o de espacio exterior e interior, al pasar al fondo y al guardar y salir. El cierre forzado del proceso puede impedir recibir el último evento del sistema. Al volver se recupera el último guardado completo. Las regiones compartidas sin cambios se reutilizan y los archivos huérfanos se retiran después de publicar una instantánea.
+
+## Pendiente de validación para distribución
+
+- Probar en teléfonos y tabletas físicos. Revisar sesiones largas en modo avión, interrupciones de audio y llamadas, cierres abruptos, suspensión, espacio insuficiente y uso de batería.
+- Medir tiempos de cuadro con gráficos, temperatura y memoria bajo asedios grandes. Las simulaciones automatizadas no miden el rendimiento gráfico del teléfono.
+- Calibrar la economía y la dificultad durante campañas completas hasta la noche 100 y después. Revisar la legibilidad de los indicadores, variedad de eventos, transiciones de audio y animaciones con jugadores.
+- Las visitas comerciales tienen un encargo de abastecimiento. Las presentaciones de jefes usan el motor de juego. La variedad de encargos, escenas y enemigos se puede ampliar.
+- No hay pagos, publicidad, cuentas ni servidores. Los cosméticos actuales son gratuitos. Las donaciones y ventas opcionales requieren configurar los catálogos de tienda, recibos y restauración de compras, sin otorgar ventajas.
+- Confirmar identificadores, firmas, distribución, fichas y revisión de las dos tiendas. Los identificadores provisionales son club.lastaltar.last_altar en Android y club.lastaltar.lastAltar en iOS.

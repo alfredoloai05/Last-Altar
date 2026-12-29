@@ -1,6 +1,9 @@
 part of 'simulation.dart';
 
 const _labels = {
+  'divine': 'Esencia divina',
+  'void': 'Fragmento del Vacío',
+  'gold': 'Oro',
   'wood': 'Madera',
   'stone': 'Piedra',
   'herb': 'Hierbas',
@@ -54,11 +57,16 @@ extension Exploration on Simulation {
         if (i * i + j * j <= 121) _known.add((cx + i, cy + j));
       }
     }
-    if (_dx != 0 || _dy != 0)
-      _world.tile(cx + (_dx * 12).round(), cy + (_dy * 12).round());
+    if (_path.isNotEmpty) {
+      final lookAhead = _path[math.min(11, _path.length - 1)];
+      _world.prefetch(cx, cy, lookAhead.$1 - x, lookAhead.$2 - y);
+    } else if (_dx != 0 || _dy != 0) {
+      _world.prefetch(cx, cy, _dx, _dy);
+    }
   }
 
   void _halt() {
+    _harvest = 0;
     _dx = 0;
     _dy = 0;
     targetX = null;
@@ -107,8 +115,22 @@ extension Exploration on Simulation {
 
   void _walk(double dt) {
     if (!moving) return;
+    if (gathering) {
+      _harvest -= dt;
+      if (_harvest <= 0) {
+        final c = (x.round(), y.round());
+        _halt();
+        _interact(c);
+      }
+      return;
+    }
+    final onRoad =
+        !inDungeon &&
+        (x.abs() > 14 || y.abs() > 14) &&
+        terrain(x.round(), y.round()) == 'road';
     final speed =
         (mounted ? 5.5 : 3.25) *
+        (onRoad ? 1.18 : 1) *
         (1 + _mod('haste') * .006 + math.min(.65, _power('Galope') * .10));
     final step = dt * speed;
     if (_path.isNotEmpty) {
@@ -125,15 +147,29 @@ extension Exploration on Simulation {
         _path.removeAt(0);
         _reveal();
         if (_path.isEmpty) {
-          _halt();
-          _interact(c);
+          final node = feature(c.$1, c.$2);
+          if (!inDungeon && _yields.containsKey(node)) {
+            // Keep the destination until the action resolves. A new movement
+            // cancels the action without consuming the deposit.
+            final base = switch (node) {
+              'herb' => .40,
+              'wood' => .78,
+              'stone' => .90,
+              _ => 1.08,
+            };
+            _harvest = math.max(.12, base / (1 + _mod('tools') * .35));
+            shots.add(Shot('hit', x, y, x, y, _harvest));
+            message = 'Recogiendo · ${_labels[node]}';
+          } else {
+            _halt();
+            _interact(c);
+          }
         }
         return;
       }
       x += (c.$1 - x) * step / d;
       y += (c.$2 - y) * step / d;
       _reveal();
-      _world.tile((x + (c.$1 - x) * 12).round(), (y + (c.$2 - y) * 12).round());
     } else {
       final nx = x + _dx * step, ny = y + _dy * step;
       if (!_blocked((nx.round(), y.round()))) x = nx;
@@ -202,11 +238,14 @@ extension Exploration on Simulation {
           !bossAlive &&
           depth >= 18 &&
           hashCell(c.$1, c.$2, seed) % 3 == 0) {
-        final type = depth > 55
-            ? 'medusa'
-            : depth > 32
-            ? 'hydra'
-            : 'minotaur';
+        final type = switch ((terrain(c.$1, c.$2), depth)) {
+          ('hades', > 45) => 'hades',
+          ('void', > 37) => 'medusa',
+          ('ash', > 25) => 'hydra',
+          (_, > 55) => 'medusa',
+          (_, > 32) => 'hydra',
+          _ => 'minotaur',
+        };
         final boss = _spawn(type, x + 3, y, rank: day + depth ~/ 12, boss: true)
           ..guardian = true;
         announcement = 'Guardián del tesoro · ${boss.title}';
@@ -223,8 +262,57 @@ extension Exploration on Simulation {
       gain(kind, amount);
       final bonus = _roll(100) < 10 + _mod('luck');
       if (bonus) gain('crystal', 1);
-      message = '${_labels[kind]} +$amount${bonus ? '  ·  Cristal +1' : ''}';
+      final gifts = <String>[
+        '${_labels[kind]} +$amount',
+        if (bonus) 'Cristal +1',
+      ];
+      final profile = specialties[terrain(c.$1, c.$2)];
+      final depth = distance(0, 0, x, y);
+      if (profile != null && profile.node == kind && depth > 18) {
+        final quantity = switch (profile.extra) {
+          'gold' || 'wood' => 4 + math.min<int>(12, depth ~/ 18),
+          'herb' => 2,
+          _ => 1,
+        };
+        gain(profile.extra, quantity);
+        gifts.add('${_labels[profile.extra]} +$quantity');
+        // Guarded deposits are fixed per world, so reloading a save cannot
+        // turn a risky expedition into a safe one.
+        if (depth > 22 && hashCell(c.$1, c.$2, seed + 903) % 4 == 0) {
+          final maxGroup = depth > 70
+              ? 3
+              : depth > 40
+              ? 2
+              : 1;
+          if (!units.any((u) => u.guardian && u.hp > 0)) {
+            final occupied = <Cell>{};
+            for (int i = 0; i < maxGroup; i++) {
+              _wildEncounter(profile.guardian, depth, i, occupied);
+            }
+            if (occupied.isNotEmpty) gifts.add('¡Emboscada!');
+          }
+        }
+      }
+      message = gifts.join(' · ');
       gainXp(5);
+    }
+  }
+
+  void _wildEncounter(
+    String type,
+    double depth,
+    int index,
+    Set<Cell> occupied,
+  ) {
+    final direction = hashCell(x.round(), y.round(), seed + index) % 8;
+    for (int i = 0; i < 8; i++) {
+      final angle = (i + direction) * math.pi / 4;
+      final dx = (3 * math.cos(angle)).round();
+      final dy = (3 * math.sin(angle)).round();
+      final cell = (x.round() + dx, y.round() + dy);
+      if (_blocked(cell) || !occupied.add(cell)) continue;
+      _spawn(type, x + dx, y + dy, rank: day + depth ~/ 16)..guardian = true;
+      return;
     }
   }
 
@@ -340,9 +428,11 @@ extension Exploration on Simulation {
     }
     final rank = _room + (_depth / 8).floor();
     const types = ['skeleton', 'runner', 'harpy', 'archer', 'golem', 'warlock'];
+    final origin = _world.tile(_homeX.round(), _homeY.round()).land;
+    final inhabitant = _depth > 18 ? specialties[origin]?.guardian : null;
     for (int i = 0; i < _room + 1; i++) {
       _spawn(
-        types[_roll(types.length)],
+        i == 0 && inhabitant != null ? inhabitant : types[_roll(types.length)],
         _roll(9) - 4.0,
         -1.0 - _roll(4),
         rank: rank,

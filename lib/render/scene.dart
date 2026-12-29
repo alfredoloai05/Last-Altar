@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' hide Simulation;
 import 'package:last_altar/game/simulation.dart';
 
 part 'pigments.dart';
+part 'livery.dart';
 part 'ground.dart';
 part 'ruins.dart';
 part 'buildings.dart';
@@ -46,6 +47,7 @@ class AltarScene extends FlameGame {
   }
 
   String? preview;
+  Structure? relocating;
   Offset? pending;
   double _width = 0, _height = 0, _t = 0, _lastScreenX = 0;
   bool _mirror = false;
@@ -53,6 +55,7 @@ class AltarScene extends FlameGame {
   bool get _shadows => sim.extra['shadows'] != false;
   int get _frame => (_t * 9).floor() % 8;
   int get _tier => _stage(sim.affinity).sign;
+  _Livery get _livery => _Livery.decode(sim.extra['style']);
   double get _scale => zoom * (_height / 400).clamp(.85, 1.9);
   double get tileWidth => 64 * _scale;
   Offset get _origin =>
@@ -383,7 +386,8 @@ class AltarScene extends FlameGame {
 
   void _structure(Canvas c, Structure s, Offset p) {
     final k = s.type;
-    final frame = const {'altar', 'void', 'divine', 'poison'}.contains(k)
+    final frame =
+        const {'altar', 'void', 'divine', 'poison', 'prism'}.contains(k)
         ? _frame
         : 0;
     final open =
@@ -413,9 +417,9 @@ class AltarScene extends FlameGame {
         final alpha = _occlusion(p, h);
         _atlas.stamp(
           c,
-          ('building', k, s.level, tier, frame, open),
+          ('building', k, s.level, tier, frame, open, _livery),
           p,
-          (b) => _building(b, k, s.level, tier, frame, open),
+          (b) => _building(b, k, s.level, tier, frame, open, _livery),
           h: 124,
           foot: 22,
           alpha: alpha,
@@ -550,17 +554,19 @@ class AltarScene extends FlameGame {
   void _construction(Canvas c, Offset pos, String kind) {
     final x = pos.dx.round(), y = pos.dy.round();
     final p = _project(x, y);
-    final valid =
-        sim.revealed(x, y) &&
-        !const {'water', 'rock'}.contains(sim.terrain(x, y)) &&
-        sim.feature(x, y).isEmpty &&
-        !sim.structures.any((s) => s.x == x && s.y == y) &&
-        !sim.portals.contains((x, y)) &&
-        (sim.x.round() != x || sim.y.round() != y) &&
-        sim
-            .cost(kind)
-            .entries
-            .every((e) => (sim.resources[e.key] ?? 0) >= e.value);
+    final moving = relocating;
+    final valid = moving != null
+        ? sim.canRelocate(moving, x, y)
+        : sim.revealed(x, y) &&
+              !const {'water', 'rock'}.contains(sim.terrain(x, y)) &&
+              sim.feature(x, y).isEmpty &&
+              !sim.structures.any((s) => s.x == x && s.y == y) &&
+              !sim.portals.contains((x, y)) &&
+              (sim.x.round() != x || sim.y.round() != y) &&
+              sim
+                  .cost(kind)
+                  .entries
+                  .every((e) => (sim.resources[e.key] ?? 0) >= e.value);
     final color = valid ? 0xff83ffd0 : 0xffff4f3e;
     final range = switch (kind) {
       'catapult' => 7.85,
@@ -573,9 +579,9 @@ class AltarScene extends FlameGame {
     _tileOutline(c, p, color, fill: color & 0x66ffffff);
     _atlas.stamp(
       c,
-      ('building', kind, 1, _tier, 0, false),
+      ('building', kind, moving?.level ?? 1, _tier, 0, false, _livery),
       p,
-      (b) => _building(b, kind, 1, _tier, 0, false),
+      (b) => _building(b, kind, moving?.level ?? 1, _tier, 0, false, _livery),
       h: 124,
       foot: 22,
       alpha: .7,

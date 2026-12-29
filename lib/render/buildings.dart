@@ -99,11 +99,15 @@ void _flame(_Brush b, int x, int y, int size, int palette, int frame) {
   }
 }
 
-void _altar(_Brush b, int tier, int f) {
-  final body = tier < 0 ? 0x524977 : _marble;
-  final accent = tier < 0 ? _violet : _gold;
+void _altar(_Brush b, int tier, int f, _Livery style) {
+  final body = tier < 0 ? 0x524977 : style.stone;
+  final accent = tier < 0
+      ? _violet
+      : tier > 0
+      ? _gold
+      : style.metal;
   _base(b, 0, 0, 37, 4, body);
-  _base(b, 0, -4, 31, 4, body);
+  _base(b, 0, -4, 31, 4, style == _Livery.original ? body : style.dye);
   _base(b, 0, -8, 25, 4, body);
   _base(b, 0, -12, 19, 16, body);
   for (var s = 0; s < 2; s++) {
@@ -125,6 +129,17 @@ void _altar(_Brush b, int tier, int f) {
   b.oval(0, -39, 16, 5, _ink);
   b.oval(0, -39, 15, 4, accent);
   _flame(b, 0, -39, 24, tier, f);
+  if (style != _Livery.original) {
+    style.pennant(b, 0, -17, large: true);
+    for (final side in [false, true]) {
+      b.flip(side, () {
+        b.stroke(7, 8, 28, -2, style.metal);
+        b.stroke(13, 8, 30, 0, style.shade);
+        b.box(22, -12, 3, 10, style.dye);
+        b.gem(23, -10, 2, style.metal);
+      });
+    }
+  }
 }
 
 void _wall(_Brush b, bool gate, int level, int tier, bool open) {
@@ -188,7 +203,14 @@ void _wall(_Brush b, bool gate, int level, int tier, bool open) {
   }
 }
 
-void _tower(_Brush b, String type, int level, int tier, int frame) {
+void _tower(
+  _Brush b,
+  String type,
+  int level,
+  int tier,
+  int frame,
+  _Livery style,
+) {
   final tone = switch (type) {
     'void' => _violet,
     'poison' => 0xbad849,
@@ -198,7 +220,7 @@ void _tower(_Brush b, String type, int level, int tier, int frame) {
   final magic = type != 'archer';
   final wood = level == 1;
   final height = 31 + 3 * level;
-  final marble = tier < 0 ? 0x776496 : _marble;
+  final marble = tier < 0 ? 0x776496 : style.stone;
   _base(b, 0, 0, 20, 4, wood ? 0xc68a4f : marble);
   if (wood) {
     for (final x in [-14, 0, 14]) {
@@ -249,7 +271,7 @@ void _tower(_Brush b, String type, int level, int tier, int frame) {
     20 - height,
     -5,
     24 - height,
-  ], tier < 0 ? 0x572b84 : _azure);
+  ], tier < 0 ? 0x572b84 : style.dye);
   b.gem(0, 15 - height, 4, tone);
   b.gem(0, 15 - height, 2, _ink);
   _base(b, 0, -height, 23, 5, wood ? 0xbf8055 : marble);
@@ -281,14 +303,30 @@ void _tower(_Brush b, String type, int level, int tier, int frame) {
     b.stroke(7, y - 14, 11, y - 8, _gold);
     b.stroke(11, y - 8, 7, y - 2, _gold);
     b.polygon([-24, y - 18, 0, y - 33, 24, y - 18, 0, y - 11], 0x5b3831);
-    b.polygon([-23, y - 19, 0, y - 34, 1, y - 14], wood ? 0xe0994e : _gold);
-    b.polygon([0, y - 34, 23, y - 19, 1, y - 14], wood ? 0x905032 : _bronze);
+    final custom = style != _Livery.original;
+    b.polygon(
+      [-23, y - 19, 0, y - 34, 1, y - 14],
+      custom
+          ? style.dye
+          : wood
+          ? 0xe0994e
+          : _gold,
+    );
+    b.polygon(
+      [0, y - 34, 23, y - 19, 1, y - 14],
+      custom
+          ? style.shade
+          : wood
+          ? 0x905032
+          : _bronze,
+    );
     for (var i = 1; i <= 4; i++) {
       b.stroke(-i * 5, y - 20 + i, 0, y - 33, 0xb76638);
       b.stroke(i * 5, y - 20 + i, 0, y - 33, 0x663a31);
     }
     b.gem(0, y - 34, 3, tone);
   }
+  if (style != _Livery.original) style.pennant(b, 0, 6 - height, large: true);
 }
 
 void _building(
@@ -298,14 +336,17 @@ void _building(
   int tier,
   int frame,
   bool open,
+  _Livery style,
 ) {
-  final color = tier < 0 ? _violet : _gold;
+  final color = tier < 0 ? _violet : style.metal;
+  final custom = style != _Livery.original;
   switch (kind) {
     case 'altar':
-      _altar(b, tier, frame);
+      _altar(b, tier, frame, style);
     case 'gate':
     case 'wall':
       _wall(b, kind == 'gate', level, tier, open);
+      if (custom && !open) style.pennant(b, 0, level == 1 ? -20 : -25);
     case 'catapult':
       _base(b, 0, -4, 22, 6, 0x925c37);
       for (final x in [-15, 7]) {
@@ -324,11 +365,12 @@ void _building(
       b.oval(-14, -41, 7, 6, _slate);
       b.oval(-16, -43, 4, 3, _ash);
       b.gem(2, -21, 5, color);
+      if (custom) style.pennant(b, -8, -22);
     case 'spikes':
     case 'gas':
     case 'frost':
     case 'bomb':
-      _base(b, 0, 0, 22, 3, 0x614b42);
+      _base(b, 0, 0, 22, 3, custom ? style.dye : 0x614b42);
       final c = switch (kind) {
         'frost' => 0x61dffc,
         'gas' => 0x93db3c,
@@ -349,8 +391,24 @@ void _building(
         b.gem(0, -7, 7, c);
         b.gem(0, -7, 4, _ink);
       }
+    case 'prism':
+      _base(b, 0, 0, 27, 4, style.stone);
+      _base(b, 0, -4, 22, 5, style.shade);
+      _base(b, 0, -9, 16, 3, color);
+      final gem = tier < 0 ? _violet : 0x71deff;
+      for (final x in [-17, 17]) {
+        b.box(x - 2, -26, 5, 19, style.stone);
+        b.box(x - 3, -28, 7, 3, color);
+        b.gem(x, -30, 4, gem);
+      }
+      final lift = [0, 1, 2, 2, 1, 0, -1, -1][frame % 8];
+      b.gem(0, -26 - lift, 10 + level, style.shade);
+      b.gem(0, -26 - lift, 8 + level, gem);
+      b.gem(-2, -29 - lift, 4, 0xfffdf5);
+      b.star(6, -35 - lift, frame % 3 + 1, _spark);
+      if (custom) style.seal(b, 0, -8);
     case 'garden':
-      _base(b, 0, 0, 27, 4, 0x754229);
+      _base(b, 0, 0, 27, 4, custom ? style.dye : 0x754229);
       for (var j = 0; j < 3; j++)
         for (var i = 0; i < 3; i++) {
           final x = (i - j) * 8, y = (i + j) * 4 - 11;
@@ -368,11 +426,32 @@ void _building(
         b.box(x, -28, 4, 31, 0xba865b);
         b.box(x, -28, 2, 31, 0xe4b86f);
       }
-      b.polygon([-27, -23, -13, -42, 12, -42, 27, -25, 0, -20], 0x733636);
-      b.polygon([-27, -25, -13, -43, 12, -43, -2, -25], 0xc67042);
+      b.polygon([
+        -27,
+        -23,
+        -13,
+        -42,
+        12,
+        -42,
+        27,
+        -25,
+        0,
+        -20,
+      ], custom ? style.shade : 0x733636);
+      b.polygon([
+        -27,
+        -25,
+        -13,
+        -43,
+        12,
+        -43,
+        -2,
+        -25,
+      ], custom ? style.dye : 0xc67042);
       for (var i = 0; i < 6; i++)
-        b.box(-15 - i * 2, -43 + i * 3, 27, 1, 0xf2a458);
-      b.box(-18, -24, 34, 3, _bronze);
+        b.box(-15 - i * 2, -43 + i * 3, 27, 1, custom ? style.metal : 0xf2a458);
+      b.box(-18, -24, 34, 3, style.shade);
+      if (custom) style.pennant(b, -17, -28);
       if (kind == 'sawmill') {
         for (var i = 0; i < 9; i++) {
           final a = i * math.pi * 2 / 9;
@@ -401,6 +480,6 @@ void _building(
         b.stroke(0, -23, 15, -16, _slate, 3);
       }
     default:
-      _tower(b, kind, level, tier, frame);
+      _tower(b, kind, level, tier, frame, style);
   }
 }

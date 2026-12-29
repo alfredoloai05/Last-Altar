@@ -18,7 +18,8 @@ part 'save.dart';
 class Simulation {
   final int seed;
   final String difficulty;
-  late final World _world = World(seed);
+  int _worldRevision = World.latest;
+  late final World _world = World(seed, revision: _worldRevision);
   late int _rng = seed & 0x7fffffff;
   late int _insideRng = (seed ^ 0x5a17) & 0x7fffffff;
   int day = 1,
@@ -85,6 +86,8 @@ class Simulation {
   double get altarMax => _altar.maxHp;
   set altarMax(double h) => _altar.maxHp = h;
   double? targetX, targetY;
+  double _harvest = 0;
+  bool get gathering => _harvest > 0;
   double _dx = 0,
       _dy = 0,
       _heroCooldown = 0,

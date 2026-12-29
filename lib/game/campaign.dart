@@ -232,7 +232,12 @@ extension Campaign on Simulation {
     gain('gold', 5 + _nightKills ~/ 2);
     gain('stone', _nightKills ~/ 4);
     _prompt = 'dawn';
-    choiceTitle = 'Recompensa del alba';
+    choiceTitle = switch (day) {
+      3 => 'Alba · Prisma de cristales disponible',
+      6 => 'Alba · Producción un 15 % más rápida',
+      11 => 'Alba · Desgaste reducido un 40 %',
+      _ => 'Recompensa del alba',
+    };
     final options = [
       'Provisiones · madera y piedra',
       'Hierro y monedas',

@@ -60,6 +60,7 @@ class LastAltar extends ConsumerWidget {
         visualDensity: VisualDensity.compact,
       ),
       home: Scaffold(
+        resizeToAvoidBottomInset: false,
         body: archive.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (_, _) => Center(
@@ -150,6 +151,9 @@ class _RealmState extends State<Realm>
 
   void _profile() {
     final auto = config['auto'] != false;
+    for (final k in ['style', 'outfit']) {
+      sim?.extra[k] = config[k] ?? 0;
+    }
     for (final k in ['shadows', 'particles']) {
       sim?.extra[k] = auto ? !conservative : config[k] != false;
     }
@@ -389,7 +393,7 @@ class _RealmState extends State<Realm>
               );
               game.extra.addAll(data);
               _enter(slot, fresh: game);
-            }),
+            }, outfit: config['outfit'] ?? 0),
             'stats' => Legacy(db.totals(), _back),
             'options' => Settings(config, _setting, _back),
             'pause' => Tablet(

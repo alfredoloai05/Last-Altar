@@ -58,7 +58,31 @@ class _GameHudState extends State<GameHud> {
       !sim.over && !sim.showingBoss && sim.respawn <= 0 && sim.choices.isEmpty;
 
   @override
+  void initState() {
+    super.initState();
+    widget.refresh.addListener(_validateSelection);
+  }
+
+  @override
+  void didUpdateWidget(GameHud oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refresh != widget.refresh) {
+      oldWidget.refresh.removeListener(_validateSelection);
+      widget.refresh.addListener(_validateSelection);
+    }
+  }
+
+  void _validateSelection() {
+    final s = _selection ?? scene.relocating;
+    if ((s != null && (s.hp <= 0 || !sim.structures.contains(s))) ||
+        (sim.inDungeon && (_tool != null || s != null))) {
+      _toolMode(null);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.refresh.removeListener(_validateSelection);
     _keys.dispose();
     super.dispose();
   }
@@ -80,11 +104,12 @@ class _GameHudState extends State<GameHud> {
     widget.onPanel(name);
   }
 
-  void _toolMode(String? value) {
+  void _toolMode(String? value, {Structure? moving}) {
     _stop();
     setState(() {
       _selection = null;
       _tool = value;
+      scene.relocating = moving;
       scene.preview = value;
       scene.pending = null;
     });
@@ -94,6 +119,12 @@ class _GameHudState extends State<GameHud> {
     final tile = scene.pending;
     final tool = _tool;
     if (tile == null || tool == null || !_canAct) return;
+    final moving = scene.relocating;
+    if (moving != null) {
+      if (sim.relocate(moving, tile.dx.round(), tile.dy.round()))
+        _toolMode(null);
+      return;
+    }
     final ok = sim.build(tool, tile.dx.round(), tile.dy.round());
     if (ok) setState(() => scene.pending = null);
   }
