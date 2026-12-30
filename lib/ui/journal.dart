@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import '../domain/story.dart';
 import '../game/simulation.dart';
 import '../render/scene.dart';
+import 'visions.dart';
 
 const _night = Color(0xff101d35);
 const _gold = Color(0xfff4d58a);
@@ -136,7 +137,7 @@ class _JournalState extends State<Journal> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               SizedBox(
-                                width: narrow ? 56 : 156,
+                                width: narrow ? 52 : 138,
                                 child: ListView(
                                   padding: const EdgeInsets.only(top: 10),
                                   children: [
@@ -187,7 +188,7 @@ class _JournalState extends State<Journal> {
                               Expanded(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: narrow ? 12 : 24,
+                                    horizontal: narrow ? 10 : 18,
                                   ),
                                   child: switch (tab) {
                                     1 => _history(),
@@ -262,12 +263,12 @@ class _JournalState extends State<Journal> {
   Widget _present(Chapter? chapter) {
     final answer = result;
     if (answer != null) {
-      return ListView(
+      return _page(
         key: const ValueKey('outcome'),
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        children: [
-          Text(answer['title'], style: _title),
-          const SizedBox(height: 12),
+        vision: Vision.forEntry(answer),
+        voice: answer['voice'],
+        title: answer['title'],
+        details: [
           _answered(answer),
           const SizedBox(height: 18),
           Align(
@@ -289,46 +290,227 @@ class _JournalState extends State<Journal> {
       final last = book.entries.lastOrNull;
       final missing =
           widget.sim.night || widget.sim.inDungeon || widget.sim.bossAlive;
-      return ListView(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        children: [
-          Text(book.ending ?? 'La llama sigue encendida', style: _title),
-          const SizedBox(height: 12),
-          Text(
-            book.ending != null
-                ? 'El destino de esta realidad está sellado. Cada nueva noche sigue en tus manos.'
-                : missing
-                ? 'Vuelve al amanecer, fuera de la mazmorra y cuando no haya un jefe activo.'
-                : 'No hay nuevas visiones. Tus decisiones anteriores se conservan en las crónicas.',
-            style: _prose,
-          ),
+      return _page(
+        key: const ValueKey('rest'),
+        vision: last == null ? null : Vision.forEntry(last),
+        voice: last?['voice'],
+        title: book.ending ?? 'La llama sigue encendida',
+        body: book.ending != null
+            ? 'El destino de esta realidad está sellado. Cada nueva noche sigue en tus manos.'
+            : missing
+            ? 'Vuelve al amanecer, fuera de la mazmorra y cuando no haya un jefe activo.'
+            : 'No hay nuevas visiones. Tus decisiones anteriores se conservan en las crónicas.',
+        details: [
           if (last != null) ...[
-            const Divider(color: _line, height: 28),
+            const Divider(color: _line, height: 18),
             _answered(last),
           ],
         ],
       );
     }
-    return ListView(
+    return _page(
       key: ValueKey(chapter.id),
-      padding: const EdgeInsets.only(top: 14, bottom: 22),
-      children: [
-        Text(
-          chapter.voice.toUpperCase(),
-          style: _small.copyWith(color: _gold, letterSpacing: 1.4),
-        ),
-        const SizedBox(height: 4),
-        Text(chapter.title, style: _title),
-        const SizedBox(height: 9),
-        Text(chapter.body, style: _prose),
-        const SizedBox(height: 12),
+      vision: Vision.forChapter(chapter),
+      voice: chapter.voice,
+      title: chapter.title,
+      body: chapter.body,
+      details: [
         for (final pair in chapter.options.indexed)
           _option(chapter, pair.$1, pair.$2),
       ],
     );
   }
 
+  Widget _page({
+    required Key key,
+    required Vision? vision,
+    required String? voice,
+    required String title,
+    String? body,
+    required List<Widget> details,
+  }) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact = box.maxHeight < 306 || box.maxWidth < 586;
+        final caption = Text(
+          voice?.toUpperCase() ?? '',
+          textAlign: compact ? TextAlign.start : TextAlign.center,
+          style: _small.copyWith(
+            color: _gold,
+            fontSize: compact ? 10 : 12,
+            letterSpacing: compact ? 1 : 1.6,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+        final opening = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (compact && voice != null) caption,
+            Text(
+              title,
+              style: _title.copyWith(
+                fontSize: compact ? 21 : 29,
+                color: compact ? _ivory : _gold,
+              ),
+            ),
+            if (body != null) ...[
+              SizedBox(height: compact ? 3 : 9),
+              Text(
+                body,
+                style: compact
+                    ? _prose.copyWith(fontSize: 13, height: 1.23)
+                    : _prose,
+              ),
+            ],
+          ],
+        );
+        Widget scroll(List<Widget> children) => SingleChildScrollView(
+          key: key,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: compact ? 5 : 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: children,
+              ),
+            ),
+          ),
+        );
+        if (vision == null || voice == null) {
+          return scroll([opening, ...details]);
+        }
+        if (compact) {
+          return scroll([
+            Row(
+              children: [
+                SizedBox.square(
+                  dimension: (box.maxWidth * .22).clamp(70.0, 126.0),
+                  child: _portrait(vision, voice),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: opening),
+              ],
+            ),
+            const SizedBox(height: 7),
+            ...details,
+          ]);
+        }
+        final width = (box.maxWidth * .332).clamp(155.0, 276.0);
+        return Row(
+          children: [
+            SizedBox(
+              width: width,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: _portrait(vision, voice),
+                    ),
+                  ),
+                  const SizedBox(height: 17),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(width: 15, child: Divider(color: _line)),
+                      const SizedBox(width: 8),
+                      Flexible(child: caption),
+                      const SizedBox(width: 8),
+                      const SizedBox(width: 15, child: Divider(color: _line)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 22),
+            Expanded(
+              child: scroll([opening, const SizedBox(height: 15), ...details]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _portrait(Vision vision, String voice) => Semantics(
+    label: 'Ampliar ilustración de $voice',
+    button: true,
+    child: GestureDetector(
+      onTap: () => showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xf4071023),
+        builder: (context) => Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.pop(context),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: VisionPortrait(vision, illuminated: true),
+                    ),
+                  ),
+                  Positioned(
+                    right: 8,
+                    top: 6,
+                    child: IconButton(
+                      tooltip: 'Cerrar ilustración',
+                      icon: const Icon(Icons.close, color: _gold),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FractionallySizedBox(
+            widthFactor: .91,
+            heightFactor: .91,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0x66e3bd78)),
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: .50,
+                colors: [
+                  vision.color.withValues(alpha: .42),
+                  vision.color.withValues(alpha: .13),
+                  vision.color.withValues(alpha: 0),
+                ],
+                stops: const [0, .65, 1],
+              ),
+            ),
+            child: VisionPortrait(vision, illuminated: true),
+          ),
+          const Align(
+            alignment: Alignment.bottomRight,
+            child: Icon(Icons.open_in_full, size: 15, color: _gold),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _option(Chapter chapter, int i, Decision option) {
+    final compact = MediaQuery.sizeOf(context).height < 360;
     final color = option.affinity < 0
         ? _lilac
         : option.affinity > 0
@@ -340,7 +522,7 @@ class _JournalState extends State<Journal> {
         ? Icons.wb_sunny_outlined
         : Icons.diamond_outlined;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
+      padding: EdgeInsets.only(bottom: compact ? 4 : 7),
       child: Material(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(7),
@@ -351,7 +533,10 @@ class _JournalState extends State<Journal> {
         child: InkWell(
           onTap: () => _commit(chapter, i),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: compact ? 6.5 : 8,
+            ),
             child: Row(
               children: [
                 Icon(icon, color: color, size: 20),
@@ -363,7 +548,8 @@ class _JournalState extends State<Journal> {
                       Text(
                         option.title,
                         style: _prose.copyWith(
-                          fontSize: 14,
+                          fontSize: compact ? 13 : 14,
+                          height: compact ? 1.2 : 1.38,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -410,6 +596,10 @@ class _JournalState extends State<Journal> {
         final e = items[i];
         return ExpansionTile(
           key: PageStorageKey(e['id']),
+          leading: SizedBox.square(
+            dimension: 48,
+            child: VisionPortrait(Vision.forEntry(e)),
+          ),
           iconColor: _gold,
           collapsedIconColor: _gold,
           tilePadding: EdgeInsets.zero,

@@ -44,14 +44,17 @@ class Chapter {
   final String id, title, voice, body;
   final int day;
   final List<Decision> options;
+  // Only the second encounter with Athena has two possible arrivals.
+  final bool? athenaAllied;
   const Chapter(
     this.id,
     this.day,
     this.title,
     this.voice,
     this.body,
-    this.options,
-  );
+    this.options, {
+    this.athenaAllied,
+  });
 }
 
 /// The narrative uses stable ids instead of indices. The exact reading, effect
@@ -114,6 +117,7 @@ class Chronicle {
         'id': chapter.id,
         'day': sim.day,
         'voice': chapter.voice,
+        if (chapter.athenaAllied != null) 'athenaAllied': chapter.athenaAllied,
         'title': chapter.title,
         'body': chapter.body,
         'option': option,
@@ -474,6 +478,7 @@ class Chronicle {
           -12,
         ),
       ],
+      athenaAllied: allied,
     );
     yield Chapter(
       'return',

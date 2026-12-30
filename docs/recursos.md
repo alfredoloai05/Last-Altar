@@ -23,6 +23,11 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 | Hades, Cronos y Vacío Primordial | assets/images/hades.webp, titan.webp y abyss.webp |
 | Poses, puntos vulnerables y zonas de peligro de los jefes | lib/render/bosses.dart |
 | Presentación, barra de vida y derrota de los jefes | lib/ui/hud.dart |
+| Zeus, Atenea y Perséfone | assets/images/thunder.webp y olympus.webp |
+| Melia, Tirón, Calístrato e Ión | assets/images/pilgrims.webp |
+| Custodio, Ión revelado y dios incompleto | assets/images/primordial.webp |
+| Cámara, santuario, Vacío y última vigilia | assets/images/visions.webp |
+| Retratos, destellos y composición del diario | lib/ui/visions.dart y lib/ui/journal.dart |
 | Lobo, león y Cerbero | assets/images/wolf.webp, lion.webp y cerberus.webp |
 | Águila y fénix | assets/images/eagle.webp y phoenix.webp |
 | Caballo y jinete | assets/images/horse.webp, lib/render/hero_costume.dart y lib/render/scene.dart |
@@ -48,6 +53,8 @@ El APK y la aplicación de iOS incluyen todos los archivos utilizados en tiempo 
 Las ilustraciones de portada, marca, pedestal e ícono se generaron para el juego y se empaquetaron en formatos móviles. Las dos pistas instrumentales se generaron para el proyecto. Los efectos puntuales se sintetizaron por separado.
 
 La escena combina dibujos en código con veintidós láminas de ilustraciones originales. Flame carga las láminas desde la aplicación y conserva los sprites en memoria. Los jefes se dibujan directamente desde sus láminas con filtrado suave al cambiar el zoom. El juego funciona sin descargar imágenes.
+
+El diario carga otras cinco láminas a medida que se consultan los capítulos. Las comparte entre la lectura, la ampliación y las miniaturas del historial.
 
 ## Cambiar un aspecto
 
@@ -132,3 +139,13 @@ Los seis jefes usan una lámina WebP transparente de 888 × 444 píxeles cada un
 - Durante la carga, un rombo dorado marca el punto vulnerable. El multiplicador de ×2,1 se aplica a los ataques del protagonista. No hace falta tocar el rombo. Con menos de un cuarto de la vida del jefe, el retrato y la barra indican furia.
 - El borde rojo delimita un radio de dos casillas. El arco dorado avanza hasta el impacto. Cronos y el Vacío Primordial también golpean en torno a su posición, por lo que se muestran ambas áreas. Al reanudar una carga, la escena identifica al jefe por el origen y el destino del aviso guardado.
 - Los avisos de aparición y derrota se pueden omitir. El campo opcional `announcedBoss` permite recuperar el retrato al reanudar una partida durante el aviso. Las partidas antiguas conservan el texto aunque el jefe ya no esté presente.
+
+### Dioses y entidades · hito/02
+
+Los 18 capítulos tienen 20 ilustraciones. Cada WebP de 640 × 640 px contiene cuatro imágenes, numeradas de 0 a 3 por filas. En `Vision`, cada entrada indica la lámina, el cuadrante, el color y la posición relativa del destello. El efecto termina en 1,75 segundos y se omite si el dispositivo pide reducir las animaciones.
+
+- Zeus entrega la chispa, reaparece como espíritu y ofrece regresar. Solo se muestra su cuerpo restaurado si el jugador acepta. Las tres apariciones de Ión siguen el orden del relato.
+- La primera audiencia de Atenea y sus dos posibles regresos tienen retratos distintos. El registro opcional `athenaAllied` fija la actitud que tenía al llegar, antes de que la elección cambie la afinidad. Para campañas antiguas se reconoce la escena por el relato guardado.
+- El jugador puede tocar una ilustración para ampliarla. Cerrarla mantiene pendiente la decisión. En pantallas pequeñas el retrato comparte la cabecera con el texto y las respuestas aprovechan todo el ancho. El contenido admite desplazamiento cuando hace falta.
+
+Las pruebas de `test/ui/visions_test.dart` cubren el empaquetado, los capítulos, los resultados de Zeus, ambas ramas de Atenea, el historial de campañas antiguas y la interacción en pantalla compacta.

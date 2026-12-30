@@ -69,9 +69,19 @@ void main() {
     await t.pump();
     await tap('Encender la llama');
     await pumpUntil(t, find.byType(Journal));
+    // The journal can be read while Flame is still decoding the world.
+    // Advancing the fake clock alone cannot finish native image decoding.
+    await pumpUntil(
+      t,
+      find.byWidgetPredicate(
+        (widget) => widget is GameHud && widget.scene.isLoaded,
+        description: 'escena de la campaña cargada',
+      ),
+    );
+    final sim = t.widget<GameHud>(find.byType(GameHud)).sim;
+    expect(sim.elapsed, 0);
     await t.tap(find.byTooltip('Cerrar diario'));
     await t.pump();
-    final sim = t.widget<GameHud>(find.byType(GameHud)).sim;
     expect(sim.extra['skin'], 2);
     await t.pump(const Duration(milliseconds: 160));
     await t.pump(const Duration(milliseconds: 100));

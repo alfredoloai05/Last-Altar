@@ -372,8 +372,6 @@ class AltarScene extends FlameGame {
     );
   }
 
-  double _occlusion(Offset p, double h) =>
-      p.dx.abs() < 25 && p.dy > 0 && p.dy < h - 3 ? .43 : 1;
   void _hit(Offset p, int x, int y, double width, double height) {
     _hits.add((
       rect: Rect.fromLTRB(
