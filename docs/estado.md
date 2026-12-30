@@ -31,5 +31,5 @@ Hay puntos de guardado cada 20 segundos de juego activo, al cambiar de fase o de
 - Medir tiempos de cuadro con gráficos, temperatura y memoria bajo asedios grandes. Las simulaciones automatizadas no miden el rendimiento gráfico del teléfono.
 - Calibrar la economía y la dificultad durante campañas completas hasta la noche 100 y después. Revisar la legibilidad de los indicadores, variedad de eventos, transiciones de audio y animaciones con jugadores.
 - Las visitas comerciales tienen un encargo de abastecimiento. Las presentaciones de jefes usan el motor de juego. La variedad de encargos, escenas y enemigos se puede ampliar.
-- No hay pagos, publicidad, cuentas ni servidores. Los cosméticos actuales son gratuitos. Las donaciones y ventas opcionales requieren configurar los catálogos de tienda, recibos y restauración de compras, sin otorgar ventajas.
+- La versión personal funciona sin publicidad, compras internas, cuentas ni servidores. Los cosméticos actuales son gratuitos. Si se decide publicar, la [ruta de hito/03](ruta-hito-03.md) propone evaluar un pago único por descarga.
 - Confirmar identificadores, firmas, distribución, fichas y revisión de las dos tiendas. Los identificadores provisionales son club.lastaltar.last_altar en Android y club.lastaltar.lastAltar en iOS.

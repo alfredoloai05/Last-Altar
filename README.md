@@ -57,6 +57,8 @@ Para instalar la versión de prueba con firma de distribución, sigue la [guía 
 
 ## Próxima versión para TestFlight
 
+La [ruta de hito/03 · Del altar a la civilización](docs/ruta-hito-03.md) organiza las próximas mejoras en 13 etapas con entregas pequeñas, decisiones visuales y pruebas de aceptación.
+
 Trabajamos en `hito/03` con pruebas locales centradas en cada cambio. Los envíos a esta rama no inician las compilaciones móviles de GitHub Actions. Al cerrar la versión, validamos el conjunto de mejoras y esperamos la aprobación de Alfredo antes de integrarlo en `hito/02`. Alfredo inicia manualmente el build de Codemagic desde `hito/02` para TestFlight interno.
 
 La rama `main` se reserva para versiones estables. El flujo de GitHub Actions incluye análisis, pruebas, comprobación del 80 % de cobertura en juego y dominio y compilaciones móviles. El flujo no publica en tiendas.
