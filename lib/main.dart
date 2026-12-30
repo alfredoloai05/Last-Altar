@@ -20,6 +20,7 @@ import 'ui/journal.dart';
 import 'ui/kit.dart';
 import 'ui/market.dart';
 import 'ui/menu.dart';
+import 'ui/relics.dart';
 
 final archiveProvider = FutureProvider<Archive>((ref) async {
   final base = await getApplicationSupportDirectory();
@@ -412,15 +413,24 @@ class _RealmState extends State<Realm>
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 14),
-                    Rune('Reanudar', _back, icon: Icons.play_arrow, lit: true),
+                    Rune(
+                      'Reanudar',
+                      _back,
+                      art: const Sigil('flame'),
+                      lit: true,
+                    ),
                     const SizedBox(height: 8),
                     Rune(
                       'Ajustes',
                       () => _show('options'),
-                      icon: Icons.settings_outlined,
+                      art: const Sigil('gear', size: 26),
                     ),
                     const SizedBox(height: 8),
-                    Rune('Guardar y salir', _exit, icon: Icons.save_outlined),
+                    Rune(
+                      'Guardar y salir',
+                      _exit,
+                      art: const Sigil('book', size: 26),
+                    ),
                   ],
                 ),
               ),

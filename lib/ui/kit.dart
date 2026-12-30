@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'bronze.dart';
+import 'relics.dart';
+
 const ink = Color(0xff091426),
     gold = Color(0xfff4d58a),
     pearl = Color(0xfff3ead6),
@@ -19,12 +22,17 @@ class Rune extends StatelessWidget {
     this.action, {
     super.key,
     this.icon,
+    this.art,
+    this.height = 42,
+    this.fontSize = 14,
     this.lit = false,
     this.width,
   });
   final String label;
   final VoidCallback? action;
   final IconData? icon;
+  final Widget? art;
+  final double height, fontSize;
   final bool lit;
   final double? width;
   @override
@@ -32,40 +40,32 @@ class Rune extends StatelessWidget {
     final color = lit ? ink : gold;
     return SizedBox(
       width: width,
-      child: TextButton(
-        onPressed: action,
-        style: TextButton.styleFrom(
-          foregroundColor: color,
-          backgroundColor: lit ? gold : const Color(0xdc10223a),
-          minimumSize: const Size(44, 42),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          side: BorderSide(
-            color: lit ? const Color(0xffffedbb) : const Color(0x887a8fa8),
-          ),
-          shape: const BeveledRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(7)),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 19),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Text(
+      height: height,
+      child: BronzeButton(
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null || art != null) ...[
+                art ?? Icon(icon, color: color, size: 19),
+                const SizedBox(width: 8),
+              ],
+              Text(
                 label,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  color: color,
+                  letterSpacing: .25,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w700,
                 ),
-                textAlign: TextAlign.center,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
+        action,
+        lit: lit,
+        inset: const EdgeInsets.symmetric(horizontal: 12),
       ),
     );
   }
@@ -87,53 +87,63 @@ class Tablet extends StatelessWidget {
   final double width;
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0x9d010817),
+    color: const Color(0xaa010817),
     child: SafeArea(
+      minimum: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: Center(
-        child: Container(
+        child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width, maxHeight: 565),
-          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          padding: const EdgeInsets.fromLTRB(18, 5, 14, 12),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xfa162c46), Color(0xfc081322)],
-            ),
-            border: Border.all(color: const Color(0xb8dcb976)),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.diamond_outlined, color: gold, size: 17),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: book(25),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+          child: Bronze(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Sigil(switch (title) {
+                      'Tus campañas' => 'library',
+                      'Crea tu héroe' => 'helmet',
+                      'Legado de los mundos' => 'trophy',
+                      'Ajustes' => 'gear',
+                      'El precio del Vacío' => 'ritual',
+                      'La caravana' || 'El mercader de reliquias' => 'market',
+                      'Pausa' => 'clock',
+                      'El altar ha caído' => 'altar',
+                      _ => 'scroll',
+                    }, size: 32),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            title,
+                            style: book(25),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  if (back != null)
-                    IconButton(
-                      onPressed: back,
-                      icon: const Icon(Icons.close, color: gold),
-                      tooltip: 'Volver',
-                    )
-                  else
-                    const SizedBox(height: 47),
-                ],
-              ),
-              const Divider(height: 1, color: Color(0x6693a6be)),
-              const SizedBox(height: 9),
-              Flexible(child: body),
-              if (footer != null) ...[const SizedBox(height: 8), footer!],
-            ],
+                    if (back != null)
+                      IconButton(
+                        onPressed: back,
+                        icon: const Icon(Icons.close, color: gold),
+                        tooltip: 'Volver',
+                      )
+                    else
+                      const SizedBox(height: 47),
+                  ],
+                ),
+                const Divider(height: 1, color: Color(0x887e6a44)),
+                const SizedBox(height: 9),
+                Flexible(child: body),
+                if (footer != null) ...[const SizedBox(height: 8), footer!],
+              ],
+            ),
+            panel: true,
+            inset: const EdgeInsets.fromLTRB(18, 5, 16, 14),
           ),
         ),
       ),

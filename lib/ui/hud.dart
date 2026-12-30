@@ -9,6 +9,7 @@ import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart';
 
 import 'hud_kit.dart';
+import 'relics.dart';
 
 part 'hud_ornaments.dart';
 part 'hud_panels.dart';
@@ -469,30 +470,29 @@ class _GameHudState extends State<GameHud> {
 
   Widget _vitals() {
     final style = hudLetter(11, hudCream, true);
-    Widget bar(IconData glyph, double value, double max, Color color) =>
-        SizedBox(
-          height: 16,
-          child: Row(
-            children: [
-              Icon(glyph, color: color, size: 14),
-              const SizedBox(width: 4),
-              SizedBox(width: 78, child: HudMeter(value, max, color)),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${value.ceil().clamp(0, 1 << 30)} / ${max.ceil()}',
-                      style: style,
-                    ),
-                  ),
+    Widget bar(Widget glyph, double value, double max, Color color) => SizedBox(
+      height: 16,
+      child: Row(
+        children: [
+          glyph,
+          const SizedBox(width: 4),
+          SizedBox(width: 78, child: HudMeter(value, max, color)),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${value.ceil().clamp(0, 1 << 30)} / ${max.ceil()}',
+                  style: style,
                 ),
               ),
-            ],
+            ),
           ),
-        );
+        ],
+      ),
+    );
     return Semantics(
       label: 'Personaje. Salud ${sim.hp.ceil()}. Altar ${sim.altarHp.ceil()}',
       button: true,
@@ -533,19 +533,19 @@ class _GameHudState extends State<GameHud> {
                 child: Column(
                   children: [
                     bar(
-                      Icons.favorite,
+                      const Sigil("heart", size: 15),
                       sim.hp,
                       sim.maxHp,
                       const Color(0xFFE3495F),
                     ),
                     bar(
-                      Icons.bolt,
+                      const SkillArt("Rayo", size: 15),
                       sim.energy,
                       sim.maxEnergy,
                       const Color(0xFF2CC1CE),
                     ),
                     bar(
-                      Icons.local_fire_department,
+                      const Sigil("flame", size: 15),
                       sim.altarHp,
                       sim.altarMax,
                       const Color(0xFFE5B04E),
@@ -819,12 +819,6 @@ class _GameHudState extends State<GameHud> {
               bottom: const [0.0, 6.0, 61.0, 19.0][i],
               child: _Rune(
                 label: sim.abilities[i],
-                icon: const [
-                  Icons.flash_on_outlined,
-                  Icons.bolt,
-                  Icons.healing,
-                  Icons.thunderstorm_outlined,
-                ][i],
                 color: const [hudGold, hudCyan, Color(0xFFB8E680), hudGold][i],
                 size: i == 3 ? 64 : 49,
                 cooldown: i < sim.cooldowns.length ? sim.cooldowns[i] : 0,
@@ -837,7 +831,6 @@ class _GameHudState extends State<GameHud> {
             bottom: 58,
             child: _Rune(
               label: 'Bloquear',
-              icon: Icons.shield_outlined,
               color: hudCream,
               size: 44,
               action: sim.block,
@@ -848,7 +841,6 @@ class _GameHudState extends State<GameHud> {
             bottom: 55,
             child: _Rune(
               label: 'Poción',
-              icon: Icons.science_outlined,
               color: hudRose,
               size: 43,
               action: sim.potion,

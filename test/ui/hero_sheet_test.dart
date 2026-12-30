@@ -47,6 +47,37 @@ void main() {
     expect(find.text('Corrupción · afinidad opuesta'), findsOneWidget);
     expect(find.text('Domador'), findsOneWidget);
   });
+  testWidgets('Consultar un nodo conserva las habilidades y sus rangos', (
+    tester,
+  ) async {
+    final sim = Simulation(seed: 841, difficulty: 'Héroe')..level = 3;
+    sim.extra['learned'] = ['Furia', 'Furia'];
+    final points = Workshop(sim).points;
+    await _open(tester, sim);
+    await _tap(tester, find.text('Habilidades'));
+    await _tap(tester, find.text('Centella'));
+    expect(find.text('Centella · rango 0'), findsOneWidget);
+    await _tap(tester, find.text('Furia'));
+    expect(find.text('Furia · rango 2'), findsOneWidget);
+    expect(sim.extra['learned'], ['Furia', 'Furia']);
+    expect(Workshop(sim).points, points);
+  });
+  testWidgets('Seleccionar un plano solo gasta materiales al fabricar', (
+    tester,
+  ) async {
+    final sim = Simulation(seed: 227, difficulty: 'Aprendiz');
+    final before = Map.of(sim.resources);
+    final w = Workshop(sim);
+    await _open(tester, sim);
+    await _tap(tester, find.text('Forja'));
+    await _tap(tester, find.bySemanticsLabel('Plano de Arco'));
+    expect(find.text('Arco'), findsOneWidget);
+    expect(sim.resources, before);
+    expect(w.bag, isEmpty);
+    await _tap(tester, find.text('Fabricar'));
+    expect(classes[w.bag.single['id']], 'Arco');
+    expect(sim.resources['wood'], lessThan(before['wood']!));
+  });
   testWidgets('La forja aplica costes y el equipo se repara, mejora y guarda', (
     tester,
   ) async {

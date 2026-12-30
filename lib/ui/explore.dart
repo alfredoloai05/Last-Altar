@@ -1,11 +1,16 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flame/flame.dart' show Flame;
 import 'package:material_ui/material_ui.dart' hide Simulation;
+import 'package:last_altar/game/navigation.dart' show Cell, findPath;
 import 'package:last_altar/game/simulation.dart';
+import 'package:last_altar/game/world.dart' show hashCell;
 import 'package:last_altar/render/scene.dart' show petPortrait;
 
-import 'hud_kit.dart';
 import 'companion_care.dart';
+import 'hud_kit.dart';
+import 'relics.dart';
 
 part 'companions.dart';
 
@@ -29,7 +34,7 @@ class _ExplorePanelState extends State<ExplorePanel> {
   late bool pets = widget.pets;
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0xC4040818),
+    color: const Color(0xBE040818),
     child: SafeArea(
       minimum: const EdgeInsets.all(6),
       child: Center(
@@ -38,11 +43,18 @@ class _ExplorePanelState extends State<ExplorePanel> {
           child: HudTablet(
             highlight: true,
             background: hudInk,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
             Column(
               children: [
                 Row(
                   children: [
+                    pets
+                        ? SizedBox.square(
+                            dimension: 40,
+                            child: petPortrait('wolf', widget.sim.affinity),
+                          )
+                        : Sigil('map', size: 35),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerLeft,
@@ -59,11 +71,17 @@ class _ExplorePanelState extends State<ExplorePanel> {
                         ),
                       ),
                     ),
-                    HudAction(
+                    HudAction.illustrated(
                       pets ? 'Mapa' : 'Compañeros',
-                      pets ? Icons.map_outlined : Icons.pets,
+                      pets
+                          ? Sigil('map', size: 25)
+                          : SizedBox.square(
+                              dimension: 27,
+                              child: petPortrait('wolf', widget.sim.affinity),
+                            ),
                       () => setState(() => pets = !pets),
                     ),
+                    const SizedBox(width: 6),
                     HudAction(
                       'Cerrar',
                       Icons.close,
@@ -72,7 +90,7 @@ class _ExplorePanelState extends State<ExplorePanel> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const Divider(height: 11, color: Color(0x596D819E)),
                 Expanded(
                   child: pets
                       ? _Companions(widget.sim, widget.close)
@@ -88,32 +106,43 @@ class _ExplorePanelState extends State<ExplorePanel> {
 }
 
 const _terrain = {
-  'grass': ('Pradera', Color(0xFF495F44)),
-  'forest': ('Bosque', Color(0xFF304D40)),
-  'marble': ('Mármol', Color(0xFF868173)),
-  'ash': ('Ceniza', Color(0xFF754B40)),
-  'hades': ('Inframundo', Color(0xFF30515C)),
-  'void': ('Vacío', Color(0xFF573965)),
-  'water': ('Agua', Color(0xFF213969)),
-  'rock': ('Acantilado', Color(0xFF404555)),
-  'road': ('Camino', Color(0xFFAB8853)),
-  'dungeon': ('Mazmorra', Color(0xFF4D4F63)),
+  'grass': ('Pradera', Color(0xFF5F8B59)),
+  'forest': ('Bosque', Color(0xFF3C7354)),
+  'marble': ('Mármol', Color(0xFFCEB88A)),
+  'ash': ('Ceniza', Color(0xFF985649)),
+  'hades': ('Inframundo', Color(0xFF305967)),
+  'void': ('Vacío', Color(0xFF644278)),
+  'water': ('Agua', Color(0xFF146882)),
+  'rock': ('Acantilado', Color(0xFF665F64)),
+  'road': ('Camino', Color(0xFF9A8657)),
+  'dungeon': ('Mazmorra', Color(0xFF494C62)),
 };
+
+// Each marker samples a single illustration already loaded by the game.
+// Map, legend and selected destination share the same symbol.
 const _pins = {
-  'wood': ('Madera', Icons.park, Color(0xFF9ECD67)),
-  'herb': ('Hierbas', Icons.spa, Color(0xFF80EAAB)),
-  'stone': ('Piedra', Icons.landscape, Color(0xFFC9D0D8)),
-  'iron': ('Hierro', Icons.hardware, Color(0xFFF4AC8A)),
-  'crystal': ('Cristal', Icons.diamond, hudCyan),
-  'chest': ('Cofre', Icons.inventory_2, hudGold),
-  'shrine': ('Santuario', Icons.pets, hudCyan),
-  'village': ('Aldea', Icons.home_work, hudCream),
-  'dungeon': ('Mazmorra', Icons.fort, hudRose),
-  'rift': ('Portal', Icons.blur_circular, hudTwilight),
-  'exit': ('Salida', Icons.logout, hudCyan),
-  'altar': ('Último altar', Icons.local_fire_department, hudGold),
-  'building': ('Estructura', Icons.castle, hudGold),
+  'wood': ('Madera', 0, Rect.fromLTRB(0, 15, 359, 361), Color(0xFFB5D57E)),
+  'herb': (
+    'Hierbas',
+    0,
+    Rect.fromLTRB(1101, 400, 1440, 678),
+    Color(0xFF80EAAB),
+  ),
+  'stone': ('Piedra', 0, Rect.fromLTRB(0, 384, 352, 676), Color(0xFFC9D0D8)),
+  'iron': ('Hierro', 0, Rect.fromLTRB(373, 399, 721, 674), Color(0xFFF4AC8A)),
+  'crystal': ('Cristal', 0, Rect.fromLTRB(743, 379, 1073, 675), hudCyan),
+  'chest': ('Cofre', 1, Rect.fromLTRB(0, 402, 358, 693), hudGold),
+  'shrine': ('Santuario', 1, Rect.fromLTRB(384, 367, 680, 709), hudCyan),
+  'village': ('Aldea', 1, Rect.fromLTRB(1087, 362, 1448, 694), hudCream),
+  'dungeon': ('Mazmorra', 1, Rect.fromLTRB(723, 367, 1084, 707), hudRose),
+  'rift': ('Portal', 1, Rect.fromLTRB(30, 722, 318, 1077), hudTwilight),
+  'exit': ('Salida', 1, Rect.fromLTRB(365, 720, 700, 1084), hudCyan),
+  'altar': ('Último altar', 2, Rect.fromLTRB(808, 0, 1237, 409), hudGold),
+  'building': ('Estructura', 1, Rect.fromLTRB(735, 725, 1065, 1075), hudGold),
 };
+
+const _outdoors = ['altar', 'shrine', 'village', 'chest', 'rift', 'dungeon'];
+const _indoors = ['chest', 'rift', 'exit'];
 
 class _WorldMap extends StatefulWidget {
   const _WorldMap(this.sim, this.close);
@@ -127,109 +156,228 @@ class _WorldMapState extends State<_WorldMap> {
   Simulation get sim => widget.sim;
   Offset get player => Offset(sim.x, sim.y);
   late Offset center = player;
-  double zoom = 15;
+  late double zoom = sim.inDungeon ? 21 : 15;
   double firstZoom = 15;
   Offset? pin;
+  List<Cell> route = const [];
+  late final sheets = Flame.images.loadAll([
+    'wilds.webp',
+    'relics.webp',
+    'altars.webp',
+  ]);
+  late final buildings = <(int, int), Structure>{
+    if (!sim.inDungeon)
+      for (final s in sim.structures)
+        if (s.hp > 0) (s.x, s.y): s,
+  };
+
+  bool _blocked(Cell cell) {
+    final (x, y) = cell;
+    if (!_known(sim, x, y)) return true;
+    final land = sim.terrain(x, y);
+    final structure = buildings[cell];
+    return land == 'rock' ||
+        land == 'water' ||
+        structure != null && !structure.trap && structure.type != 'gate';
+  }
 
   void _select(Offset pos) {
-    final t = Offset(pos.dx.roundToDouble(), pos.dy.roundToDouble());
-    if (!sim.revealed(t.dx.toInt(), t.dy.toInt())) return;
-    setState(() => pin = t);
+    final x = pos.dx.round(), y = pos.dy.round();
+    if (!_known(sim, x, y)) return;
+    final t = Offset(x.toDouble(), y.toDouble());
+    // Preview a route through revealed cells only. The simulation retains
+    // responsibility for actual movement when the player confirms.
+    setState(() {
+      pin = t;
+      route = (player - t).distance > 80
+          ? const []
+          : findPath((player.dx.round(), player.dy.round()), (x, y), _blocked);
+    });
   }
 
   void _zoom(double scale) => setState(() => zoom = scale.clamp(6, 42));
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<List<ui.Image>>(
+    future: sheets,
+    builder: (_, data) => LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 740;
+        final compact = box.maxHeight < 300;
+        final altar = HudAction.illustrated(
+          'Ver el altar',
+          const Sigil('altar', size: 26),
+          () => setState(() {
+            center = Offset.zero;
+            pin = Offset.zero;
+            route = const [];
+          }),
+          tooltip: compact,
+          height: compact ? 38 : 42,
+        );
+        return Row(
+          children: [
+            Expanded(child: _map(data.data)),
+            SizedBox(width: wide ? 14 : 8),
+            SizedBox(
+              width: wide ? 232 : 193,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: HudAction(
+                          'Centrar',
+                          Icons.my_location,
+                          () => setState(() {
+                            center = player;
+                            pin = null;
+                            route = const [];
+                          }),
+                          height: compact ? 38 : 42,
+                        ),
+                      ),
+                      if (!sim.inDungeon && compact) altar,
+                      HudAction(
+                        'Alejar',
+                        Icons.remove,
+                        zoom > 6 ? () => _zoom(zoom / 1.3) : null,
+                        tooltip: true,
+                        height: compact ? 38 : 42,
+                      ),
+                      HudAction(
+                        'Acercar',
+                        Icons.add,
+                        zoom < 42 ? () => _zoom(zoom * 1.3) : null,
+                        tooltip: true,
+                        height: compact ? 38 : 42,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Expanded(child: _legend(data.data, compact)),
+                  if (!sim.inDungeon && !compact)
+                    SizedBox(width: double.infinity, child: altar),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _map(List<ui.Image>? art) => LayoutBuilder(
+    builder: (context, c) {
+      final origin = c.biggest.center(Offset.zero);
+      return ClipRect(
+        child: GestureDetector(
+          key: const ValueKey('world-map'),
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (e) => _select(center + (e.localPosition - origin) / zoom),
+          onScaleStart: (_) => firstZoom = zoom,
+          onScaleUpdate: (d) {
+            final underFinger =
+                center +
+                (d.localFocalPoint - origin - d.focalPointDelta) / zoom;
+            setState(() {
+              zoom = (firstZoom * d.scale).clamp(6, 42);
+              center = underFinger - (d.localFocalPoint - origin) / zoom;
+            });
+          },
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: c.biggest,
+              painter: _AtlasMap(sim, center, zoom, pin, route, buildings, art),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _legend(List<ui.Image>? art, bool compact) {
     final selected = pin;
     final x = selected?.dx.round() ?? sim.x.round();
     final y = selected?.dy.round() ?? sim.y.round();
-    final buildings = <(int, int), String>{
-      if (!sim.inDungeon)
-        for (final s in sim.structures)
-          (s.x, s.y): s.type == 'altar' ? 'altar' : 'building',
-    };
-    final tag = buildings[(x, y)] ?? sim.feature(x, y);
+    final structure = buildings[(x, y)];
+    final tag = structure == null
+        ? sim.feature(x, y)
+        : structure.type == 'altar'
+        ? 'altar'
+        : 'building';
     final land = sim.terrain(x, y);
-    final blocked = land == 'rock' || land == 'water' || tag == 'altar';
-    final far = selected != null && (selected - player).distance > 80;
-    final label = _pins[tag]?.$1 ?? _terrain[land]?.$1 ?? 'Terreno';
-    return Row(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final origin = c.biggest.center(Offset.zero);
-              return ClipRect(
-                child: GestureDetector(
-                  key: const ValueKey('world-map'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (e) =>
-                      _select(center + (e.localPosition - origin) / zoom),
-                  onScaleStart: (_) => firstZoom = zoom,
-                  onScaleUpdate: (d) {
-                    final underFinger =
-                        center +
-                        (d.localFocalPoint - origin - d.focalPointDelta) / zoom;
-                    setState(() {
-                      zoom = (firstZoom * d.scale).clamp(6, 42);
-                      center =
-                          underFinger - (d.localFocalPoint - origin) / zoom;
-                    });
-                  },
-                  child: CustomPaint(
-                    size: c.biggest,
-                    painter: _AtlasMap(sim, center, zoom, selected, buildings),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 10),
-        SizedBox(
-          width: 192,
-          child: SingleChildScrollView(
-            child: Column(
+    final blocked = _blocked((x, y));
+    final distance = selected == null ? 0.0 : (selected - player).distance;
+    final far = distance > 80;
+    final biome = _terrain[land]?.$1 ?? 'Terreno';
+    final label = _pins[tag]?.$1 ?? biome;
+    final locations = sim.inDungeon ? _indoors : _outdoors;
+    Widget icon(String id, double size) => SizedBox.square(
+      dimension: size,
+      child: CustomPaint(painter: _Landmark(art, id)),
+    );
+    return SingleChildScrollView(
+      key: ValueKey(selected),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HudTablet(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+            Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
+                    if (_pins.containsKey(tag)) ...[
+                      icon(tag, 34),
+                      const SizedBox(width: 6),
+                    ],
                     Expanded(
-                      child: HudAction(
-                        'Centrar',
-                        Icons.my_location,
-                        () => setState(() {
-                          center = player;
-                          pin = null;
-                        }),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '$label  ·  $x, $y',
+                              style: hudLetter(14, hudGold, true),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            selected == null
+                                ? 'Tu posición'
+                                : [
+                                    _pins.containsKey(tag) ? biome : null,
+                                    if (route.isNotEmpty)
+                                      route.length == 1
+                                          ? '1 paso'
+                                          : '${route.length} pasos',
+                                    if (route.isEmpty &&
+                                        !_pins.containsKey(tag))
+                                      'Casilla explorada',
+                                  ].nonNulls.join(' · '),
+                            style: hudLetter(12, hudCyan),
+                          ),
+                        ],
                       ),
-                    ),
-                    HudAction(
-                      'Alejar',
-                      Icons.remove,
-                      () => _zoom(zoom / 1.3),
-                      tooltip: true,
-                    ),
-                    HudAction(
-                      'Acercar',
-                      Icons.add,
-                      () => _zoom(zoom * 1.3),
-                      tooltip: true,
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
-                Text('$label  ·  $x, $y', style: hudLetter(14, hudCream, true)),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 if (selected == null)
                   Text(
                     'Desliza el mapa y elige una casilla explorada.',
-                    style: hudLetter(13, hudMuted),
+                    style: hudLetter(12, hudMuted),
                   )
                 else if (far || blocked)
                   Text(
-                    far ? 'Destino a más de 80 pasos.' : 'Casilla ocupada.',
+                    far
+                        ? 'Destino a más de 80 pasos.'
+                        : blocked && structure == null
+                        ? 'Terreno infranqueable.'
+                        : 'Casilla ocupada.',
                     style: hudLetter(13, hudRose),
                   )
                 else
@@ -237,77 +385,130 @@ class _WorldMapState extends State<_WorldMap> {
                     sim.target(selected.dx, selected.dy);
                     widget.close();
                   }, emphasis: true),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 5,
-                  children: [
-                    for (final id
-                        in sim.inDungeon
-                            ? ['chest', 'rift', 'exit']
-                            : [
-                                'altar',
-                                'shrine',
-                                'village',
-                                'chest',
-                                'rift',
-                                'dungeon',
-                              ])
-                      SizedBox(
-                        width: 91,
-                        child: Row(
-                          children: [
-                            Icon(_pins[id]!.$2, size: 15, color: _pins[id]!.$3),
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _pins[id]!.$1,
-                                  style: hudLetter(12),
-                                ),
-                              ),
+              ],
+            ),
+          ),
+          SizedBox(height: compact ? 4 : 10),
+          LayoutBuilder(
+            builder: (_, box) => Wrap(
+              runSpacing: compact ? 2 : 6,
+              children: [
+                for (final id in locations)
+                  SizedBox(
+                    width: box.maxWidth / 2,
+                    child: Row(
+                      children: [
+                        icon(id, compact ? 22 : 31),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _pins[id]!.$1,
+                              style: hudLetter(compact ? 12 : 13),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text('Tú y tus aliados', style: hudLetter(12, hudCyan)),
-                Text('Enemigos', style: hudLetter(12, hudRose)),
-                if (!sim.inDungeon)
-                  HudAction(
-                    'Ver el altar',
-                    Icons.temple_buddhist,
-                    () => setState(() {
-                      center = Offset.zero;
-                      pin = Offset.zero;
-                    }),
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
-        ),
-      ],
+          SizedBox(height: compact ? 4 : 10),
+          Row(
+            children: [
+              const Icon(Icons.circle, size: 10, color: hudCyan),
+              const SizedBox(width: 4),
+              Text('Aliados', style: hudLetter(12, hudMuted)),
+              const SizedBox(width: 12),
+              Transform.rotate(
+                angle: math.pi / 4,
+                child: const ColoredBox(
+                  color: hudRose,
+                  child: SizedBox.square(dimension: 8),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: Text('Enemigos', style: hudLetter(12, hudMuted))),
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
     );
   }
 }
 
+bool _known(Simulation sim, int x, int y) =>
+    sim.inDungeon ? x.abs() <= 5 && y.abs() <= 5 : sim.revealed(x, y);
+
+class _Landmark extends CustomPainter {
+  const _Landmark(this.art, this.id);
+  final List<ui.Image>? art;
+  final String id;
+
+  void stamp(Canvas canvas, Offset p, double width, Paint ink) {
+    final (_, sheet, crop, tint) = _pins[id]!;
+    final images = art;
+    if (images == null) {
+      canvas.drawCircle(p, width * .24, ink..color = tint);
+      return;
+    }
+    final scale = width / math.max(crop.width, crop.height);
+    canvas.drawImageRect(
+      images[sheet],
+      crop,
+      Rect.fromCenter(
+        center: p,
+        width: crop.width * scale,
+        height: crop.height * scale,
+      ),
+      ink..color = Colors.white,
+    );
+  }
+
+  @override
+  void paint(Canvas c, Size s) => stamp(
+    c,
+    s.center(Offset.zero),
+    s.shortestSide,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  @override
+  bool shouldRepaint(_Landmark old) => old.id != id || old.art != art;
+}
+
+/// The chart projects the same logical grid as the tap handler. Pigment and
+/// fog are seeded in world space to prevent the texture swimming on pan.
 class _AtlasMap extends CustomPainter {
-  _AtlasMap(this.sim, this.center, this.zoom, this.selected, this.buildings);
+  _AtlasMap(
+    this.sim,
+    this.center,
+    this.zoom,
+    this.selected,
+    this.route,
+    this.buildings,
+    this.art,
+  );
   final Simulation sim;
   final Offset center;
   final double zoom;
   final Offset? selected;
-  final Map<(int, int), String> buildings;
+  final List<Cell> route;
+  final Map<(int, int), Structure> buildings;
+  final List<ui.Image>? art;
+  static const _ink = Color(0xff081427);
+  static const _sides = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
   @override
   bool shouldRepaint(_AtlasMap old) =>
       old.center != center ||
       old.zoom != zoom ||
+      old.route != route ||
       old.selected != selected ||
-      old.sim != sim;
+      old.sim != sim ||
+      old.art != art;
 
   @override
   void paint(Canvas c, Size size) {
@@ -315,98 +516,377 @@ class _AtlasMap extends CustomPainter {
     Offset at(num x, num y) =>
         origin + (Offset(x.toDouble(), y.toDouble()) - center) * zoom;
     final p = Paint()..isAntiAlias = false;
-    c.drawRect(Offset.zero & size, p..color = const Color(0xFF060C1B));
-    final halfWidth = size.width / (2 * zoom);
-    final halfHeight = size.height / (2 * zoom);
-    final marks = <(Offset, String)>[];
-    for (
-      int x = (center.dx - halfWidth).floor();
-      x <= (center.dx + halfWidth).ceil();
-      x++
-    ) {
-      for (
-        int y = (center.dy - halfHeight).floor();
-        y <= (center.dy + halfHeight).ceil();
-        y++
-      ) {
-        if (!sim.revealed(x, y) ||
-            sim.inDungeon && (x.abs() > 5 || y.abs() > 5))
-          continue;
+    final water = <(int, int)>[];
+    final roads = <(int, int)>[];
+    final sites = <(Offset, String)>[];
+    final details = <(Offset, String)>[];
+    final edges = <(Offset, int)>[];
+    final mapRect = Offset.zero & size;
+    c.drawRect(
+      mapRect,
+      Paint()
+        ..shader = const RadialGradient(
+          radius: .85,
+          colors: [Color(0xFF1A3450), Color(0xFF0A172D), Color(0xFF060C1A)],
+        ).createShader(mapRect),
+    );
+    final cols = size.width / (zoom * 2);
+    final rows = size.height / (zoom * 2);
+    final x0 = (center.dx - cols).floor(), x1 = (center.dx + cols).ceil();
+    final y0 = (center.dy - rows).floor(), y1 = (center.dy + rows).ceil();
+    final half = zoom * .5;
+    for (var x = x0; x <= x1; x++) {
+      for (var y = y0; y <= y1; y++) {
         final pos = at(x, y);
-        p.color = _terrain[sim.terrain(x, y)]?.$2 ?? hudInk;
+        final seed = hashCell(x, y, sim.seed);
+        if (!_known(sim, x, y)) {
+          if (seed % 6 == 1) {
+            c.drawCircle(
+              pos,
+              seed % 47 == 0 ? 1.4 : .65,
+              p..color = const Color(0x6652718D),
+            );
+          }
+          continue;
+        }
+        final land = sim.terrain(x, y);
+        final color = _terrain[land]?.$2 ?? hudInk;
+        final tint = seed % 2 == 0 ? Colors.black : Colors.white;
         c.drawRect(
-          Rect.fromCenter(center: pos, width: zoom + .3, height: zoom + .3),
-          p,
+          Rect.fromCenter(center: pos, width: zoom + .35, height: zoom + .35),
+          p..color = Color.lerp(color, tint, (seed % 8) * .007)!,
         );
-        final kind = buildings[(x, y)] ?? sim.feature(x, y);
-        if (_pins.containsKey(kind)) marks.add((pos, kind));
+        if (zoom >= 11) _texture(c, p, pos, land, seed);
+        for (var side = 0; side < 4; side++) {
+          final (u, v) = _sides[side];
+          if (!_known(sim, x + u, y + v)) edges.add((pos, side));
+        }
+        if (land == 'water') water.add((x, y));
+        if (land == 'road') roads.add((x, y));
+        final b = buildings[(x, y)];
+        final tag = b == null
+            ? sim.feature(x, y)
+            : b.type == 'altar'
+            ? 'altar'
+            : 'building';
+        if (_pins.containsKey(tag)) {
+          if (_outdoors.contains(tag) || tag == 'exit') {
+            sites.add((pos, tag));
+          } else {
+            details.add((pos, tag));
+          }
+        }
       }
+    }
+    // The shallows sit inside known water. Never sample a biome under fog.
+    for (final (x, y) in water) {
+      final pos = at(x, y);
+      for (final (u, v) in _sides) {
+        if (!_known(sim, x + u, y + v) || sim.terrain(x + u, y + v) == 'water')
+          continue;
+        final normal = Offset(u.toDouble(), v.toDouble());
+        final edge = pos + normal * half;
+        void band(Color color, double thickness) => c.drawRect(
+          Rect.fromCenter(
+            center: edge - normal * (thickness * .5),
+            width: u == 0 ? zoom : thickness,
+            height: v == 0 ? zoom : thickness,
+          ),
+          p..color = color,
+        );
+        band(const Color(0xff2a9a9f), zoom * .37);
+        band(const Color(0xff86d6be), zoom * .17);
+        band(const Color(0xffe3c88e), zoom * .08);
+      }
+    }
+    final tracks = Path();
+    bool road(int x, int y) => _known(sim, x, y) && sim.terrain(x, y) == 'road';
+    for (final (x, y) in roads) {
+      final a = at(x, y);
+      for (final (u, v) in const [..._sides, (1, 1), (-1, 1)]) {
+        if (!_known(sim, x + u, y + v)) continue;
+        // Join diagonal stretches but preserve the corners of crossroads.
+        final diagonal = u != 0 && v != 0;
+        if (diagonal && (road(x + u, y) || road(x, y + v))) continue;
+        if (sim.terrain(x + u, y + v) == 'road' ||
+            !diagonal && _outdoors.contains(sim.feature(x + u, y + v))) {
+          final b = at(x + u, y + v);
+          tracks
+            ..moveTo(a.dx, a.dy)
+            ..lineTo(b.dx, b.dy);
+        }
+      }
+    }
+    c.drawPath(
+      tracks,
+      p
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = zoom * .59
+        ..color = const Color(0x9960422C),
+    );
+    c.drawPath(
+      tracks,
+      p
+        ..strokeWidth = zoom * .37
+        ..color = const Color(0xFFEDCF91),
+    );
+    p.style = PaintingStyle.fill;
+    // Ink wash along the explored edge, made of short, uneven steps.
+    for (final (pos, side) in edges) {
+      final (u, v) = _sides[side];
+      final n = Offset(u.toDouble(), v.toDouble());
+      final tangent = Offset(n.dy, -n.dx);
+      for (var i = 0; i < 3; i++) {
+        final edge = pos + n * half + tangent * ((i - 1) * zoom / 3);
+        final width = zoom / 3 + .4;
+        final depth = zoom * (.32 + .13 * ((i + side) % 3));
+        c.drawRect(
+          Rect.fromCenter(
+            center: edge - n * depth * .23,
+            width: u == 0 ? width : depth,
+            height: v == 0 ? width : depth,
+          ),
+          p..color = const Color(0x6E08152C),
+        );
+        c.drawRect(
+          Rect.fromCenter(
+            center: edge,
+            width: u == 0 ? width : zoom * .20,
+            height: v == 0 ? width : zoom * .20,
+          ),
+          p..color = const Color(0x90122239),
+        );
+      }
+    }
+    // Fine cartographic grid spans the revealed tiles and the blank page.
+    final spacing = zoom < 10 ? 10 : 5;
+    p
+      ..color = const Color(0x264F809C)
+      ..strokeWidth = .8;
+    for (var x = x0; x <= x1; x++) {
+      if (x % spacing != 0) continue;
+      final dx = at(x, 0).dx - half;
+      c.drawLine(Offset(dx, 0), Offset(dx, size.height), p);
+    }
+    for (var y = y0; y <= y1; y++) {
+      if (y % spacing != 0) continue;
+      final dy = at(0, y).dy - half;
+      c.drawLine(Offset(0, dy), Offset(size.width, dy), p);
     }
     p.isAntiAlias = true;
-    final symbols = <String, TextPainter>{};
-    for (final (pos, kind) in marks) {
-      final info = _pins[kind]!;
-      final landmark = !const {
-        'wood',
-        'herb',
-        'stone',
-        'iron',
-        'crystal',
-        'building',
-      }.contains(kind);
-      if (!landmark && zoom < 12) {
-        c.drawCircle(pos, zoom * .18, p..color = info.$3);
-        continue;
+    final brush = Paint()..filterQuality = FilterQuality.medium;
+    for (final (pos, kind) in details) {
+      if (zoom < 10) {
+        c.drawCircle(pos, zoom * .18, p..color = _pins[kind]!.$4);
+      } else {
+        _Landmark(art, kind).stamp(c, pos, zoom * 1.18, brush);
       }
-      final icon = symbols.putIfAbsent(
-        kind,
-        () => TextPainter(
-          text: TextSpan(
-            text: String.fromCharCode(info.$2.codePoint),
-            style: TextStyle(
-              fontSize: landmark ? zoom.clamp(13, 23) : zoom * .78,
-              fontFamily: info.$2.fontFamily,
-              color: info.$3,
-              height: 1,
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout(),
-      );
-      if (landmark) c.drawCircle(pos, icon.width * .64, p..color = hudInk);
-      icon.paint(c, pos - icon.size.center(Offset.zero));
-    }
-    for (final icon in symbols.values) {
-      icon.dispose();
-    }
-    for (final u in sim.units) {
-      if (!sim.revealed(u.x.round(), u.y.round())) continue;
-      final pos = at(u.x, u.y);
-      c.drawCircle(
-        pos,
-        u.boss ? 6 : 3,
-        p..color = u.friendly ? hudCyan : hudRose,
-      );
     }
     final hero = at(sim.x, sim.y);
-    c.drawCircle(hero, 6, p..color = hudInk);
-    c.drawCircle(hero, 4, p..color = hudCyan);
-    if (selected != null) {
-      final target = at(selected!.dx, selected!.dy);
-      c.drawLine(
-        hero,
-        target,
+    final target = selected == null ? null : at(selected!.dx, selected!.dy);
+    var prev = hero;
+    for (final (x, y) in route) {
+      final next = at(x, y);
+      final delta = next - prev;
+      final steps = (delta.distance / 7).round();
+      for (var i = 1; i <= steps; i++) {
+        final dot = prev + delta * (i / steps);
+        c.drawCircle(dot, 2.3, p..color = _ink);
+        c.drawCircle(dot, 1.5, p..color = hudGold);
+      }
+      prev = next;
+    }
+    for (final (pos, id) in sites) {
+      final radius = (zoom * .86).clamp(9.0, 21.0);
+      c.drawCircle(pos, radius + 1.2, p..color = _ink);
+      c.drawCircle(pos, radius, p..color = _pins[id]!.$4);
+      c.drawCircle(pos, radius - 1.4, p..color = _ink);
+      _Landmark(art, id).stamp(c, pos, radius * 1.74, brush);
+    }
+    for (final unit in sim.units) {
+      if (!_known(sim, unit.x.round(), unit.y.round())) continue;
+      final pos = at(unit.x, unit.y);
+      if (!mapRect.contains(pos)) continue;
+      if (unit.friendly) {
+        c.drawCircle(pos, 4, p..color = _ink);
+        c.drawCircle(pos, 2.8, p..color = hudCyan);
+      } else {
+        final side = unit.boss ? 11.0 : 5.0;
+        c.save();
+        c.translate(pos.dx, pos.dy);
+        c.rotate(math.pi * .25);
+        c.drawRect(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: side + 2,
+            height: side + 2,
+          ),
+          p..color = _ink,
+        );
+        c.drawRect(
+          Rect.fromCenter(center: Offset.zero, width: side, height: side),
+          p..color = hudRose,
+        );
+        c.restore();
+      }
+    }
+    c.drawCircle(hero, 8, p..color = _ink);
+    c.drawCircle(hero, 6.8, p..color = hudCyan);
+    c.drawCircle(hero, 4.6, p..color = const Color(0xff14737B));
+    c.drawCircle(hero, 3.2, p..color = const Color(0xffe9fffc));
+    if (target != null) {
+      final extent = (zoom * 1.05).clamp(12.0, 26.0);
+      c.save();
+      c.translate(target.dx, target.dy);
+      for (var i = 0; i < 4; i++) {
+        c.rotate(math.pi / 2);
+        final corner = Path()
+          ..moveTo(-extent, -extent + 7)
+          ..lineTo(-extent, -extent)
+          ..lineTo(-extent + 7, -extent);
+        c.drawPath(
+          corner,
+          p
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = _ink,
+        );
+        c.drawPath(
+          corner,
+          p
+            ..strokeWidth = 2
+            ..color = hudGold,
+        );
+      }
+      c.restore();
+    }
+    _frame(c, size, spacing);
+  }
+
+  void _texture(Canvas c, Paint p, Offset pos, String land, int seed) {
+    final w = zoom;
+    final x = pos.dx - w * .5, y = pos.dy - w * .5;
+    if (land == 'marble' || land == 'dungeon') {
+      c.drawRect(Rect.fromLTWH(x, y, w, 1), p..color = const Color(0x540D2132));
+      c.drawRect(Rect.fromLTWH(x, y, 1, w), p);
+    }
+    for (int i = 0; i < (land == 'forest' ? 6 : 3); i++) {
+      final dx = x + (seed % 7 + 1) * w / 10;
+      final dy = y + ((seed >> 4) % 8 + 1) * w / 10;
+      final len = w * (land == 'water' ? .22 : .13);
+      c.drawRect(
+        Rect.fromLTWH(dx, dy, len, w * .075),
         p
-          ..color = hudGold
-          ..strokeWidth = 1.5,
+          ..color = seed.isEven
+              ? const Color(0x38072635)
+              : const Color(0x35FFF6AB),
       );
-      c.drawCircle(
-        target,
-        math.max(8, zoom * .65),
-        p
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+      seed = (seed >> 7) ^ (seed * 37 & 0x7fffffff);
+    }
+    if (land == 'rock' || land == 'forest') {
+      p.color = land == 'rock'
+          ? const Color(0xA4222333)
+          : const Color(0xA2164338);
+      for (var i = 1; i <= 3; i++) {
+        c.drawRect(
+          Rect.fromLTWH(
+            pos.dx - i * w * .11,
+            pos.dy + (i - 2) * w * .15,
+            i * w * .22,
+            w * .15,
+          ),
+          p,
+        );
+      }
+      c.drawRect(
+        Rect.fromLTWH(pos.dx - w * .11, pos.dy - w * .16, w * .14, w * .11),
+        p..color = land == 'rock' ? hudCream : const Color(0xA4ADCA64),
       );
     }
+  }
+
+  void _frame(Canvas c, Size size, int spacing) {
+    final p = Paint();
+    final bounds = Offset.zero & size;
+    c.drawRect(
+      bounds,
+      p
+        ..shader = const RadialGradient(
+          radius: .75,
+          colors: [Color(0x00041723), Color(0x69000A19)],
+          stops: [.52, 1],
+        ).createShader(bounds),
+    );
+    p
+      ..shader = null
+      ..style = PaintingStyle.stroke
+      ..color = const Color(0xFF80653B);
+    c.drawRect(bounds.deflate(.5), p..strokeWidth = 1);
+    c.drawRect(bounds.deflate(3), p..color = const Color(0x578F8356));
+    if (size.width < 140 || size.height < 100) return;
+    final scale = spacing * zoom;
+    final y = size.height - 17;
+    p.style = PaintingStyle.fill;
+    c.drawRect(
+      Rect.fromLTWH(9, y - 13, scale + 76, 23),
+      p..color = const Color(0xD3081324),
+    );
+    for (var i = 0; i < spacing; i++) {
+      c.drawRect(
+        Rect.fromLTWH(16 + i * zoom, y - 3, zoom, 4),
+        p..color = i.isEven ? hudGold : const Color(0xFF65768A),
+      );
+    }
+    void label(String text, Offset point, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(fontFamily: 'Roboto'),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(c, point - painter.size.center(Offset.zero));
+      painter.dispose();
+    }
+
+    label(
+      '$spacing pasos',
+      Offset(47 + scale, y - 2),
+      hudLetter(11, hudCream, true),
+    );
+    c.save();
+    c.translate(size.width - 32, 38);
+    c.drawCircle(Offset.zero, 20, p..color = const Color(0xE0061323));
+    c.drawCircle(
+      Offset.zero,
+      17,
+      p
+        ..style = PaintingStyle.stroke
+        ..color = const Color(0xADBA935D),
+    );
+    p.style = PaintingStyle.fill;
+    for (var i = 0; i < 4; i++) {
+      final tip = i == 0 ? 19.0 : 14.0;
+      c.drawPath(
+        Path()
+          ..moveTo(-4, -4)
+          ..lineTo(0, -tip)
+          ..lineTo(0, 0)
+          ..close(),
+        p..color = i == 0 ? hudCyan : hudGold,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(4, -4)
+          ..lineTo(0, -tip)
+          ..lineTo(0, 0)
+          ..close(),
+        p..color = i == 0 ? const Color(0xff289997) : const Color(0xff9e7642),
+      );
+      c.rotate(math.pi * .5);
+    }
+    c.restore();
+    label('N', Offset(size.width - 32, 12), hudLetter(11, hudGold, true));
   }
 }

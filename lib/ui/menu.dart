@@ -5,8 +5,16 @@ import '../game/simulation.dart';
 import '../render/scene.dart';
 import 'journal.dart' show Bestiary;
 import 'kit.dart';
+import 'bronze.dart';
+import 'relics.dart';
 
 const modes = ['Aprendiz', 'Héroe', 'Pesadilla', 'Caos'];
+const _modeTone = [
+  Color(0xff8fe2b3),
+  gold,
+  Color(0xffff9385),
+  Color(0xffd49bff),
+];
 const modeHelp = [
   'Recursos abundantes y enemigos más débiles.',
   'La defensa exige planificar cada jornada.',
@@ -117,78 +125,146 @@ class TitleMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final latest = newest(archive);
+    final save = archive.slots[latest];
     return SafeArea(
       child: LayoutBuilder(
         builder: (_, box) {
-          final width = math.min(470.0, box.maxWidth * .49);
+          final compact = box.maxHeight < 385;
+          final width = math.min(440.0, box.maxWidth * .48);
+          final buttons = math.min(336.0, width - 8);
           return Align(
             alignment: const Alignment(-.88, 0),
             child: SizedBox(
               width: width,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: SizedBox(
-                  width: 420,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/title.webp',
-                        width: 415,
-                        height: 135,
-                        fit: BoxFit.contain,
-                        semanticLabel: 'Last Altar',
-                      ),
-                      const Text(
-                        'E L   Ú L T I M O   A L T A R',
-                        style: TextStyle(
-                          color: gold,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Image.asset(
+                      'assets/title.webp',
+                      fit: BoxFit.contain,
+                      width: width,
+                      height: width * .31,
+                      semanticLabel: 'Last Altar',
+                    ),
+                  ),
+                  SizedBox(
+                    width: buttons,
+                    child: Column(
+                      children: [
+                        const Row(
+                          children: [
+                            Expanded(child: Divider(color: Color(0x90997339))),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(
+                                'EL ÚLTIMO ALTAR',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  letterSpacing: 3.1,
+                                  color: gold,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            Expanded(child: Divider(color: Color(0x90997339))),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 27),
-                      Rune(
-                        latest == null ? 'Nueva campaña' : 'Continuar',
-                        latest == null
-                            ? () => open('slots')
-                            : () => resume(latest),
-                        icon: Icons.play_arrow,
-                        width: 255,
-                        lit: true,
-                      ),
-                      if (latest != null) ...[
-                        const SizedBox(height: 8),
-                        Rune(
-                          'Campañas',
-                          () => open('slots'),
-                          icon: Icons.auto_stories_outlined,
-                          width: 255,
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Rune(
-                            'Legado',
-                            () => open('stats'),
-                            icon: Icons.shield_outlined,
-                            width: 123,
+                        SizedBox(height: compact ? 10 : 21),
+                        if (save != null) ...[
+                          Bronze(
+                            Row(
+                              children: [
+                                SizedBox.square(
+                                  dimension: compact ? 50 : 66,
+                                  child: HeroPortrait(
+                                    appearance: save['extra'],
+                                    affinity: save['affinity'] ?? 0,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '${save['extra']['name']}   ·   Nv. ${save['level']}',
+                                          style: book(20, pearl),
+                                        ),
+                                      ),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          _when(save),
+                                          style: small.copyWith(color: gold),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Sigil(
+                                  save['night'] == true ? 'dusk' : 'wreath',
+                                  size: compact ? 26 : 36,
+                                ),
+                                const SizedBox(width: 14),
+                              ],
+                            ),
+                            tint: const Color(0xc2071021),
                           ),
-                          const SizedBox(width: 9),
+                          const SizedBox(height: 6),
+                        ],
+                        Rune(
+                          latest == null ? 'Nueva campaña' : 'Continuar',
+                          latest == null
+                              ? () => open('slots')
+                              : () => resume(latest),
+                          art: const Sigil('altar', size: 36),
+                          fontSize: 18,
+                          height: compact ? 48 : 56,
+                          width: buttons,
+                          lit: true,
+                        ),
+                        if (latest != null) ...[
+                          const SizedBox(height: 6),
                           Rune(
-                            'Ajustes',
-                            () => open('options'),
-                            icon: Icons.settings_outlined,
-                            width: 123,
+                            'Campañas',
+                            () => open('slots'),
+                            art: const Sigil('library'),
+                            height: compact ? 42 : 46,
+                            width: buttons,
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 15),
-                    ],
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Rune(
+                                'Legado',
+                                () => open('stats'),
+                                art: const Sigil('trophy', size: 26),
+                                height: compact ? 42 : 46,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Rune(
+                                'Ajustes',
+                                () => open('options'),
+                                art: const Sigil('gear', size: 26),
+                                height: compact ? 42 : 46,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: compact ? 6 : 16),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           );
@@ -197,6 +273,9 @@ class TitleMenu extends StatelessWidget {
     );
   }
 }
+
+String _when(Data save) =>
+    '${save['night'] == true ? 'Noche' : 'Día'} ${save['day']}   ·   ${save['difficulty']}';
 
 class Slots extends StatelessWidget {
   const Slots(this.archive, this.select, this.back, {super.key});
@@ -207,28 +286,99 @@ class Slots extends StatelessWidget {
   Widget build(BuildContext context) => Tablet(
     'Tus campañas',
     back,
-    SingleChildScrollView(
-      child: Column(
+    SizedBox(
+      height: 300,
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (int i = 1; i <= 3; i++) _row(i, archive.slots[i]),
-          const Divider(),
-          const Text(
-            'Cuando cae el altar, su universo desaparece. Solo se conservan las estadísticas y el bestiario.',
-            style: small,
-          ),
+          for (int i = 1; i <= 3; i++) ...[
+            if (i > 1) const SizedBox(width: 10),
+            Expanded(child: _slot(i, archive.slots[i])),
+          ],
         ],
       ),
     ),
-    width: 640,
+    footer: const Text(
+      'Si cae el altar, tu mundo desaparece. Conservas tus estadísticas y tu bestiario.',
+      style: small,
+      textAlign: TextAlign.center,
+    ),
   );
-  Widget _row(int i, Data? s) => ListEntry(
-    '${['I', 'II', 'III'][i - 1]}    ${s?['extra']['name'] ?? "Espacio libre"}',
-    s == null
-        ? 'Nueva realidad'
-        : '${s['difficulty']}   ·   ${s['night'] ? "Noche" : "Día"} ${s['day']}   ·   Nivel ${s['level']}',
-    Rune(s == null ? 'Crear' : 'Continuar', () => select(i), lit: s != null),
-  );
+
+  Widget _slot(int i, Data? save) {
+    final empty = save == null;
+    return Bronze(
+      Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'CAMPAÑA   ${['I', 'II', 'III'][i - 1]}',
+              style: small.copyWith(
+                letterSpacing: 2,
+                color: gold,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    empty
+                        ? const Color(0x494380ac)
+                        : save['affinity'] < 0
+                        ? const Color(0x885d42a0)
+                        : const Color(0x776597af),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+              child: Center(
+                child: empty
+                    ? const Opacity(
+                        opacity: .68,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Sigil('temple', size: 86),
+                        ),
+                      )
+                    : HeroPortrait(
+                        appearance: save['extra'],
+                        affinity: save['affinity'] ?? 0,
+                      ),
+              ),
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              empty
+                  ? 'Espacio libre'
+                  : "${save['extra']['name']}  ·  Nv. ${save['level']}",
+              style: book(20, pearl),
+            ),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(empty ? 'Nueva realidad' : _when(save), style: small),
+          ),
+          const SizedBox(height: 8),
+          Rune(
+            empty ? 'Crear' : 'Continuar',
+            () => select(i),
+            lit: !empty,
+            width: double.infinity,
+            icon: empty ? Icons.add : Icons.play_arrow,
+          ),
+        ],
+      ),
+      active: !empty,
+      inset: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+      tint: const Color(0xd5081326),
+    );
+  }
 }
 
 class ForgeHero extends StatefulWidget {
@@ -260,28 +410,64 @@ class _ForgeHeroState extends State<ForgeHero> {
     void step(int n) => setState(() {
       data[key] = (data[key] + n) % options.length;
     });
-    return Row(
-      children: [
-        Expanded(flex: 4, child: Text(title, style: small)),
-        IconButton(
-          tooltip: '$title anterior',
-          onPressed: () => step(-1),
-          icon: const Icon(Icons.chevron_left, color: gold),
-        ),
-        Expanded(
-          flex: 6,
-          child: Text(
-            options[data[key]],
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: pearl, fontSize: 14),
-          ),
-        ),
-        IconButton(
-          tooltip: '$title siguiente',
-          onPressed: () => step(1),
-          icon: const Icon(Icons.chevron_right, color: gold),
-        ),
+    final colors = switch (key) {
+      'skin' => const [
+        0xffffdfbf,
+        0xffdea478,
+        0xffb67851,
+        0xff955333,
+        0xff60342a,
       ],
+      'hair' => const [0xff1d1729, 0xff764027, 0xff373045, 0xffb9512e],
+      _ => const <int>[],
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Bronze(
+        Row(
+          children: [
+            const SizedBox(width: 10),
+            Expanded(flex: 4, child: Text(title, style: small)),
+            IconButton(
+              tooltip: '$title anterior',
+              onPressed: () => step(-1),
+              icon: const Icon(Icons.chevron_left, color: gold),
+            ),
+            Expanded(
+              flex: 6,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  children: [
+                    if (colors.isNotEmpty) ...[
+                      Container(
+                        width: 15,
+                        height: 15,
+                        decoration: BoxDecoration(
+                          color: Color(colors[data[key]]),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: gold),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                    ],
+                    Text(
+                      options[data[key]],
+                      style: const TextStyle(color: pearl, fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '$title siguiente',
+              onPressed: () => step(1),
+              icon: const Icon(Icons.chevron_right, color: gold),
+            ),
+          ],
+        ),
+        tint: const Color(0xff0c162b),
+      ),
     );
   }
 
@@ -300,7 +486,7 @@ class _ForgeHeroState extends State<ForgeHero> {
                   builder: (context, bounds) {
                     final u = math.min(
                       bounds.maxWidth / 70,
-                      bounds.maxHeight / 64,
+                      bounds.maxHeight / 78,
                     );
                     return Stack(
                       alignment: Alignment.center,
@@ -348,7 +534,10 @@ class _ForgeHeroState extends State<ForgeHero> {
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(modes[mode], style: book(22)),
+                      child: Text(
+                        modes[mode],
+                        style: book(22, _modeTone[mode]),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -375,6 +564,11 @@ class _ForgeHeroState extends State<ForgeHero> {
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
                     isDense: true,
+                    border: OutlineInputBorder(),
+                    prefixIcon: Padding(
+                      padding: EdgeInsets.all(7),
+                      child: Sigil('scroll', size: 24),
+                    ),
                     labelText: 'Nombre',
                     hintText: 'Aster',
                     counterText: '',
@@ -407,6 +601,7 @@ class _ForgeHeroState extends State<ForgeHero> {
         ...data,
         'name': name.text.trim().isEmpty ? 'Aster' : name.text.trim(),
       }, modes[mode]),
+      art: const Sigil('flame'),
       lit: true,
     ),
   );
@@ -428,28 +623,64 @@ class Legacy extends StatelessWidget {
           children: [
             Text('Récord de noches', style: book(19)),
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 18,
-              runSpacing: 6,
-              children: [for (final m in modes) Text('$m   ${stats[m] ?? 0}')],
-            ),
-            const Divider(),
-            Wrap(
-              spacing: 18,
-              runSpacing: 6,
+            Row(
               children: [
-                for (final (k, label) in [
-                  ('kills', 'Bajas'),
-                  ('bosses', 'Jefes'),
-                  ('built', 'Obras'),
-                  ('deaths', 'Muertes'),
-                  ('loot', 'Recursos'),
-                ])
-                  Text('$label   ${stats[k] ?? 0}'),
-                Text('Tiempo   ${minutes ~/ 60} h ${minutes % 60} min'),
+                for (final (i, m) in modes.indexed)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Bronze(
+                        Column(
+                          children: [
+                            Text(
+                              m,
+                              style: small.copyWith(
+                                color: _modeTone[i],
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text('${stats[m] ?? 0}', style: book(28, pearl)),
+                          ],
+                        ),
+                        inset: const EdgeInsets.symmetric(vertical: 7),
+                      ),
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 15,
+              runSpacing: 8,
+              children: [
+                for (final (k, label, glyph) in const [
+                  ('kills', 'Bajas', 'helmet'),
+                  ('bosses', 'Jefes', 'wreath'),
+                  ('built', 'Obras', 'tower'),
+                  ('deaths', 'Muertes', 'ritual'),
+                  ('loot', 'Recursos', 'chest'),
+                  ('elapsed', 'Tiempo', 'clock'),
+                ])
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Sigil(glyph, size: 24),
+                      const SizedBox(width: 5),
+                      Text('$label  ', style: small),
+                      Text(
+                        k == 'elapsed'
+                            ? '${minutes ~/ 60} h ${minutes % 60} min'
+                            : '${stats[k] ?? 0}',
+                        style: small.copyWith(
+                          color: pearl,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            const Divider(height: 24, color: Color(0x887e6a44)),
             Text('Bestiario', style: book(21)),
             const SizedBox(height: 8),
             Bestiary(seen: (stats['bestiary'] as List).cast<String>()),
@@ -469,101 +700,145 @@ class Settings extends StatelessWidget {
   Widget build(BuildContext context) => Tablet(
     'Ajustes',
     back,
-    SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (k, label) in [
-            ('music', 'Música'),
-            ('fx', 'Efectos de sonido'),
-            ('auto', 'Calidad adaptativa'),
-            if (data['auto'] == false) ...[
-              ('shadows', 'Sombras'),
-              ('particles', 'Partículas'),
-            ],
-          ])
-            ListEntry(
-              label,
-              '',
-              Switch(value: data[k] != false, onChanged: (v) => change(k, v)),
-            ),
-          if (data['auto'] == false)
-            ListEntry(
-              'Límite de FPS',
-              '',
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final fps in [30, 60])
-                    Rune(
-                      '$fps',
-                      () => change('fps', fps),
-                      lit: (data['fps'] ?? 60) == fps,
-                    ),
-                ],
-              ),
-            )
-          else
-            const Text(
-              'El juego ajusta sombras, partículas y frecuencia de dibujo al rendimiento del dispositivo.',
-              style: small,
-            ),
-          const SizedBox(height: 14),
-          const Divider(),
-          Text('Aspectos', style: book(20)),
-          const Text(
-            'Elige el aspecto del héroe y de la fortaleza por separado. Todos son gratuitos y conservan las mismas estadísticas.',
-            style: small,
-          ),
-          for (final (k, label) in [
-            ('outfit', 'Héroe'),
-            ('style', 'Fortaleza'),
-          ])
-            Row(
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox.square(
-                  dimension: 68,
-                  child: k == 'style'
-                      ? fortressPortrait(data[k] ?? 0, 0)
-                      : HeroPortrait(
-                          appearance: {'outfit': data[k] ?? 0},
-                          affinity: 0,
-                        ),
-                ),
-                Expanded(
-                  child: ListEntry(
-                    label,
-                    ['Olimpo', 'Bronce de Ares', 'Marea de Poseidón'][data[k] ??
-                        0],
+                _title('horn', 'Sonido'),
+                _switch('music', 'Música'),
+                _switch('fx', 'Efectos de sonido'),
+                const SizedBox(height: 12),
+                _title('clock', 'Rendimiento'),
+                _switch('auto', 'Calidad adaptativa'),
+                if (data['auto'] == false) ...[
+                  _switch('shadows', 'Sombras'),
+                  _switch('particles', 'Partículas'),
+                  ListEntry(
+                    'Límite de FPS',
+                    '',
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          tooltip: '$label anterior',
-                          onPressed: () => change(k, ((data[k] ?? 0) - 1) % 3),
-                          icon: const Icon(Icons.chevron_left, color: gold),
-                        ),
-                        IconButton(
-                          tooltip: '$label siguiente',
-                          onPressed: () => change(k, ((data[k] ?? 0) + 1) % 3),
-                          icon: const Icon(Icons.chevron_right, color: gold),
-                        ),
+                        for (final fps in [30, 60])
+                          Padding(
+                            padding: const EdgeInsets.only(left: 3),
+                            child: Rune(
+                              '$fps',
+                              () => change('fps', fps),
+                              lit: (data['fps'] ?? 60) == fps,
+                            ),
+                          ),
                       ],
                     ),
+                  ),
+                ] else
+                  const Text(
+                    'Las sombras, las partículas y los FPS se ajustan al rendimiento del dispositivo.',
+                    style: small,
+                  ),
+                TextButton(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'LAST ALTAR',
+                  ),
+                  child: const Text(
+                    'Licencias de software y tipografía',
+                    style: TextStyle(color: gold, fontSize: 12),
                   ),
                 ),
               ],
             ),
-          TextButton(
-            onPressed: () => showLicensePage(
-              context: context,
-              applicationName: 'LAST ALTAR',
-            ),
-            child: const Text('Licencias de software y tipografía'),
           ),
-        ],
-      ),
+        ),
+        const VerticalDivider(width: 28, color: Color(0x887e6a44)),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _title('helmet', 'Aspectos'),
+                const SizedBox(height: 6),
+                const Text(
+                  'Todos son gratuitos y conservan las mismas estadísticas.',
+                  style: small,
+                ),
+                _style('outfit', 'Héroe'),
+                _style('style', 'Fortaleza'),
+              ],
+            ),
+          ),
+        ),
+      ],
     ),
-    width: 560,
   );
+  Widget _title(String icon, String label) => Row(
+    children: [
+      Sigil(icon, size: 27),
+      const SizedBox(width: 9),
+      Expanded(child: Text(label, style: book(21))),
+    ],
+  );
+
+  Widget _switch(String key, String label) => ListEntry(
+    label,
+    '',
+    Switch(
+      activeThumbColor: gold,
+      activeTrackColor: const Color(0xff715132),
+      value: data[key] != false,
+      onChanged: (v) => change(key, v),
+    ),
+  );
+
+  Widget _style(String key, String label) {
+    final int id = data[key] ?? 0;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Bronze(
+        Row(
+          children: [
+            SizedBox.square(
+              dimension: 78,
+              child: key == 'style'
+                  ? fortressPortrait(id, 0)
+                  : HeroPortrait(appearance: {'outfit': id}),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  Text(label, style: book(18)),
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: '$label anterior',
+                        onPressed: () => change(key, (id - 1) % 3),
+                        icon: const Icon(Icons.chevron_left, color: gold),
+                      ),
+                      Expanded(
+                        child: Text(
+                          ['Olimpo', 'Bronce de Ares', 'Marea de Poseidón'][id],
+                          textAlign: TextAlign.center,
+                          style: small.copyWith(color: pearl),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '$label siguiente',
+                        onPressed: () => change(key, (id + 1) % 3),
+                        icon: const Icon(Icons.chevron_right, color: gold),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        inset: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+      ),
+    );
+  }
 }

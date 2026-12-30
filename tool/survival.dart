@@ -1,4 +1,4 @@
-// Run: dart tool/survival.dart [seed] [nights]
+// Run: dart tool/survival.dart [seed] [nights] [mode] [active|revive|passive]
 // A reproducible player policy, with no changes to the simulation's state,
 // starting resources, clocks, damage, XP or random stream. No rendering.
 import 'dart:convert';
@@ -61,15 +61,22 @@ const _attributeCycle = [
   'Vitalidad',
 ];
 
+// Passive keeps the same day plan, automatic basic attacks and level
+// choices, but leaves the defenses alone during the night.
+enum _Policy { active, revive, passive }
+
 class _Player {
+  final _Policy policy;
   final Simulation sim;
   late final Workshop workshop = Workshop(sim)..refresh();
-  _Player(int seed, String difficulty)
+  _Player(int seed, String difficulty, this.policy)
     : sim = Simulation(seed: seed, difficulty: difficulty);
   int _nextSupply = 0, _morning = 0, _allocated = 0;
   int choices = 0, casts = 0, harvests = 0, repairs = 0, upgrades = 0;
   int _production = 0;
-  int _sacrifices = 0;
+  final _sacrificeNights = <int>[];
+  int _sacrificesDuringBoss = 0;
+  int? _archersOnDayFive;
   final _faced = <String>{};
   final _killsPerNight = <int>[];
   int _lastKills = 0;
@@ -87,8 +94,13 @@ class _Player {
     }
     // The first death choice gives up a learned rank to remain in combat.
     final resisted = sim.hp <= 0 && sim.choices[index].startsWith('Perder ');
+    if (resisted && policy == _Policy.revive) index = 1;
+    final boss = sim.bossAlive;
     sim.choose(index);
-    if (resisted && sim.hp > 0) _sacrifices++;
+    if (resisted && index == 0 && sim.hp > 0) {
+      _sacrificeNights.add(sim.day);
+      if (boss) _sacrificesDuringBoss++;
+    }
     choices++;
   }
 
@@ -194,6 +206,11 @@ class _Player {
           _lastKills = sim.kills;
         }
         _morning = sim.day;
+        if (sim.day == 5) {
+          _archersOnDayFive = sim.structures
+              .where((s) => s.type == 'archer' && s.level == 5)
+              .length;
+        }
         _nextSupply = 0;
       }
       if (sim.choices.isNotEmpty) {
@@ -212,8 +229,10 @@ class _Player {
           );
         }
         if (sim.night) {
-          if (tick % 90 == 0) _repair();
-          _fight();
+          if (policy != _Policy.passive) {
+            if (tick % 90 == 0) _repair();
+            _fight();
+          }
         } else {
           _travel();
           if (tick % 30 == 0) _economy();
@@ -254,7 +273,12 @@ class _Player {
       'jefesEncontrados': _faced.toList(),
       'jefesDerrotados': sim.bosses,
       'muertes': sim.deaths,
-      'muertesEvitadasPorSacrificio': _sacrifices,
+      'muertesEvitadasPorSacrificio': _sacrificeNights.length,
+      'caidasDelHeroe': sim.deaths + _sacrificeNights.length,
+      'nochesDeSacrificio': _sacrificeNights,
+      'sacrificiosDuranteJefe': _sacrificesDuringBoss,
+      if (_archersOnDayFive != null)
+        'torresArquerosNivel5AlAmanecer5': _archersOnDayFive!,
       'minimoVidaPorcentaje': (lowestHealth * 100).round(),
       'minimoAltarPorcentaje': (lowestAltar * 100).round(),
       'saludAltar': sim.altarHp.round(),
@@ -275,11 +299,22 @@ void main(List<String> args) {
   final seed = args.isEmpty ? 240425 : int.parse(args[0]);
   final nights = args.length < 2 ? 10 : int.parse(args[1]);
   RangeError.checkValueInInterval(nights, 1, 100);
-  final runs = [for (final mode in _modes) _Player(seed, mode).run(nights)];
+  final modes = args.length > 2 ? [args[2]] : _modes;
+  if (!_modes.contains(modes.first))
+    throw ArgumentError('Modo no válido. Elige entre ${_modes.join(", ")}.');
+  final policy = args.length > 3
+      ? _Policy.values.byName(args[3])
+      : _Policy.active;
+  final runs = [
+    for (final mode in modes) _Player(seed, mode, policy).run(nights),
+  ];
   stdout.writeln(
-    const JsonEncoder.withIndent(
-      '  ',
-    ).convert({'semilla': seed, 'objetivoNoches': nights, 'partidas': runs}),
+    const JsonEncoder.withIndent('  ').convert({
+      'semilla': seed,
+      'objetivoNoches': nights,
+      'estrategia': policy.name,
+      'partidas': runs,
+    }),
   );
   if (runs.any((r) => r['resultado'] == 'presupuesto agotado')) exitCode = 1;
 }

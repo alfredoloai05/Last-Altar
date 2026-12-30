@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'bronze.dart';
+import 'relics.dart';
+
 const hudInk = Color(0xF20B172C);
 const hudGold = Color(0xFFEBC67C);
 const hudCream = Color(0xFFFFF0D1);
@@ -43,35 +46,13 @@ class HudTablet extends StatelessWidget {
   final Color? background;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      shape: BeveledRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
-        side: BorderSide(
-          width: highlight ? 1.6 : 1,
-          color: bright || highlight ? hudGold : const Color(0xBDB49152),
-        ),
-      ),
-      shadows: [
-        const BoxShadow(
-          color: Color(0x73000000),
-          blurRadius: 4,
-          offset: Offset(0, 2),
-        ),
-        if (highlight) const BoxShadow(color: Color(0x5BEFBB4F), blurRadius: 8),
-      ],
-      color: background,
-      gradient: background == null
-          ? LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: bright
-                  ? const [Color(0xFFFFE6A3), Color(0xFFE8B551)]
-                  : const [Color(0xDF142744), Color(0xEE071326)],
-            )
-          : null,
-    ),
-    child: Padding(padding: padding, child: child),
+  Widget build(BuildContext context) => Bronze(
+    child,
+    lit: bright,
+    active: highlight,
+    panel: highlight && background == hudInk,
+    tint: background,
+    inset: padding,
   );
 }
 
@@ -111,58 +92,74 @@ class HudAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = emphasis ? hudInk : hudGold;
+    final crest = switch (icon) {
+      Icons.grid_view_rounded => 'temple',
+      Icons.person_outline => 'helmet',
+      Icons.map_outlined => 'map',
+      Icons.pets => 'paw',
+      Icons.storefront_outlined => 'market',
+      Icons.local_fire_department_outlined => 'ritual',
+      Icons.menu_book => 'book',
+      Icons.castle_outlined => 'tower',
+      Icons.fence => 'wall',
+      Icons.warning_amber => 'trap',
+      Icons.agriculture => 'mill',
+      Icons.construction || Icons.build_outlined => 'tools',
+      Icons.temple_buddhist => 'altar',
+      Icons.nightlight_round => 'dusk',
+      Icons.help_outline => 'scroll',
+      Icons.auto_awesome => 'star',
+      _ => null,
+    };
     Widget button = Semantics(
       button: true,
       label: label,
       enabled: tap != null,
       selected: selected,
+      onTap: tap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: tap,
-        child: Opacity(
-          opacity: tap != null ? 1 : .52,
-          child: SizedBox(
-            width: tooltip ? height : null,
-            height: height,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: HudTablet(
-                bright: emphasis,
-                highlight: selected,
-                padding: EdgeInsets.symmetric(horizontal: tooltip ? 3 : 7),
-                Center(
-                  widthFactor: 1,
-                  child:
-                      content ??
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            leading ??
-                                Icon(
-                                  icon,
-                                  size: tooltip ? 21 : 17,
-                                  color: color,
-                                ),
-                            if (!tooltip) ...[
-                              const SizedBox(width: 5),
-                              Text(
-                                label,
-                                style: hudLetter(
-                                  13,
-                                  emphasis ? hudInk : hudCream,
-                                  true,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                ),
-              ),
+      child: SizedBox(
+        width: tooltip ? height : null,
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: BronzeButton(
+            Center(
+              widthFactor: 1,
+              child:
+                  content ??
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        leading ??
+                            (crest != null
+                                ? Sigil(crest, size: height * .62)
+                                : Icon(
+                                    icon,
+                                    size: tooltip ? 21 : 17,
+                                    color: color,
+                                  )),
+                        if (!tooltip) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            label,
+                            style: hudLetter(
+                              13,
+                              emphasis ? hudInk : hudCream,
+                              true,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
             ),
+            tap,
+            lit: emphasis,
+            active: selected,
+            inset: EdgeInsets.symmetric(horizontal: tooltip ? 3 : 6),
           ),
         ),
       ),
@@ -183,7 +180,7 @@ class HudMeter extends StatelessWidget {
     height: height,
     decoration: BoxDecoration(
       color: const Color(0xFF050B18),
-      border: Border.all(color: const Color(0x956F7C8F), width: .6),
+      border: Border.all(color: const Color(0xC8967949), width: .6),
     ),
     alignment: Alignment.centerLeft,
     child: FractionallySizedBox(
@@ -194,10 +191,12 @@ class HudMeter extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Color.lerp(shade, Colors.white, .35)!,
+              Color.lerp(shade, Colors.white, .60)!,
+              Color.lerp(shade, Colors.white, .24)!,
               shade,
-              Color.lerp(shade, Colors.black, .20)!,
+              Color.lerp(shade, Colors.black, .43)!,
             ],
+            stops: const [0, .35, .42, 1],
           ),
         ),
         child: const SizedBox.expand(),

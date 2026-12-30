@@ -27,6 +27,8 @@ flutter run
 
 La prueba estadística recorre 12 semillas por dificultad con dos torres en la primera noche. La prueba de carga mide la mediana de cinco muestras de simulación de 120 pasos con 100, 500 y 1.000 enemigos. Los tiempos excluyen dibujo, audio y pantalla táctil. La simulación de supervivencia usa las acciones del jugador en cuatro campañas. Recibe una semilla y un objetivo de 1 a 100 noches, y distingue una derrota del límite de ejecución.
 
+Consulta el [análisis de Pesadilla](docs/equilibrio.md) para comparar sacrificios, resurrecciones y defensa pasiva.
+
 ### Compilar
 
 ```sh
@@ -35,6 +37,8 @@ flutter build ios --release --no-codesign
 ```
 
 La configuración de Android usa la firma local de desarrollo. El comando de iOS comprueba la compilación sin firma. Para distribuir hacen falta las identidades definitivas de aplicación y firma del propietario. No se incluyen secretos ni claves en el repositorio.
+
+Para instalar la versión de prueba con firma de distribución, sigue la [guía de Codemagic y TestFlight interno](docs/testflight.md).
 
 ## Organización
 

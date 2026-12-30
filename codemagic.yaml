@@ -1,0 +1,36 @@
+workflows:
+  ios-testflight-interno:
+    name: LAST ALTAR · TestFlight interno
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    # Solo ejecución manual desde la rama seleccionada en Codemagic.
+    integrations:
+      app_store_connect: "Last Altar"
+    environment:
+      flutter: "3.50.4"
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: club.lastaltar.lastAltar
+    scripts:
+      - name: Instalar las dependencias del juego
+        script: flutter pub get --enforce-lockfile
+      - name: Aplicar la firma para pruebas internas
+        script: |
+          xcode-project use-profiles \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - name: Crear el paquete para iPhone
+        script: |
+          set -eu
+          flutter build ipa --release --no-pub \
+            --build-number="$((PROJECT_BUILD_NUMBER + 2))" \
+            --export-options-plist="$HOME/export_options.plist"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive/dSYMs/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Sube el IPA a App Store Connect sin revisión externa ni lanzamiento.
+        submit_to_testflight: false
+        submit_to_app_store: false

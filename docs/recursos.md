@@ -72,6 +72,7 @@ En **Ajustes → Aspectos** se eligen por separado la indumentaria y el acabado 
 | 5 | Enemigos | Siluetas, familias y especializaciones de las invasiones |
 | 6 | Jefes y titanes | Escala, puntos débiles, fases y anticipación de ataques |
 | 7 | Dioses y entidades | Deidades, Custodios, Devastadores y Vacío |
+| 8 | Interfaz | Equipo, habilidades, navegación, recursos y comercio |
 
 Para cada familia, comparar el dibujo anterior y el nuevo con la misma escala, revisar en el juego de día y de noche, probar zoom y movimiento, y retirar los recursos que ya no tengan consumidores. Las familias siguientes conservan sus dibujos hasta su revisión.
 
@@ -149,3 +150,9 @@ Los 18 capítulos tienen 20 ilustraciones. Cada WebP de 640 × 640 px contiene c
 - El jugador puede tocar una ilustración para ampliarla. Cerrarla mantiene pendiente la decisión. En pantallas pequeñas el retrato comparte la cabecera con el texto y las respuestas aprovechan todo el ancho. El contenido admite desplazamiento cuando hace falta.
 
 Las pruebas de `test/ui/visions_test.dart` cubren el empaquetado, los capítulos, los resultados de Zeus, ambas ramas de Atenea, el historial de campañas antiguas y la interacción en pantalla compacta.
+
+### Interfaz · hito/02
+
+Los paneles y los controles comparten el marco de `lib/ui/bronze.dart`. Los recortes se definen en `lib/ui/relics.dart`. En `assets/images`, los atlas de 512 × 512 usan 4 filas de 4 iconos cada una. El orden de las primeras 13 celdas de `armory.webp` corresponde a las clases de equipo del taller. `treasury.webp` reúne recursos e insignias, `talents.webp` contiene habilidades y acciones de combate y `regalia.webp` identifica acciones del menú y categorías de construcción. `caravan.webp` usa cuatro celdas de 320 × 320 para mercaderes, sacerdote y puesto vacío.
+
+Las líneas del árbol agrupan las especializaciones. Consultar un nodo muestra su rango y efecto. El jugador sigue obteniendo habilidades al elegir una de tres ofertas cuando sube de nivel. La ruta del mapa se calcula sobre terreno descubierto y puede cambiar durante el viaje.

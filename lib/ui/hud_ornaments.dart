@@ -180,7 +180,6 @@ class _Radar extends CustomPainter {
 class _Rune extends StatelessWidget {
   const _Rune({
     required this.label,
-    required this.icon,
     required this.color,
     required this.size,
     required this.action,
@@ -188,7 +187,6 @@ class _Rune extends StatelessWidget {
     this.percent,
   });
   final String label;
-  final IconData icon;
   final Color color;
   final double size, cooldown;
   final double? percent;
@@ -230,7 +228,7 @@ class _Rune extends StatelessWidget {
                         ],
                       ),
                       border: Border.all(
-                        color: charged ? hudCream : color.withAlpha(195),
+                        color: charged ? hudCream : hudGold,
                         width: 1.4,
                       ),
                       boxShadow: [
@@ -256,19 +254,24 @@ class _Rune extends StatelessWidget {
                         backgroundColor: const Color(0xFF4F5364),
                       ),
                     ),
-                  if (label == 'Corte')
-                    CustomPaint(
-                      size: Size.square(size * .61),
-                      painter: _Blade(
-                        remaining == null ? color : color.withAlpha(88),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(2.5),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0x999a7542),
+                            width: 1,
+                          ),
+                        ),
                       ),
-                    )
-                  else
-                    Icon(
-                      icon,
-                      color: remaining == null ? color : color.withAlpha(88),
-                      size: size * .56,
                     ),
+                  ),
+                  Opacity(
+                    opacity: remaining == null ? 1 : .32,
+                    child: SkillArt(label, size: size * .66),
+                  ),
                   if (remaining != null)
                     Text(remaining, style: hudLetter(16, hudCream, true)),
                 ],
@@ -278,107 +281,5 @@ class _Rune extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _Blade extends CustomPainter {
-  const _Blade(this.color);
-  final Color color;
-  @override
-  bool shouldRepaint(_Blade old) => old.color != color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.scale(size.width / 28);
-    canvas.rotate(math.pi / 4);
-    final p = Paint()..color = color;
-    canvas.drawPath(
-      Path()
-        ..moveTo(-2, 6)
-        ..lineTo(-3, -9)
-        ..lineTo(0, -15)
-        ..lineTo(3, -9)
-        ..lineTo(2, 6)
-        ..close(),
-      p,
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, 5)
-        ..lineTo(0, -14)
-        ..lineTo(3, -9)
-        ..lineTo(2, 5)
-        ..close(),
-      p..color = Color.lerp(color, hudInk, .45)!,
-    );
-    canvas.drawRect(const Rect.fromLTWH(-6, 4, 12, 2), p..color = color);
-    canvas.drawRect(const Rect.fromLTWH(-1, 6, 2, 7), p);
-    canvas.drawCircle(const Offset(0, 13), 2, p);
-    canvas.drawCircle(const Offset(0, 5), 1.5, p..color = hudInk);
-  }
-}
-
-class _Emblem extends CustomPainter {
-  const _Emblem(this.color);
-  final Color color;
-  @override
-  bool shouldRepaint(_Emblem old) => old.color != color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.translate(size.width / 2, size.height / 2);
-    final r = size.width / 2;
-    final rect = Rect.fromCircle(center: Offset.zero, radius: r);
-    final p = Paint()
-      ..shader = RadialGradient(
-        colors: [color.withAlpha(68), color.withAlpha(5)],
-      ).createShader(rect);
-    canvas.drawCircle(Offset.zero, r, p);
-    p
-      ..shader = null
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .8
-      ..color = color.withAlpha(154);
-    canvas.drawCircle(Offset.zero, r - 5, p);
-    for (int i = 0; i < 8; i++) {
-      canvas.rotate(math.pi / 4);
-      final y = i.isEven ? r - 1 : r + 2;
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, -y)
-          ..lineTo(-2, -r + 5)
-          ..lineTo(0, -r + 8)
-          ..lineTo(2, -r + 5)
-          ..close(),
-        p
-          ..style = PaintingStyle.fill
-          ..color = color,
-      );
-    }
-    p
-      ..color = hudGold
-      ..strokeWidth = .8;
-    for (final sign in [-1.0, 1.0]) {
-      canvas.save();
-      canvas.scale(sign, 1);
-      canvas.drawLine(Offset(r + 8, 0), Offset(r + 35, 0), p);
-      for (int i = 0; i < 3; i++) {
-        final x = r + 11 + 5 * i;
-        canvas.drawPath(
-          Path()
-            ..moveTo(x, 0)
-            ..quadraticBezierTo(x + 5, -1, x + 5, -6)
-            ..close(),
-          p,
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(x, 0)
-            ..quadraticBezierTo(x + 5, 1, x + 5, 6)
-            ..close(),
-          p,
-        );
-      }
-      canvas.restore();
-    }
   }
 }

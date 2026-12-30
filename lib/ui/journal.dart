@@ -3,6 +3,9 @@ import '../domain/story.dart';
 import '../game/simulation.dart';
 import '../render/scene.dart';
 import 'visions.dart';
+import 'bronze.dart';
+import 'kit.dart' show Rune;
+import 'relics.dart';
 
 const _night = Color(0xff101d35);
 const _gold = Color(0xfff4d58a);
@@ -84,11 +87,7 @@ class _JournalState extends State<Journal> {
                       padding: const EdgeInsets.fromLTRB(16, 1, 6, 1),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.menu_book_outlined,
-                            color: _gold,
-                            size: 22,
-                          ),
+                          const Sigil('book', size: 28),
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
@@ -137,28 +136,13 @@ class _JournalState extends State<Journal> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               SizedBox(
-                                width: narrow ? 52 : 138,
+                                width: narrow ? 52 : 146,
                                 child: ListView(
                                   padding: const EdgeInsets.only(top: 10),
                                   children: [
-                                    _index(
-                                      0,
-                                      Icons.local_fire_department_outlined,
-                                      'Presente',
-                                      narrow,
-                                    ),
-                                    _index(
-                                      1,
-                                      Icons.history_edu_outlined,
-                                      'Crónicas',
-                                      narrow,
-                                    ),
-                                    _index(
-                                      2,
-                                      Icons.pets_outlined,
-                                      'Bestiario',
-                                      narrow,
-                                    ),
+                                    _index(0, 'flame', 'Presente', narrow),
+                                    _index(1, 'scroll', 'Crónicas', narrow),
+                                    _index(2, 'paw', 'Bestiario', narrow),
                                     if (!narrow) ...[
                                       const Divider(
                                         indent: 12,
@@ -212,7 +196,7 @@ class _JournalState extends State<Journal> {
     );
   }
 
-  Widget _index(int index, IconData icon, String text, bool narrow) {
+  Widget _index(int index, String icon, String text, bool narrow) {
     final selected = tab == index;
     final tone = selected ? _gold : _muted;
     return Semantics(
@@ -242,7 +226,7 @@ class _JournalState extends State<Journal> {
                   ? MainAxisAlignment.center
                   : MainAxisAlignment.start,
               children: [
-                Icon(icon, color: tone, size: 21),
+                Sigil(icon, size: 25),
                 if (!narrow) ...[
                   const SizedBox(width: 10),
                   Expanded(
@@ -273,14 +257,11 @@ class _JournalState extends State<Journal> {
           const SizedBox(height: 18),
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _gold,
-                foregroundColor: _night,
-              ),
-              onPressed: _close,
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Continuar'),
+            child: Rune(
+              'Continuar',
+              _close,
+              lit: true,
+              art: const Sigil('flame'),
             ),
           ),
         ],
@@ -516,54 +497,42 @@ class _JournalState extends State<Journal> {
         : option.affinity > 0
         ? _gold
         : _muted;
-    final icon = option.affinity < 0
-        ? Icons.nightlight_outlined
-        : option.affinity > 0
-        ? Icons.wb_sunny_outlined
-        : Icons.diamond_outlined;
+    final icon = option.affinity == 0
+        ? const Sigil('star', size: 25)
+        : ResourceArt(option.affinity < 0 ? 'void' : 'divine', size: 25);
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? 4 : 7),
-      child: Material(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7),
-          side: const BorderSide(color: _line),
-        ),
-        color: const Color(0xb91a304d),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _commit(chapter, i),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: compact ? 6.5 : 8,
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: color, size: 20),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        option.title,
-                        style: _prose.copyWith(
-                          fontSize: compact ? 13 : 14,
-                          height: compact ? 1.2 : 1.38,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        option.effect(widget.sim.affinity),
-                        style: _small.copyWith(color: color),
-                      ),
-                    ],
+      child: BronzeButton(
+        Row(
+          children: [
+            icon,
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    option.title,
+                    style: _prose.copyWith(
+                      fontSize: compact ? 13 : 14,
+                      height: compact ? 1.2 : 1.38,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                const Icon(Icons.chevron_right, size: 20, color: _gold),
-              ],
+                  Text(
+                    option.effect(widget.sim.affinity),
+                    style: _small.copyWith(color: color),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const Icon(Icons.chevron_right, size: 20, color: _gold),
+          ],
+        ),
+        () => _commit(chapter, i),
+        inset: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: compact ? 6.5 : 8,
         ),
       ),
     );

@@ -59,7 +59,9 @@ class _Price extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final item in cost.entries)
+        for (final item in cost.entries) ...[
+          ResourceArt(item.key, size: 19),
+          const SizedBox(width: 3),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: Text(
@@ -71,6 +73,7 @@ class _Price extends StatelessWidget {
               ),
             ),
           ),
+        ],
       ],
     ),
   );
@@ -457,13 +460,20 @@ extension _HudPanels on _GameHudState {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 3,
-                      vertical: 4,
+                      vertical: 2,
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${_materials[key]}  ${sim.resources[key] ?? 0}',
-                        style: hudLetter(13, hudCream, true),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ResourceArt(key, size: 21),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${_materials[key]}  ${sim.resources[key] ?? 0}',
+                            style: hudLetter(13, hudCream, true),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -626,22 +636,16 @@ class _Choices extends StatelessWidget {
   Widget _choice(String label, int i) {
     final parts = label.split(' · ');
     final branch = parts.length == 3 ? parts[1] : '';
-    final icon = switch (branch) {
-      'Guerrero' => Icons.shield_outlined,
-      'Hechicero' => Icons.bolt,
-      'Ingeniero' => Icons.construction,
-      'Divinidad' => Icons.wb_sunny_outlined,
-      'Corrupción' => Icons.blur_circular,
-      'Domador' => Icons.pets,
-      _ => switch (label.split(' ').first) {
-        'Provisiones' => Icons.forest_outlined,
-        'Hierro' => Icons.hardware,
-        'Cristales' => Icons.diamond_outlined,
-        'Llama' => Icons.local_fire_department,
-        'Oro' => Icons.toll,
-        _ => i == 0 ? Icons.favorite_outline : Icons.restore,
-      },
-    };
+    final icon = branch.isNotEmpty
+        ? SkillArt(parts.first, size: 62)
+        : switch (label.split(' ').first) {
+            'Provisiones' => const ResourceArt('wood', size: 62),
+            'Hierro' => const ResourceArt('iron', size: 62),
+            'Cristales' => const ResourceArt('crystal', size: 62),
+            'Llama' => const Sigil('altar', size: 62),
+            'Oro' => const ResourceArt('gold', size: 62),
+            _ => Sigil(i == 0 ? 'heart' : 'flame', size: 62),
+          };
     final color = switch (branch) {
       'Divinidad' => hudGold,
       'Corrupción' => hudTwilight,
@@ -667,12 +671,13 @@ class _Choices extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                CustomPaint(
-                  painter: _Emblem(color),
-                  child: SizedBox.square(
-                    dimension: 55,
-                    child: Icon(icon, color: color, size: 31),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      colors: [color.withAlpha(78), color.withAlpha(0)],
+                    ),
                   ),
+                  child: icon,
                 ),
                 const SizedBox(height: 7),
                 if (branch.isNotEmpty)
