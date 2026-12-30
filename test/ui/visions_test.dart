@@ -91,6 +91,42 @@ void main() {
     );
   }
 
+  testWidgets('La regla del altar solo aparece al iniciar la campaña', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(568, 320);
+    addTearDown(tester.view.reset);
+    final sim = Simulation(seed: 42, difficulty: 'Héroe');
+    final rule = find.text(
+      'La única condición de derrota definitiva es que destruyan tu altar.',
+    );
+    final detail = find.text('Mientras siga en pie, puedes resucitar.');
+    var closed = false;
+    Widget open(Simulation game) => MaterialApp(
+      home: Journal(sim: game, close: () => closed = true),
+    );
+
+    await tester.pumpWidget(open(sim));
+    expect(tester.widget<Text>(rule).style?.fontWeight, FontWeight.bold);
+    expect(rule.hitTestable(), findsOneWidget);
+    expect(detail.hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(detail).dy,
+      lessThan(tester.getTopLeft(find.text('La última chispa')).dy),
+    );
+    await tester.tap(find.text('Posponer'));
+    expect(closed, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    final resumed = Simulation.fromJson(sim.toJson());
+    await tester.pumpWidget(open(resumed));
+    expect(rule, findsNothing);
+    expect(detail, findsNothing);
+    expect(find.text('La última chispa'), findsOneWidget);
+    expect(Chronicle(resumed).entries, isEmpty);
+  });
+
   testWidgets('Ampliar el retrato y volver al diario no consume la decisión', (
     tester,
   ) async {

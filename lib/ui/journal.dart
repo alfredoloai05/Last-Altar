@@ -22,6 +22,34 @@ const _prose = TextStyle(color: _ivory, fontSize: 15, height: 1.38);
 const _small = TextStyle(color: _muted, fontSize: 12, height: 1.25);
 const _line = Color(0x55d9b576);
 
+class _AltarRule extends StatelessWidget {
+  const _AltarRule();
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 680;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'La única condición de derrota definitiva es que destruyan tu altar.',
+          style: _prose.copyWith(
+            color: _gold,
+            fontWeight: FontWeight.bold,
+            fontSize: compact ? 13 : 15,
+            letterSpacing: compact ? -0.2 : null,
+            height: 1.15,
+          ),
+        ),
+        Text(
+          'Mientras siga en pie, puedes resucitar.',
+          style: _prose.copyWith(fontSize: compact ? 12 : 14, height: 1.2),
+        ),
+      ],
+    );
+  }
+}
+
 class Journal extends StatefulWidget {
   final Simulation sim;
   final VoidCallback close;
@@ -32,6 +60,7 @@ class Journal extends StatefulWidget {
 
 class _JournalState extends State<Journal> {
   Chronicle get book => Chronicle(widget.sim);
+  late final bool firstVisit;
   int tab = 0;
   Data? result;
   bool closing = false;
@@ -39,6 +68,10 @@ class _JournalState extends State<Journal> {
   @override
   void initState() {
     super.initState();
+    firstVisit =
+        widget.sim.day == 1 &&
+        widget.sim.extra['journalDay'] == null &&
+        book.current?.id == 'spark';
     // The system back gesture can dismiss this panel without visiting _close.
     // Acknowledging the invitation never consumes the choice itself.
     book.postpone();
@@ -59,6 +92,7 @@ class _JournalState extends State<Journal> {
   Widget build(BuildContext context) {
     final sim = widget.sim;
     final current = book.current;
+    final showRule = firstVisit && tab == 0 && result == null;
     final seen = (sim.extra['bestiary'] as List? ?? const [])
         .whereType<String>()
         .toList();
@@ -87,17 +121,23 @@ class _JournalState extends State<Journal> {
                       padding: const EdgeInsets.fromLTRB(16, 1, 6, 1),
                       child: Row(
                         children: [
-                          const Sigil('book', size: 28),
+                          if (showRule)
+                            const Sigil('altar', size: 32)
+                          else
+                            const Sigil('book', size: 28),
                           const SizedBox(width: 9),
                           Expanded(
-                            child: Text(
-                              'Diario  ·  Día ${sim.day}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _title.copyWith(fontSize: 18),
-                            ),
+                            child: showRule
+                                ? const _AltarRule()
+                                : Text(
+                                    'Diario  ·  Día ${sim.day}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _title.copyWith(fontSize: 18),
+                                  ),
                           ),
-                          if (MediaQuery.sizeOf(context).width > 610)
+                          if (!showRule &&
+                              MediaQuery.sizeOf(context).width > 610)
                             Text(
                               sim.affinity == 0
                                   ? 'Equilibrio'

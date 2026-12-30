@@ -142,6 +142,8 @@ void main() {
     await t.pump();
     await tap('Encender la llama');
     await pumpUntil(t, find.byType(Journal));
+    final altarRule = find.text('Mientras siga en pie, puedes resucitar.');
+    expect(altarRule.hitTestable(), findsOneWidget);
     // The journal can be read while Flame is still decoding the world.
     // Advancing the fake clock alone cannot finish native image decoding.
     await pumpUntil(
@@ -172,6 +174,7 @@ void main() {
     await pumpUntil(t, find.text('Campañas'));
     await tap('Continuar');
     await pumpUntil(t, find.byType(GameHud));
+    expect(altarRule, findsNothing);
     expect(t.widget<GameHud>(find.byType(GameHud)).sim.extra['skin'], 2);
     expect(
       t.widget<GameHud>(find.byType(GameHud)).sim.extra['bag'],
