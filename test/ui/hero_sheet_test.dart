@@ -29,6 +29,46 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
+  testWidgets(
+    'El aviso de rotura lleva al arma aunque esté al final de la mochila',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(620, 320);
+      addTearDown(t.view.reset);
+      final sim = Simulation(seed: 615, difficulty: 'Héroe');
+      final w = Workshop(sim);
+      sim.extra['bagUp'] = 10;
+      for (var i = 0; i < w.space - 1; i++) {
+        w.create(1, 0);
+      }
+      w.create(4, 0);
+      final bow = w.bag.last;
+      w.equip(bow);
+      bow['life'] = 0;
+      w.refresh();
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HeroSheet(
+              sim: sim,
+              close: () {},
+              initialTab: HeroTab.equipment,
+              initialItem: w.bag.length - 1,
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      final selected = find.bySemanticsLabel(RegExp('Arco · Común · .*En uso'));
+      expect(selected.hitTestable(), findsOneWidget);
+      expect(find.text('Durabilidad 0 / 100'), findsOneWidget);
+      await _tap(t, find.text('Reparar'));
+      expect(w.bag.last['life'], 100);
+      expect(sim.extra['weapon'], 'Arco');
+      expect(sim.resources['iron'], 0);
+    },
+  );
+
   testWidgets('Reparte atributos y muestra rangos y afinidad irreversible', (
     tester,
   ) async {
@@ -66,6 +106,7 @@ void main() {
     tester,
   ) async {
     final sim = Simulation(seed: 227, difficulty: 'Aprendiz');
+    sim.gain('iron', 6);
     final before = Map.of(sim.resources);
     final w = Workshop(sim);
     await _open(tester, sim);
@@ -81,7 +122,10 @@ void main() {
   testWidgets('La forja aplica costes y el equipo se repara, mejora y guarda', (
     tester,
   ) async {
-    final sim = Simulation(seed: 227, difficulty: 'Aprendiz');
+    final sim = Simulation(seed: 227, difficulty: 'Aprendiz')..day = 3;
+    sim.gain('crystal', 2);
+    sim.gain('wood', 35);
+    sim.gain('herb', 4);
     sim.gain('iron', 30);
     sim.gain('gold', 50);
     final w = Workshop(sim);
@@ -111,6 +155,7 @@ void main() {
     'Forjar al subir de nivel cierra la ficha para elegir habilidad',
     (tester) async {
       final sim = Simulation(seed: 42, difficulty: 'Aprendiz');
+      sim.gain('iron', 6);
       sim.xp = sim.xpNext - 1;
       bool closed = false;
       await _open(tester, sim, close: () => closed = true);

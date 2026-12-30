@@ -26,17 +26,59 @@ const _output = {
   'prism': 'crystal',
 };
 
+/// New ranks become available at dawn, after the preceding milestone night.
+/// Shared by construction and the forge. Rank 0 is always available.
+int reinforcementDay(int rank) => switch (rank) {
+  <= 0 => 1,
+  1 => 3,
+  2 => 6,
+  _ => 11 + 10 * (rank - 3),
+};
+
+typedef FusionPlan = ({int day, List<Structure> consume, String blessing});
+
 extension Fortress on Simulation {
   Map<String, int> _quote(Map<String, int> recipe, double rate) {
-    final saving =
-        1 / (1 + .08 * _power('Artesano') + _mod('engineering') * .003);
+    final saving = math.max(
+      .55,
+      1 / (1 + .08 * _power('Artesano') + _mod('engineering') * .003),
+    );
     return recipe.map((k, v) => MapEntry(k, (v * rate * saving).ceil()));
   }
 
-  Map<String, int> cost(String type) => _quote(_materials[type] ?? {}, 1);
-  Map<String, int> upgradeCost(Structure s) => s == _altar
-      ? _quote({'stone': 28, 'iron': 6, 'crystal': 2}, s.level.toDouble())
-      : _quote(_materials[s.type] ?? {}, .5 + s.level * .32);
+  Map<String, int> cost(String type) {
+    final recipe = _materials[type] ?? const <String, int>{};
+    // Repeating the same design needs more timber and masonry. The first
+    // copy of a different tower remains affordable. No surcharge on walls.
+    final copies = structures
+        .where((s) => s.type == type && (s.tower || s.factory))
+        .length;
+    if (copies == 0) return _quote(recipe, 1);
+    return _quote({
+      for (final e in recipe.entries)
+        e.key: e.key == 'wood' || e.key == 'stone'
+            ? (e.value * (1 + .25 * copies)).ceil()
+            : e.value,
+    }, 1);
+  }
+
+  int upgradeDay(Structure s) {
+    final basic = s.trap || s.type == 'wall' || s.type == 'gate';
+    return reinforcementDay(basic ? s.level - 1 : s.level);
+  }
+
+  Map<String, int> upgradeCost(Structure s) {
+    if (s == _altar) {
+      return _quote({'stone': 32, 'iron': 8, 'crystal': 3}, s.level.toDouble());
+    }
+    final recipe = _materials[s.type] ?? const <String, int>{};
+    if (!s.tower && !s.factory) return _quote(recipe, .5 + s.level * .32);
+    return _quote({
+      ...recipe,
+      'iron': (recipe['iron'] ?? 0) + 4,
+    }, .75 + .45 * s.level);
+  }
+
   Map<String, int> repairCost(Structure s) {
     final fraction = math.max(s.wear, 1 - s.hp / s.maxHp);
     if (fraction <= 0) return {};
@@ -104,12 +146,14 @@ extension Fortress on Simulation {
       _ => 140.0,
     };
     final s = Structure(type, tx, ty, hp);
+    // Placement or relocation must never grant an instant production batch.
+    if (s.factory) s.cd = _productionPeriod(s);
     structures.add(s);
     _buildings[current] = s;
     _fieldDirty = true;
     built++;
     message = 'Construcción terminada.';
-    gainXp(s.trap || type == 'wall' ? 2 : 8);
+    gainXp(s.trap || type == 'wall' || type == 'gate' ? 1 : 4);
     return true;
   }
 
@@ -119,6 +163,11 @@ extension Fortress on Simulation {
     if (!_modifiable(s)) return;
     if (s.level >= (s == _altar ? 10 : 5)) {
       message = 'Nivel máximo alcanzado.';
+      return;
+    }
+    final unlock = upgradeDay(s);
+    if (day < unlock) {
+      message = 'Mejora disponible al amanecer del día $unlock.';
       return;
     }
     if (_pay(upgradeCost(s))) _promote(s);
@@ -157,15 +206,19 @@ extension Fortress on Simulation {
 
   void dismantle(Structure s) {
     if (!_modifiable(s) || s == _altar) return;
-    for (final e in cost(s.type).entries) {
+    // The surcharge paid for repeated designs is not recoverable. In
+    // particular, building extra copies cannot raise an earlier refund.
+    for (final e in _quote(_materials[s.type] ?? {}, 1).entries) {
       gain(e.key, (e.value * .75 * (s.hp / s.maxHp)).floor());
     }
     _remove(s);
     message = 'Parte de los materiales vuelve al almacén.';
   }
 
-  void fuse(Structure s) {
-    if (!_modifiable(s) || !s.tower) return;
+  // Resolve the same recipe for the action label and for confirmation.
+  // No ingredient is removed until the entire recipe has been validated.
+  FusionPlan? fusionPlan(Structure s) {
+    if (!s.tower || !structures.contains(s) || s.hp <= 0) return null;
     final near =
         structures
             .where(
@@ -183,45 +236,69 @@ extension Fortress on Simulation {
     if (s.level < 5) {
       for (final v in near) {
         if (v.type == s.type && v.level == s.level) {
-          _remove(v);
-          _promote(s);
-          return;
+          return (day: upgradeDay(s), consume: [v], blessing: '');
         }
       }
     }
-    if (s.blessing == 'Quimera') {
-      message = 'Fusión legendaria completada.';
-      return;
-    }
+    if (s.blessing == 'Quimera') return null;
     final others = <String, Structure>{};
     for (final v in near) {
       if (v.type != s.type) others.putIfAbsent(v.type, () => v);
     }
-    final oldBlessing = s.blessing;
     if (others.length >= 2) {
-      for (final v in others.values.take(2)) {
-        _remove(v);
-      }
-      s.blessing = 'Quimera';
-    } else if (others.isNotEmpty && s.blessing.isEmpty) {
-      final other = others.values.first;
-      final pair = {s.type, other.type};
-      if (pair.containsAll({'archer', 'poison'})) {
-        s.blessing = 'Colmillo';
-      } else if (pair.containsAll({'divine', 'void'})) {
-        s.blessing = 'Eclipse';
-      } else if (pair.containsAll({'catapult', 'void'})) {
-        s.blessing = 'Meteorito';
-      }
-      if (s.blessing.isNotEmpty) _remove(other);
+      return (
+        day: reinforcementDay(3),
+        consume: others.values.take(2).toList(),
+        blessing: 'Quimera',
+      );
     }
-    if (oldBlessing == s.blessing) {
+    if (others.isEmpty || s.blessing.isNotEmpty) return null;
+    final other = others.values.first;
+    final pair = {s.type, other.type};
+    final blessing = switch (pair) {
+      _ when pair.containsAll({'archer', 'poison'}) => 'Colmillo',
+      _ when pair.containsAll({'divine', 'void'}) => 'Eclipse',
+      _ when pair.containsAll({'catapult', 'void'}) => 'Meteorito',
+      _ => '',
+    };
+    if (blessing.isEmpty) return null;
+    return (day: reinforcementDay(2), consume: [other], blessing: blessing);
+  }
+
+  int fusionDay(Structure s) => fusionPlan(s)?.day ?? reinforcementDay(1);
+
+  void fuse(Structure s) {
+    if (!_modifiable(s) || !s.tower) return;
+    final recipe = fusionPlan(s);
+    final unlock = recipe?.day ?? reinforcementDay(1);
+    if (day < unlock) {
+      message = 'Fusión disponible al amanecer del día $unlock.';
+      return;
+    }
+    if (recipe == null) {
       message = 'Acerca una torre igual del mismo nivel o dos distintas.';
       return;
     }
+    for (final v in recipe.consume) {
+      _remove(v);
+    }
+    if (recipe.blessing.isEmpty) {
+      _promote(s);
+      return;
+    }
+    s.blessing = recipe.blessing;
     s.hp = s.maxHp *= 1.5;
     message = 'Fusión descubierta · ${s.blessing}';
     gainXp(16);
+  }
+
+  double _productionPeriod(Structure s) {
+    final seconds = switch (s.type) {
+      'prism' => 60.0,
+      'mine' || 'garden' => 30.0,
+      _ => 24.0,
+    };
+    return day >= 6 ? seconds / 1.15 : seconds;
   }
 
   // Local production advances with simulation time even outside the viewport.
@@ -235,27 +312,24 @@ extension Fortress on Simulation {
       _fieldDirty = false;
     }
     if (_buildings.length < 2) return;
-    final power = 1 + _power('Bastión') * .15 + _mod('engineering') * .01;
+    // Diminishing returns preserve late-game progression without allowing
+    // infinitely many engineering points to trivialise every invasion.
+    final bonus = _power('Bastión') * .12 + _mod('engineering') * .008;
+    final power = 1 + bonus / (1 + bonus / 1.6);
     for (final s in structures) {
       if (s == _altar || s.hp <= 0) continue;
       if (s.factory) {
         if (night || s.wear >= 1) continue;
         s.cd -= dt;
         if (s.cd <= 0) {
-          s.cd = s.type == 'prism' ? 42 : 12;
-          // Bronze bearings and the heliostat improve all existing buildings.
-          if (day >= 6) s.cd /= 1.15;
-          final base = s.type == 'prism'
-              ? 1
-              : s.type == 'sawmill'
-              ? 5
-              : s.type == 'quarry'
-              ? 4
-              : 2;
-          gain(
-            _output[s.type]!,
-            ((base + s.level - 1) * (1 + .01 * _mod('engineering'))).round(),
-          );
+          s.cd = _productionPeriod(s);
+          final base = switch (s.type) {
+            'sawmill' => 3,
+            'quarry' => 2,
+            _ => 1,
+          };
+          final efficiency = 1 + math.min(.5, .005 * _mod('engineering'));
+          gain(_output[s.type]!, ((base + s.level - 1) * efficiency).round());
           s.wear += day >= 11 ? .015 : .025;
           if (s.wear >= 1) message = 'Producción detenida. Repara el edificio.';
         }
@@ -315,14 +389,14 @@ extension Fortress on Simulation {
       final drain = s.type == 'void' || s.blessing == 'Eclipse';
       final amount =
           (heavy
-              ? 38.0
+              ? 32.0
               : toxic
-              ? 9.0
+              ? 8.0
               : drain
-              ? 20.0
-              : 15.0) *
+              ? 16.0
+              : 12.0) *
           power *
-          (1 + (s.level - 1) * .62) *
+          (1 + (s.level - 1) * .5) *
           (legendary
               ? 2.55
               : s.blessing.isEmpty
@@ -359,7 +433,7 @@ extension Fortress on Simulation {
           ? 1.35
           : drain
           ? 1.15
-          : .76;
+          : .9;
     }
   }
 

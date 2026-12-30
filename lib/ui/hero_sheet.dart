@@ -10,10 +10,20 @@ import 'relics.dart';
 
 part 'skill_tree.dart';
 
+enum HeroTab { attributes, equipment, forge, skills }
+
 class HeroSheet extends StatefulWidget {
-  const HeroSheet({super.key, required this.sim, required this.close});
+  const HeroSheet({
+    super.key,
+    required this.sim,
+    required this.close,
+    this.initialTab = HeroTab.attributes,
+    this.initialItem = 0,
+  });
   final Simulation sim;
   final VoidCallback close;
+  final HeroTab initialTab;
+  final int initialItem;
   @override
   State<HeroSheet> createState() => _HeroSheetState();
 }
@@ -72,8 +82,18 @@ Widget _column(List<Widget> children, {Key? key}) => LayoutBuilder(
 class _HeroSheetState extends State<HeroSheet> {
   Simulation get sim => widget.sim;
   late final w = Workshop(sim);
-  int tab = 0, recipe = 1, selected = 0;
+  late int tab = widget.initialTab.index;
+  late int selected = widget.initialItem;
+  final _bagScroll = ScrollController();
+  bool _revealSelection = true;
+  int recipe = 1;
   String message = '';
+
+  @override
+  void dispose() {
+    _bagScroll.dispose();
+    super.dispose();
+  }
 
   void _run(String Function() change) {
     final result = change();
@@ -85,6 +105,9 @@ class _HeroSheetState extends State<HeroSheet> {
   }
 
   void _open(int page, {int? item}) => setState(() {
+    if (page == HeroTab.equipment.index && (tab != page || item != null)) {
+      _revealSelection = true;
+    }
     tab = page;
     if (item != null) selected = item;
     message = '';
@@ -438,12 +461,31 @@ class _HeroSheetState extends State<HeroSheet> {
                     final columns = (box.maxWidth / (short ? 56 : 87))
                         .round()
                         .clamp(3, !short && w.space <= 6 ? 3 : 6);
+                    final aspect = short ? 1.1 : 1.0;
+                    if (_revealSelection && index >= 0) {
+                      _revealSelection = false;
+                      // A find or a broken weapon can be several pages down.
+                      // Only reveal it on selection. Never reset manual scrolling.
+                      final rowHeight =
+                          (box.maxWidth / columns - 2) / aspect + 2;
+                      final top = (index ~/ columns) * rowHeight;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted || !_bagScroll.hasClients) return;
+                        final pos = _bagScroll.position;
+                        if (top < pos.pixels ||
+                            top + rowHeight >
+                                pos.pixels + pos.viewportDimension) {
+                          _bagScroll.jumpTo(top.clamp(0, pos.maxScrollExtent));
+                        }
+                      });
+                    }
                     return GridView.builder(
+                      controller: _bagScroll,
                       padding: const EdgeInsets.all(1),
                       itemCount: w.space,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
-                        childAspectRatio: short ? 1.1 : 1,
+                        childAspectRatio: aspect,
                         mainAxisSpacing: 2,
                         crossAxisSpacing: 2,
                       ),
@@ -614,15 +656,18 @@ class _HeroSheetState extends State<HeroSheet> {
         emphasis: !equipped,
       ),
       if (!short && (rank < 5 || life < 100)) _costLabel,
-      if (rank < 5)
-        _trade('Mejorar', Icons.upgrade, {
-          'iron': 4 * (rank + 1),
-          'crystal': rank + 1,
-        }, () => w.improve(item)),
       if (life < 100)
         _trade('Reparar', Icons.build_outlined, const {
           'iron': 2,
         }, () => w.repair(item)),
+      if (rank < 5)
+        _trade(
+          'Mejorar',
+          Icons.upgrade,
+          w.improveCost(item),
+          () => w.improve(item),
+          unlock: w.improveDay(item),
+        ),
     ], key: ObjectKey(item));
   }
 
@@ -709,11 +754,16 @@ class _HeroSheetState extends State<HeroSheet> {
     String label,
     IconData icon,
     Map<String, int> costs,
-    String Function() change,
-  ) => Row(
+    String Function() change, {
+    int unlock = 1,
+  }) => Row(
     children: [
       Expanded(child: _cost(costs)),
-      Expanded(child: HudAction(label, icon, () => _run(change))),
+      Expanded(
+        child: unlock > sim.day
+            ? HudAction('Mejora · Día $unlock', Icons.lock_outline, null)
+            : HudAction(label, icon, () => _run(change)),
+      ),
     ],
   );
 

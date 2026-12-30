@@ -56,6 +56,7 @@ void main() {
     'SQLite y regiones gzip sobreviven al reinicio con cifras negativas, equipo y ajustes',
     () async {
       final s = campaign(-71);
+      s.resources.updateAll((_, _) => 100);
       final options = <String, dynamic>{'particles': false, 'limit': 30};
       final pending = archive.preferences(options);
       options['limit'] = 60;
@@ -118,6 +119,7 @@ void main() {
       final s = campaign(19);
       expect(() => archive.save(0, s), throwsRangeError);
       expect(() => archive.save(4, s), throwsRangeError);
+      final initialWood = s.resources['wood'];
       final saved = archive.save(1, s);
       s.hp = 42;
       s.gain('wood', 80);
@@ -125,7 +127,7 @@ void main() {
       await saved;
       final first = await archive.load(1);
       expect(first.hp, 120);
-      expect(first.resources['wood'], 90);
+      expect(first.resources['wood'], initialWood);
       expect(first.extra['learned'], isEmpty);
       await expectLater(archive.save(1, campaign(88)), throwsStateError);
       final again = archive.save(1, s);

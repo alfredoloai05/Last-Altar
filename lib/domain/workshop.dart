@@ -64,6 +64,16 @@ class Workshop {
   Data get d => s.extra;
   int value(String key) => d[key] ?? 0;
   List<Data> get bag => (d['bag'] ??= <Data>[]).cast<Data>();
+
+  /// Only new campaigns receive a blade. Reopening or selling the first
+  /// sword must not cause the next visit to create another one.
+  void equipStarterSword() {
+    if (value('created') != 0 || bag.isNotEmpty) return;
+    create(1, 0);
+    bag.single['power'] = 2;
+    equip(bag.single);
+  }
+
   String slot(int n) =>
       types[n < 10
           ? 0
@@ -135,10 +145,11 @@ class Workshop {
     d['crit'] = value('Destreza') * 2 + (id == 6 ? 12 : 0);
     d['engineering'] = value('Ingeniería') * 5;
     d['luck'] = value('Suerte') * 3;
+    final int rank = w?['rank'] ?? 0;
     d['range'] = switch (id) {
       3 => 2.7,
-      4 => 6.5,
-      7 || 8 => 5.5,
+      4 => 4.5 + .4 * rank,
+      7 || 8 => 4.5 + .2 * rank,
       _ => 1.75,
     };
   }
@@ -153,7 +164,7 @@ class Workshop {
         if (w['id'] == 9 && s.hp > 0 && s.respawn <= 0)
           s.hp = max(1.0, s.hp - spent);
         if (w['life'] == 0) {
-          s.message = 'Arma rota · repárala en Equipo';
+          s.notifyAction('Arma rota', NoticeAction.repair);
           refresh();
         }
       }
@@ -164,30 +175,44 @@ class Workshop {
         final i = value('claimed$k') + 1;
         final r = Random(s.seed + i * 351);
         if (k == 'relics') {
-          create(12, 5);
+          // A fully cleared dungeon earns one extra tier, not an automatic
+          // mythical item from the dungeon next to the starting altar.
+          create(12, min(ranks.length - 1, _availableRank + 1));
         } else {
           final luck = min(15, value('Suerte'));
           final roll = r.nextInt(100) + luck;
-          create(
-            1 + r.nextInt(11),
-            roll >= 99
-                ? 5
-                : roll >= 94
-                ? 4
-                : roll >= 84
-                ? 3
-                : roll >= 65
-                ? 2
-                : roll >= 36
-                ? 1
-                : 0,
-          );
+          final rank = switch (roll) {
+            >= 99 => 5,
+            >= 94 => 4,
+            >= 84 => 3,
+            >= 65 => 2,
+            >= 36 => 1,
+            _ => 0,
+          };
+          create(_lootType(r), min(rank, _availableRank));
         }
         d['claimed$k'] = i;
-        s.message =
-            'Hallazgo · ${classes[bag.last['id']]} · ${ranks[bag.last['rank']]}';
+        s.notifyAction(
+          'Hallazgo · ${classes[bag.last['id']]} · ${ranks[bag.last['rank']]}',
+          NoticeAction.equipment,
+        );
       }
     }
+  }
+
+  int get _availableRank {
+    for (int i = ranks.length - 1; i > 0; i--) {
+      if (s.day >= reinforcementDay(i)) return i;
+    }
+    return 0;
+  }
+
+  int _lootType(Random r) {
+    // Mundane pieces come first. The celestial and corrupted weapons must
+    // be forged with their respective essences until the first boss falls.
+    if (s.day >= reinforcementDay(2)) return 1 + r.nextInt(11);
+    const common = [1, 2, 3, 4, 5, 6, 7, 10, 11];
+    return common[r.nextInt(common.length)];
   }
 
   void create(int id, int rank) {
@@ -214,26 +239,40 @@ class Workshop {
   }
 
   Map<String, int> recipe(int id) => {
-    'wood': 8,
-    'iron': id == 10 ? 8 : 4,
-    if (id == 8) 'divine': 2,
-    if (id == 9) 'void': 2,
-    if (id == 7 || id == 11) 'crystal': 3,
+    'wood': id == 4 ? 18 : 10,
+    'iron': switch (id) {
+      2 || 5 || 10 => 12,
+      8 || 9 => 14,
+      1 || 4 => 6,
+      _ => 8,
+    },
+    if (id == 8) 'divine': 3,
+    if (id == 9) 'void': 3,
+    if (id == 7 || id == 11) 'crystal': 4,
   };
   String craft(int id) {
     if (id <= 0 || id >= 12) return 'Plano desconocido';
     if (bag.length >= space) return 'Amplía tu mochila o vende una pieza';
     if (!pay(recipe(id))) return 'Te faltan materiales';
     create(id, 0);
-    s.gainXp(12);
+    s.gainXp(6);
     if (equipped(types.indexOf(slot(id))) == null) equip(bag.last);
     return 'Has forjado ${classes[id]}';
   }
 
+  int improveDay(Data e) => reinforcementDay((e['rank'] as int) + 1);
+
+  Map<String, int> improveCost(Data e) {
+    final n = (e['rank'] as int) + 1;
+    return {'iron': 6 * n + 2, 'crystal': 2 * n};
+  }
+
   String improve(Data e) {
     if (!bag.contains(e) || e['rank'] >= 5) return 'Rango máximo';
+    final unlock = improveDay(e);
+    if (s.day < unlock) return 'Mejora disponible al amanecer del día $unlock';
     final n = (e['rank'] as int) + 1;
-    if (!pay({'iron': 4 * n, 'crystal': n})) return 'Te faltan materiales';
+    if (!pay(improveCost(e))) return 'Te faltan materiales';
     e['power'] += 4;
     e['rank'] = n;
     e['life'] = 100;
@@ -265,12 +304,23 @@ class Workshop {
       !s.inDungeon &&
       (s.day == 1 || value('village') > 0 || Random(s.seed + s.day).nextBool());
   bool get rareTrader => s.day % 5 == 0;
+  int get pieceRank => min(rareTrader ? 4 : 2, _availableRank);
+  int get piecePrice => const [36, 52, 76, 110, 160][pieceRank];
+
   List<(String, int, int)> get offers {
     final r = Random(s.seed + s.day * 711);
     final list = ['wood', 'stone', 'iron', 'herb', 'crystal']..shuffle(r);
     return [
       for (final k in list.take(3))
-        (k, k == 'crystal' ? 2 : 8, k == 'crystal' ? 18 : 9 + r.nextInt(5)),
+        (
+          k,
+          switch (k) {
+            'crystal' => 1,
+            'herb' || 'iron' => 3,
+            _ => 6,
+          },
+          k == 'crystal' ? 18 : 11 + r.nextInt(5),
+        ),
     ];
   }
 
@@ -280,8 +330,8 @@ class Workshop {
     if (i == 3) {
       if (bag.length >= space) return 'No hay espacio en la mochila';
       if (d['purchase'] == s.day) return 'Agotado por hoy';
-      if (!pay({'gold': rareTrader ? 140 : 42})) return 'Oro insuficiente';
-      create(1 + Random(s.seed + s.day).nextInt(11), rareTrader ? 4 : 2);
+      if (!pay({'gold': piecePrice})) return 'Oro insuficiente';
+      create(_lootType(Random(s.seed + s.day)), pieceRank);
       d['purchase'] = s.day;
       return 'Adquiriste ${classes[bag.last['id']]}';
     }

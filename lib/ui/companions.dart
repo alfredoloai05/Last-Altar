@@ -10,6 +10,7 @@ class _Companions extends StatefulWidget {
 
 class _CompanionsState extends State<_Companions> {
   Simulation get sim => widget.sim;
+  late final bool _canVisitShrine = sim.canVisit('shrine');
   Unit? selected;
   String note = '';
 
@@ -35,8 +36,8 @@ class _CompanionsState extends State<_Companions> {
                 ),
                 () => setState(sim.ride),
                 selected: sim.mounted,
-                tooltip: compact,
-                height: compact ? 36 : 46,
+                tooltip: compact || box.maxWidth < 890,
+                height: compact ? 40 : 44,
               )
             : null;
         return Row(
@@ -59,7 +60,7 @@ class _CompanionsState extends State<_Companions> {
                               '${sim.shrines}',
                             ),
                           ),
-                          if (ride != null && compact) ride,
+                          if (ride != null) ride,
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -71,16 +72,25 @@ class _CompanionsState extends State<_Companions> {
                       else if (sim.shrines == 0) ...[
                         Center(child: Sigil('paw', size: compact ? 40 : 72)),
                         Text(
-                          'Busca las huellas en el mapa. Cada santuario permite formar un vínculo y se renueva en cuatro días.',
+                          _canVisitShrine
+                              ? 'Cada santuario permite un vínculo y se renueva en cuatro días.'
+                              : 'Explora el terreno en busca de huellas. Los santuarios se renuevan en cuatro días.',
                           style: hudLetter(compact ? 13 : 15, hudMuted),
                           textAlign: TextAlign.center,
                         ),
+                        if (_canVisitShrine) ...[
+                          const SizedBox(height: 5),
+                          HudAction(
+                            'Ir al santuario',
+                            Icons.near_me_outlined,
+                            () {
+                              if (sim.visit('shrine')) widget.close();
+                            },
+                            emphasis: true,
+                          ),
+                        ],
                       ] else
                         ..._encounter(compact),
-                      if (ride != null && !compact) ...[
-                        const Divider(height: 16, color: Color(0x406D819E)),
-                        ride,
-                      ],
                     ],
                   ),
                 ),
@@ -243,7 +253,7 @@ class _CompanionsState extends State<_Companions> {
         ),
       ] else ...[
         Text(
-          'Cura sus heridas o vence en combate.',
+          'Tras el rescate o el combate, ofrece $amount $label.',
           style: hudLetter(compact ? 13 : 14, hudMuted),
         ),
         const SizedBox(height: 4),

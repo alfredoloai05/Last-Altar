@@ -22,6 +22,7 @@ void main() {
       w.craft(9);
       final s = w.s..hp = 2;
       s.units.add(Unit('golem', 1, 2, 700));
+      expect(s.attack(), isTrue);
       s.step(1 / 30);
       expect(w.value('hits'), 1);
       expect(s.respawn, 6);
@@ -42,7 +43,10 @@ void main() {
         ..x = 5
         ..y = 5;
       s.units.add(Unit('golem', 5, 6, 700)..cd = 30);
-      s.step(2);
+      for (int i = 0; i < 4; i++) {
+        expect(s.attack(), isTrue);
+        s.step(.5);
+      }
       final hits = w.value('hits');
       expect(hits, greaterThan(1));
       w.tick();
@@ -51,6 +55,7 @@ void main() {
       w.tick();
       expect(s.hp, s.maxHp - hits);
       w.bag.single['life'] = 1;
+      expect(s.attack(), isTrue);
       s.step(2);
       w.tick();
       expect(s.hp, s.maxHp - hits - 1);
@@ -113,7 +118,7 @@ void main() {
         for (final entry in cost.entries)
           expect(w.s.resources[entry.key], 1000 - entry.value);
         expect(w.bag.single['equipped'], isTrue);
-        expect(w.s.xp, 12);
+        expect(w.s.xp, 6);
         expect(w.equipped(types.indexOf(w.slot(id)))?['id'], id);
       }
       final w = Workshop(campaign());
@@ -131,7 +136,7 @@ void main() {
     final w = stocked();
     for (final id in [4, 1, 10, 11]) w.craft(id);
     expect(w.d['weapon'], 'Arco');
-    expect(w.d['range'], 6.5);
+    expect(w.d['range'], 4.5);
     expect(w.d['armor'], greaterThan(0));
     expect(w.d['magic'], greaterThan(0));
     w.equip(w.bag[1]);
@@ -152,6 +157,7 @@ void main() {
     final item = w.bag.single;
     item['life'] = 1;
     w.s.units.add(Unit('skeleton', 1, 2, 250)..cd = 10);
+    expect(w.s.attack(), isTrue);
     w.s.step(.05);
     expect(w.d['hits'], 1);
     w.tick();
@@ -173,6 +179,7 @@ void main() {
     'mejorar no permite saltar rangos, duplicar objetos ni superar mítica',
     () {
       final w = stocked();
+      w.s.day = 31;
       w.craft(2);
       final item = w.bag.single;
       final power = item['power'];
@@ -204,7 +211,7 @@ void main() {
     final r = reload(w)..tick();
     expect(r.bag, hasLength(8));
     expect(r.bag[6]['id'], 12);
-    expect(r.bag[6]['rank'], 5);
+    expect(r.bag[6]['rank'], 1);
     r.tick();
     expect(r.bag, hasLength(8));
     expect(r.value('claimedrelics'), 1);
@@ -227,9 +234,9 @@ void main() {
       expect(w.s.resources[key], 1000 + quantity);
       expect(w.buy(8), contains('no disponible'));
       expect(w.buy(3), contains('Adquiriste'));
-      expect(w.bag.first['rank'], 2);
+      expect(w.bag.first['rank'], 0);
       expect(w.buy(3), contains('Agotado'));
-      w.s.day = 5;
+      w.s.day = 25;
       w.d['village'] = 1;
       expect(w.rareTrader, isTrue);
       w.buy(3);

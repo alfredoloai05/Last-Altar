@@ -13,6 +13,9 @@ part 'explore.dart';
 part 'fortress.dart';
 part 'save.dart';
 
+/// Optional follow-up on a world event. The HUD chooses how to display it.
+enum NoticeAction { companions, trade, equipment, repair }
+
 /// A deterministic, camera-independent campaign. Time advances only via [step].
 /// Positions are tile centres, measured in tiles. The altar is always at (0,0).
 class Simulation {
@@ -46,9 +49,25 @@ class Simulation {
       canRide = false;
   String _message = 'Toca un árbol para recoger madera y prepara tu defensa.';
   String get message => _message;
+  NoticeAction? _noticeAction;
+  NoticeAction? get noticeAction => _noticeAction;
   set message(String s) {
+    _noticeAction = null;
     _message = s;
     _messageTime = 3.6;
+  }
+
+  void notifyAction(String text, NoticeAction action) {
+    message = text;
+    _noticeAction = action;
+    // Allow time to read and tap even at triple speed.
+    _messageTime = 18;
+  }
+
+  void dismissNotice() {
+    _message = '';
+    _messageTime = 0;
+    _noticeAction = null;
   }
 
   double _messageTime = 6;
@@ -62,14 +81,14 @@ class Simulation {
     'relics': 0,
   };
   Map<String, int> resources = {
-    'wood': 90,
-    'stone': 60,
-    'iron': 12,
-    'gold': 30,
-    'herb': 6,
-    'crystal': 8,
-    'divine': 1,
-    'void': 1,
+    'wood': 30,
+    'stone': 16,
+    'iron': 2,
+    'gold': 6,
+    'herb': 4,
+    'crystal': 1,
+    'divine': 0,
+    'void': 0,
   };
   List<String> choices = [];
   List<String> abilities = ['Corte', 'Rayo', 'Bálsamo', 'Tempestad'];
@@ -90,11 +109,23 @@ class Simulation {
   bool get gathering => _harvest > 0;
   double _dx = 0,
       _dy = 0,
+      _facingX = 1,
+      _facingY = 0,
       _heroCooldown = 0,
       _guardCooldown = 0,
       _invulnerable = 0;
   bool get moving => respawn <= 0 && (_dx != 0 || _dy != 0 || targetX != null);
+  double get facingX => _facingX;
+  double get facingY => _facingY;
+  void _face(double dx, double dy) {
+    final length = math.sqrt(dx * dx + dy * dy);
+    if (length < 1e-6) return;
+    _facingX = dx / length;
+    _facingY = dy / length;
+  }
+
   double get invulnerable => _invulnerable;
+  double get blockCooldown => math.max(0, _guardCooldown);
   String choiceTitle = '', nightEvent = '';
   double _spawnIn = 0, _spawnDuration = 0, _protection = 0;
   int _remaining = 0, _totalWave = 0, _nightKills = 0, _combo = 0;
@@ -214,7 +245,7 @@ class Simulation {
     }
     elapsed += dt;
     _messageTime -= dt;
-    if (_messageTime <= 0) _message = '';
+    if (_messageTime <= 0 && _message.isNotEmpty) dismissNotice();
     for (var i = 0; i < cooldowns.length; i++) {
       cooldowns[i] = math.max(0, cooldowns[i] - dt);
     }
@@ -231,10 +262,17 @@ class Simulation {
         message = 'La llama te devuelve a la vida.';
       }
     } else {
-      energy = math.min(maxEnergy, energy + dt * (3.6 + 2 * _power('Esencia')));
+      final recovery = (night || inDungeon)
+          ? (difficulty == 'Aprendiz' ? 2.3 : 1.55)
+          : 3.6;
+      energy = math.min(
+        maxEnergy,
+        energy + dt * (recovery + 2 * _power('Esencia')),
+      );
       final regen = (!inDungeon && x * x + y * y < 8)
           ? ((difficulty == 'Aprendiz' ? 3.6 : 2.4) +
-                math.max(0, affinity) * .03)
+                    math.max(0, affinity) * .03) *
+                (night ? (difficulty == 'Aprendiz' ? .8 : .4) : 1)
           : 0;
       hp = math.min(maxHp, hp + dt * (regen + _mod('regen')));
       final wasInside = inDungeon;
@@ -250,7 +288,6 @@ class Simulation {
       _advanceClock(dt);
     }
     _reindex();
-    if (respawn <= 0) _attack();
     if (!inDungeon) _towers(dt);
     for (final pet in _allies) {
       _petTick(pet, dt);

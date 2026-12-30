@@ -290,7 +290,8 @@ extension _Invasion on AltarScene {
         if (u.hp < u.maxHp)
           _health(
             c,
-            center.translate(0, -kind.height - 4),
+            // A health bar above a foreground foe would cover the hero's face.
+            behind ? p.translate(0, 9) : center.translate(0, -kind.height - 4),
             u.hp / u.maxHp,
             22,
             0xfff56050,

@@ -12,6 +12,10 @@
 
 ## Valores iniciales de balance
 
+Las campañas nuevas empiezan con una espada común equipada. Cada ataque básico requiere una pulsación. Las torres y los compañeros conservan su autonomía. Las partidas antiguas mantienen su equipo y los niveles ya adquiridos. Consulta los [costes, desbloqueos y pruebas de supervivencia](equilibrio.md).
+
+El minimapa orienta la flecha del héroe según su dirección. La bandera marca el destino, los escudos turquesa identifican a los aliados, los rombos rojos señalan amenazas y la corona identifica al jefe. Al alejarse, aparece una señal de regreso al altar. Los viajes sugeridos desde Compañeros y Comercio solo usan casillas conocidas y se pueden interrumpir con el joystick.
+
 El primer día dura 150 segundos a velocidad normal. La primera invasión tiene una ventana de 53 segundos y termina tras la última aparición y la eliminación de los enemigos. La resurrección tarda 6 segundos, devuelve la mitad de la vida y concede 4 segundos de protección. El regreso mágico consume 5 cristales. El protagonista recibe tres puntos de atributo por nivel. Las afinidades cambian mediante decisiones y acciones. El prisma se habilita el día 3, la producción mejora el día 6 y el desgaste baja el día 11. Son parámetros ajustables de esta versión.
 
 Los encuentros nocturnos especiales priorizan al jefe más poderoso cuando coinciden varios intervalos. La primera aparición de cada categoría se programa para las noches 5, 10, 25, 50 y 100. Las escenas de jefe son presentaciones y despedidas breves que se pueden omitir.

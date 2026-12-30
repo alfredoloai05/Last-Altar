@@ -6,9 +6,9 @@ Una llama, una fortaleza y un universo que solo sobrevive mientras el altar siga
 
 1. Elige uno de los tres espacios, crea el personaje y selecciona la dificultad con las flechas bajo el retrato. El diario guarda cada decisión.
 2. Durante el día, toca árboles, rocas y vetas. Puedes mover al héroe con el joystick y ajustar el zoom con dos dedos. Los recursos llegan al almacén sin viajes de regreso.
-3. Abre **Construir** y levanta torres cerca de la llama. Toca una construcción para repararla, mejorarla, trasladarla o desmontarla. Las torres cercanas admiten fusiones.
-4. Al anochecer, vigila los portales. El protagonista ataca automáticamente. Un bloqueo justo antes del impacto permite contraatacar. Los ataques y las bajas personales cargan Tempestad.
-5. En el menú de campaña consulta el mapa, la mochila, los compañeros, el comercio y el diario. Si sales a explorar durante la noche, la fortaleza sigue luchando. Dentro de una mazmorra o grieta, el exterior se congela.
+3. Abre **Construir** y levanta una torre cerca de la llama. Toca una construcción para repararla, mejorarla, trasladarla o desmontarla. Después de resistir dos noches, podrás subir torres a nivel 2 o fusionar dos iguales. El juego muestra qué torre se consumirá antes de confirmar.
+4. Las campañas nuevas empiezan con una espada. Pulsa **Atacar** o la tecla **J** una vez por golpe. Puedes moverte mientras atacas. Las marcas doradas señalan al rival más cercano dentro del alcance. Conecta tres golpes seguidos para rematar el combo. Bloquea justo antes del impacto para contraatacar. Las torres y los compañeros actúan por su cuenta.
+5. La mochila, la huella y la bolsa de oro junto al joystick abren **Equipo**, **Compañeros** y **Comercio**. Los avisos de aldeas y santuarios llevan directamente a esas pantallas. Toca el minimapa para planificar tu ruta. Si sales a explorar durante la noche, la fortaleza sigue luchando. Dentro de una mazmorra o grieta, el exterior se congela.
 6. Usa **Pausa → Guardar y salir** para volver al título. Si el altar se destruye, la campaña termina y sus estadísticas se incorporan al legado. Ninguna mejora de combate se transfiere a otro universo.
 
 ## Entorno
@@ -25,7 +25,7 @@ dart tool/survival.dart 240425 10
 flutter run
 ```
 
-La prueba estadística recorre 12 semillas por dificultad con dos torres en la primera noche. La prueba de carga mide la mediana de cinco muestras de simulación de 120 pasos con 100, 500 y 1.000 enemigos. Los tiempos excluyen dibujo, audio y pantalla táctil. La simulación de supervivencia usa las acciones del jugador en cuatro campañas. Recibe una semilla y un objetivo de 1 a 100 noches, y distingue una derrota del límite de ejecución.
+La prueba estadística recorre 12 semillas por dificultad con una torre y el héroe quieto en la primera noche. La prueba de carga mide la mediana de cinco muestras de simulación de 120 pasos con 100, 500 y 1.000 enemigos. Los tiempos excluyen dibujo, audio y pantalla táctil. La simulación de supervivencia permite elegir semilla, objetivo de 1 a 100 noches, dificultad y estrategia. Distingue la derrota del límite de ejecución.
 
 Consulta el [análisis de Pesadilla](docs/equilibrio.md) para comparar sacrificios, resurrecciones y defensa pasiva.
 

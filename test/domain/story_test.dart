@@ -20,7 +20,7 @@ void main() {
       expect(hasNewChapter(sim), isTrue);
       final wood = sim.resources['wood']!;
       expect(story.choose('spark', 0), isTrue);
-      expect(sim.resources['wood'], wood + 24);
+      expect(sim.resources['wood'], wood + 8);
       expect(story.choose('spark', 0), isFalse);
       expect(hasNewChapter(sim), isFalse);
       final restored = Simulation.fromJson(sim.toJson());

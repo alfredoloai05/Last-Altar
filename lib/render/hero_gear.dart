@@ -12,6 +12,8 @@ void _heroGear(
   int strike,
   bool guarding,
   int frame,
+  int? pitch,
+  bool reverse,
 ) {
   final metal = style.stage < 0 ? 0xd49bff : style.outfit.metal;
   if (guarding) {
@@ -23,7 +25,7 @@ void _heroGear(
   }
   // Rest, wind-up, contact, follow-through, recovery. The spear thrusts
   // along its axis while the edges and the hammer swing down through it.
-  final (dx, dy) = switch (style.weapon) {
+  var (dx, dy) = switch (style.weapon) {
     'Lanza' => const [
       (4, -16),
       (10, -12),
@@ -40,6 +42,14 @@ void _heroGear(
     ][strike],
     _ => const [(7, -14), (3, -16), (16, -3), (14, 8), (12, -10)][strike],
   };
+  if (pitch != null) {
+    final arc = style.weapon == 'Lanza'
+        ? 0.0
+        : const [0.0, -1.1, 0.0, .85, -.6][strike] * (reverse ? -1 : 1);
+    final angle = (pitch * math.pi / 6 + arc).clamp(-1.7, 1.7);
+    dx = (16 * math.cos(angle)).round();
+    dy = (16 * math.sin(angle)).round();
+  }
   final hilt = _Grip(b, x, y, dx, dy, metal);
   switch (style.weapon) {
     case 'Puños':

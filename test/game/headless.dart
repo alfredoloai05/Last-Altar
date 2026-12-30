@@ -57,8 +57,11 @@ Map<String, Object> balance(String difficulty, int seeds) {
   int wins = 0, kills = 0, wood = 0, gold = 0;
   for (int seed = 1; seed <= seeds; seed++) {
     final sim = Simulation(seed: seed, difficulty: difficulty);
-    sim.build('archer', 2, 0);
-    sim.build('archer', -2, 0);
+    // Passive control case. Every difficulty can afford one archer, and
+    // no enemy can be hit by the hero without a button press.
+    if (!sim.build('archer', 2, 0)) {
+      throw StateError('No se pudo construir la defensa inicial: $difficulty');
+    }
     final initialWood = sim.resources['wood']!;
     final initialGold = sim.resources['gold']!;
     sim.skipDay();
@@ -76,6 +79,7 @@ Map<String, Object> balance(String difficulty, int seeds) {
   return {
     'difficulty': difficulty,
     'seeds': seeds,
+    'strategy': 'oneArcherNoHeroInputs',
     'firstNightSurvival': wins / seeds,
     'meanKills': kills / seeds,
     'meanWoodIncome': wood / seeds,

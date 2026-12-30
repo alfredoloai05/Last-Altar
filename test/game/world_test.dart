@@ -129,6 +129,7 @@ void main() {
       final basic = campaign()
         ..x = -4
         ..y = -1;
+      final initialWood = basic.resources['wood'];
       final advanced = restored(basic);
       advanced.extra['tools'] = 4;
       for (final s in [basic, advanced]) {
@@ -149,7 +150,7 @@ void main() {
       basic.step(1);
       expect(basic.gathering, isFalse);
       expect(basic.feature(-4, -1), 'wood');
-      expect(basic.resources['wood'], 90);
+      expect(basic.resources['wood'], initialWood);
     },
   );
 
@@ -185,6 +186,7 @@ void main() {
           s.units.every((u) => u.type == profile.guardian && u.guardian),
           isTrue,
         );
+        s.gain('crystal', 5);
         s.returnHome();
         s.step(.1);
         expect(s.units, isEmpty);

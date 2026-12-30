@@ -10,7 +10,7 @@ const _labels = {
   'crystal': 'Cristales',
   'iron': 'Hierro',
 };
-const _yields = {'wood': 16, 'stone': 12, 'herb': 5, 'crystal': 4, 'iron': 7};
+const _yields = {'wood': 8, 'stone': 6, 'herb': 2, 'crystal': 1, 'iron': 3};
 const _renew = {
   'wood': 3,
   'stone': 5,
@@ -81,6 +81,33 @@ extension Exploration on Simulation {
     return b != null && !b.trap && b.type != 'gate';
   }
 
+  /// A menu shortcut is an ordinary cancellable journey, never a reveal or
+  /// teleport. Avoid hidden terrain, walls and already consumed shrines.
+  List<Cell> _routeToLandmark(String kind) {
+    if (_locked || inDungeon || showingBoss) return [];
+    if (kind != 'shrine' && kind != 'village') return [];
+    return nearestPath(
+      (x.round(), y.round()),
+      (c) =>
+          _known.contains(c) &&
+          !_blocked(c) &&
+          dist2(x, y, c.$1, c.$2) <= 80 * 80,
+      (c) => _known.contains(c) && feature(c.$1, c.$2) == kind,
+    );
+  }
+
+  bool canVisit(String kind) => _routeToLandmark(kind).isNotEmpty;
+
+  bool visit(String kind) {
+    final route = _routeToLandmark(kind);
+    if (route.isEmpty) return false;
+    _halt();
+    _path = route;
+    targetX = route.last.$1.toDouble();
+    targetY = route.last.$2.toDouble();
+    return true;
+  }
+
   void move(double dx, double dy) {
     if (dx == 0 && dy == 0) {
       _dx = 0;
@@ -92,6 +119,7 @@ extension Exploration on Simulation {
     final d = math.max(1.0, math.sqrt(dx * dx + dy * dy));
     _dx = dx / d;
     _dy = dy / d;
+    _face(_dx, _dy);
   }
 
   void target(double tx, double ty) {
@@ -141,6 +169,7 @@ extension Exploration on Simulation {
         return;
       }
       final d = distance(x, y, c.$1, c.$2);
+      _face(c.$1 - x, c.$2 - y);
       if (d <= step) {
         x = c.$1.toDouble();
         y = c.$2.toDouble();
@@ -158,7 +187,7 @@ extension Exploration on Simulation {
               _ => 1.08,
             };
             _harvest = math.max(.12, base / (1 + _mod('tools') * .35));
-            shots.add(Shot('hit', x, y, x, y, _harvest));
+            shots.add(Shot.fromHero('hit', x, y, x, y, _harvest));
             message = 'Recogiendo · ${_labels[node]}';
           } else {
             _halt();
@@ -171,10 +200,19 @@ extension Exploration on Simulation {
       y += (c.$2 - y) * step / d;
       _reveal();
     } else {
+      final start = (x.round(), y.round());
       final nx = x + _dx * step, ny = y + _dy * step;
+      _face(_dx, _dy);
       if (!_blocked((nx.round(), y.round()))) x = nx;
       if (!_blocked((x.round(), ny.round()))) y = ny;
       _reveal();
+      // A joystick arrival should offer the same choices as a tapped trip.
+      // Never start collecting resources or enter a dungeon on a walk-by.
+      final here = (x.round(), y.round());
+      if (!inDungeon && here != start) {
+        final node = feature(here.$1, here.$2);
+        if (node == 'village' || node == 'shrine') _interact(here);
+      }
     }
   }
 
@@ -198,10 +236,10 @@ extension Exploration on Simulation {
         return;
       }
       if (kind == 'chest' && _looted.add(c)) {
-        final bonus = (_depth * .25).floor() + _room;
-        gain('crystal', bonus + 3);
-        gain('gold', 20 + bonus * 4);
-        gain(_interior == 'dungeon' ? 'divine' : 'void', _room);
+        final bonus = math.min(6, _depth ~/ 20);
+        gain('crystal', _room + bonus);
+        gain('gold', 4 * (_room + bonus));
+        if (_room >= 2) gain(_interior == 'dungeon' ? 'divine' : 'void', 1);
         if (_room == 3) {
           extra['relics'] = (extra['relics'] ?? 0) + 1;
           message = 'Reliquia del santuario recuperada. Sal por el sur.';
@@ -213,7 +251,11 @@ extension Exploration on Simulation {
     }
     if (kind == 'village') {
       extra['village'] = (extra['village'] ?? 0) + 1;
-      message = 'Aldea de los exiliados · abre Comercio.';
+      if (night) {
+        message = 'Aldea de los exiliados · el mercado abre al amanecer.';
+      } else {
+        notifyAction('Aldea de los exiliados', NoticeAction.trade);
+      }
       return;
     }
     if (kind == 'dungeon' || kind == 'rift') {
@@ -224,20 +266,26 @@ extension Exploration on Simulation {
     if (kind == 'shrine') {
       canRide = true;
       extra['taming'] = (extra['taming'] ?? 0) + 1;
-      message = 'Santuario descubierto · visita Compañeros.';
+      notifyAction('Santuario descubierto', NoticeAction.companions);
       return;
     }
     if (kind == 'chest') {
-      gain('gold', 12 + _roll(22));
-      gain('crystal', 2 + _roll(4));
-      gain(_roll(2) == 1 ? 'divine' : 'void', 2);
+      final depth = distance(0, 0, x, y);
+      // The opening route supplies a few coins and a crystal. Equipment
+      // and rare essences are earned by venturing beyond the safe area.
+      if (depth < 18) {
+        final coins = 4 + _roll(4);
+        gain('gold', coins);
+        gain('crystal', 1);
+        message = 'Cofre de provisiones · Oro +$coins · Cristal +1';
+        return;
+      }
+      gain('gold', 8 + _roll(9));
+      gain('crystal', 1 + _roll(2));
+      gain(_roll(2) == 1 ? 'divine' : 'void', 1);
       extra['chests'] = (extra['chests'] ?? 0) + 1;
       message = 'Cofre abierto · oro, cristales y esencia.';
-      final depth = distance(0, 0, x, y);
-      if (!night &&
-          !bossAlive &&
-          depth >= 18 &&
-          hashCell(c.$1, c.$2, seed) % 3 == 0) {
+      if (!night && !bossAlive && hashCell(c.$1, c.$2, seed) % 3 == 0) {
         final type = switch ((terrain(c.$1, c.$2), depth)) {
           ('hades', > 45) => 'hades',
           ('void', > 37) => 'medusa',
@@ -254,12 +302,17 @@ extension Exploration on Simulation {
     }
     if (_yields.containsKey(kind)) {
       final yieldMod =
-          1 + _mod('tools') * .18 + math.min(.8, distance(0, 0, x, y) * .012);
-      final amount =
-          (_yields[kind]! * yieldMod * (difficulty == 'Aprendiz' ? 1.4 : .95))
-              .round();
+          1 +
+          math.min(1.0, _mod('tools') * .15) +
+          math.min(.8, distance(0, 0, x, y) * .012);
+      final supply = switch (difficulty) {
+        'Aprendiz' => 1.35,
+        'Pesadilla' => .85,
+        _ => 1.0,
+      };
+      final amount = (_yields[kind]! * yieldMod * supply).round();
       gain(kind, amount);
-      final bonus = _roll(100) < 10 + _mod('luck');
+      final bonus = _roll(100) < 5 + math.min(25, _mod('luck'));
       if (bonus) gain('crystal', 1);
       final gifts = <String>[
         '${_labels[kind]} +$amount',
@@ -293,7 +346,7 @@ extension Exploration on Simulation {
         }
       }
       message = gifts.join(' · ');
-      gainXp(5);
+      gainXp(3);
     }
   }
 

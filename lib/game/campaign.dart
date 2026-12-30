@@ -68,6 +68,9 @@ extension Campaign on Simulation {
     });
   }
 
+  int get _dawnSupplies => 8 + math.min(22, day ~/ 3);
+  int get _dawnIron => 3 + math.min(10, day ~/ 5);
+
   void choose(int index) {
     if (over || index < 0 || index >= choices.length) return;
     final label = choices[index];
@@ -76,7 +79,8 @@ extension Campaign on Simulation {
       case 'skill':
         final name = label.split(' · ').first;
         _skills.add(name);
-        message = '$name · rango ${_power(name)}';
+        // A challenge can also grant a level. Keep its button after choosing.
+        if (noticeAction == null) message = '$name · rango ${_power(name)}';
       case 'death':
         if (index == 0 && sacrificeSkill()) {
           _invulnerable = 2;
@@ -90,22 +94,22 @@ extension Campaign on Simulation {
           }
         }
       case 'dawn':
-        final amount = 15 + 2 * day;
+        final amount = _dawnSupplies;
         if (label.startsWith('Provisiones')) {
           gain('wood', amount);
           gain('stone', amount);
         } else if (label.startsWith('Hierro')) {
-          gain('iron', 10 + day);
+          gain('iron', _dawnIron);
           gain('gold', amount);
         } else if (label.startsWith('Cristales')) {
-          gain('crystal', 6);
-          gain('herb', 6);
+          gain('crystal', 2);
+          gain('herb', 3);
         } else if (label.startsWith('Llama')) {
-          altarHp = math.min(altarMax, altarHp + altarMax * .18);
-          gain('divine', 2);
+          altarHp = math.min(altarMax, altarHp + altarMax * .15);
+          gain('divine', 1);
         } else {
           gain('gold', amount * 2);
-          gain('void', 2);
+          gain('void', 1);
         }
         message = 'Comienza el día $day.';
     }
@@ -136,16 +140,21 @@ extension Campaign on Simulation {
         : '';
     phaseLeft = math.min(380, 50.0 + day * 3);
     if (nightEvent == 'Eclipse') phaseLeft *= 1.6;
+    // Night one teaches single attacks. From night two the attackers
+    // advance in squads, so a single archer has to choose which flank to save.
+    final invasion = 10 + day * 3 + (day > 1 ? 4 : 0);
     _remaining = _totalWave = math.max(
       6,
-      ((10 + day * 3) * _danger * (nightEvent == 'Luna de sangre' ? 1.38 : 1))
+      (invasion * _danger * (nightEvent == 'Luna de sangre' ? 1.38 : 1))
           .round(),
     );
     _spawnIn = .6;
     _spawnDuration = phaseLeft * .82;
     _bossPending = day % 5 == 0;
     _portals();
-    message = nightEvent.isEmpty
+    message = day == 1
+        ? 'Acércate y pulsa Atacar para dar cada golpe.'
+        : nightEvent.isEmpty
         ? 'La noche cae. ¡Defiende el altar!'
         : 'Noche especial · $nightEvent';
   }
@@ -181,8 +190,9 @@ extension Campaign on Simulation {
     if (_spawnIn > 0) return;
     // Limit the number issued in one frame. More attackers can still arrive
     // as the night progresses. A new path is chosen at each wave boundary.
-    final burst = math.min(math.min(12, 1 + day ~/ 12), _remaining);
     final period = math.max(1, _totalWave ~/ 3);
+    final squad = day == 1 ? 1 : 2 + day ~/ 12 + (_remaining <= period ? 1 : 0);
+    final burst = math.min(math.min(12, squad), _remaining);
     for (int i = 0; i < burst; i++) {
       if (_remaining != _totalWave && _remaining % period == 0) _portals();
       final wave = (_totalWave - _remaining) ~/ period;
@@ -228,22 +238,25 @@ extension Campaign on Simulation {
     portals = [];
     phaseLeft = math.min(600, 150.0 + day * 6);
     if (respawn <= 0) hp = math.min(maxHp, hp + maxHp * .25);
-    altarHp = math.min(altarMax, altarHp + altarMax * .10);
-    gain('gold', 5 + _nightKills ~/ 2);
-    gain('stone', _nightKills ~/ 4);
+    final restored = difficulty == 'Aprendiz' ? .10 : .06;
+    altarHp = math.min(altarMax, altarHp + altarMax * restored);
+    gain('gold', 2 + _nightKills ~/ 6);
+    gain('stone', _nightKills ~/ 8);
     _prompt = 'dawn';
     choiceTitle = switch (day) {
-      3 => 'Alba · Prisma de cristales disponible',
-      6 => 'Alba · Producción un 15 % más rápida',
-      11 => 'Alba · Desgaste reducido un 40 %',
+      3 => 'Alba · Torres de nivel 2, fusiones y prisma',
+      6 => 'Alba · Torres de nivel 3 y producción +15 %',
+      11 => 'Alba · Torres de nivel 4 y desgaste −40 %',
+      21 => 'Alba · Torres de nivel 5',
+      31 => 'Alba · Forja mítica',
       _ => 'Recompensa del alba',
     };
     final options = [
-      'Provisiones · madera y piedra',
-      'Hierro y monedas',
-      'Cristales y hierbas',
-      'Llama · repara el altar',
-      'Oro y fragmentos del Vacío',
+      'Provisiones · $_dawnSupplies madera y $_dawnSupplies piedra',
+      'Hierro · $_dawnIron hierro y $_dawnSupplies oro',
+      'Cristales · 2 cristales y 3 hierbas',
+      'Llama · +15 % al altar y 1 esencia',
+      'Oro · ${_dawnSupplies * 2} oro y 1 fragmento',
     ];
     choices = List.generate(3, (_) => options.removeAt(_roll(options.length)));
   }

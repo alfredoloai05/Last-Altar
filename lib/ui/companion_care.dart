@@ -40,7 +40,7 @@ extension CompanionCare on Simulation {
       ..order = 'Desafío';
     units.add(u);
     extra['challenge'] = true;
-    message = 'Debilita a la criatura y vuelve a Compañeros.';
+    message = 'Vence a la criatura para ganarte su confianza.';
     return true;
   }
 

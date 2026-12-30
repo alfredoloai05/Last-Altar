@@ -1,20 +1,22 @@
-// Run: dart tool/survival.dart [seed] [nights] [mode] [active|revive|passive]
+// Run: dart tool/survival.dart [seed] [nights] [mode] [active|revive|passive|ranger|rangerRevive]
 // A reproducible player policy, with no changes to the simulation's state,
 // starting resources, clocks, damage, XP or random stream. No rendering.
 import 'dart:convert';
 import 'dart:io';
 
-import '../lib/domain/workshop.dart';
-import '../lib/game/simulation.dart';
+import 'package:last_altar/domain/story.dart';
+import 'package:last_altar/domain/workshop.dart';
+import 'package:last_altar/game/simulation.dart';
+import 'package:last_altar/ui/companion_care.dart';
 
 const _modes = ['Aprendiz', 'Héroe', 'Pesadilla', 'Caos'];
 const _plan = [
+  ('archer', 2, 2),
   ('sawmill', 2, -2),
   ('quarry', -2, 2),
-  ('archer', 2, 2),
-  ('sawmill', 3, -1),
-  ('mine', -3, 1),
   ('archer', -2, -2),
+  ('mine', -3, 1),
+  ('sawmill', 3, -1),
   ('quarry', 1, 3),
   ('sawmill', -1, -3),
   ('archer', 2, 0),
@@ -38,6 +40,7 @@ const _supplyCircuit = [
   (3, 2),
   (1, 4),
 ];
+const _rangerCircuit = [..._supplyCircuit, (5, 3), (-4, -5)];
 const _priority = [
   'Bastión',
   'Artesano',
@@ -61,18 +64,28 @@ const _attributeCycle = [
   'Vitalidad',
 ];
 
-// Passive keeps the same day plan, automatic basic attacks and level
-// choices, but leaves the defenses alone during the night.
-enum _Policy { active, revive, passive }
+// Passive keeps the same day plan and answers mandatory choices only.
+// No attacks, movement, skills, potions, point spending or repairs at night.
+enum _Policy {
+  active,
+  revive,
+  passive,
+  ranger,
+  rangerRevive;
+
+  bool get trades => this == ranger || this == rangerRevive;
+  bool get savesSkills => this == revive || this == rangerRevive;
+}
 
 class _Player {
   final _Policy policy;
   final Simulation sim;
-  late final Workshop workshop = Workshop(sim)..refresh();
+  late final Workshop workshop = Workshop(sim)..equipStarterSword();
   _Player(int seed, String difficulty, this.policy)
     : sim = Simulation(seed: seed, difficulty: difficulty);
   int _nextSupply = 0, _morning = 0, _allocated = 0;
   int choices = 0, casts = 0, harvests = 0, repairs = 0, upgrades = 0;
+  int attacks = 0;
   int _production = 0;
   final _sacrificeNights = <int>[];
   int _sacrificesDuringBoss = 0;
@@ -94,7 +107,7 @@ class _Player {
     }
     // The first death choice gives up a learned rank to remain in combat.
     final resisted = sim.hp <= 0 && sim.choices[index].startsWith('Perder ');
-    if (resisted && policy == _Policy.revive) index = 1;
+    if (resisted && policy.savesSkills) index = 1;
     final boss = sim.bossAlive;
     sim.choose(index);
     if (resisted && index == 0 && sim.hp > 0) {
@@ -106,8 +119,9 @@ class _Player {
 
   void _travel() {
     if (sim.moving) return;
-    while (_nextSupply < _supplyCircuit.length) {
-      final (x, y) = _supplyCircuit[_nextSupply++];
+    final route = policy.trades ? _rangerCircuit : _supplyCircuit;
+    while (_nextSupply < route.length) {
+      final (x, y) = route[_nextSupply++];
       if (!sim.revealed(x, y) || sim.feature(x, y).isEmpty) continue;
       sim.target(x.toDouble(), y.toDouble());
       if (sim.moving) return;
@@ -130,10 +144,40 @@ class _Player {
     return false;
   }
 
+  // A second build exercises the cases a sword-only run never sees.
+  bool _rangerSupplies() {
+    if (sim.shrines > 0 && (sim.trusted ? sim.tame() : sim.rescue())) {
+      return true;
+    }
+    if (workshop.equipped(0)?['id'] != 4 &&
+        _afford(workshop.recipe(4)) &&
+        workshop.bag.length < workshop.space) {
+      workshop.craft(4);
+      if (workshop.bag.last['equipped'] != true) {
+        workshop.equip(workshop.bag.last);
+      }
+      return true;
+    }
+    if (sim.day < 2 || !workshop.trader || sim.resources['gold']! <= 20) {
+      return false;
+    }
+    final offers = workshop.offers;
+    for (final k in ['iron', 'stone', 'wood']) {
+      final stock = k == 'iron' ? 12 : 35;
+      final index = offers.indexWhere((o) => o.$1 == k);
+      if (sim.resources[k]! < stock && index >= 0) {
+        workshop.buy(index);
+        return true;
+      }
+    }
+    return false;
+  }
+
   // At most one economic action per second. No changes are made to the
   // fields returned from the game or inventory.
   void _economy() {
     if (_repair()) return;
+    if (policy.trades && _rangerSupplies()) return;
     final weapon = workshop.equipped(0);
     if (weapon != null && weapon['life'] < 25 && sim.resources['iron']! >= 2) {
       workshop.repair(weapon);
@@ -152,14 +196,17 @@ class _Player {
     final towers = sim.structures.where((s) => s.tower && s.level < 5).toList()
       ..sort((a, b) => a.level.compareTo(b.level));
     for (final tower in towers) {
-      if (!_afford(sim.upgradeCost(tower))) continue;
+      if (sim.day < sim.upgradeDay(tower) || !_afford(sim.upgradeCost(tower)))
+        continue;
       final level = tower.level;
       sim.upgrade(tower);
       if (tower.level > level) upgrades++;
       return;
     }
     final altar = sim.structures.first;
-    if (altar.level < 5 && _afford(sim.upgradeCost(altar))) {
+    if (altar.level < 5 &&
+        sim.day >= sim.upgradeDay(altar) &&
+        _afford(sim.upgradeCost(altar))) {
       sim.upgrade(altar);
       return;
     }
@@ -168,16 +215,35 @@ class _Player {
 
   void _fight() {
     double closest = double.infinity;
+    Unit? enemy;
     for (final u in sim.units) {
       if (u.friendly || u.hp <= 0) continue;
       final dx = u.x - sim.x, dy = u.y - sim.y;
       final d2 = dx * dx + dy * dy;
-      if (d2 < closest) closest = d2;
+      if (d2 < closest && u.x * u.x + u.y * u.y <= 64) {
+        closest = d2;
+        enemy = u;
+      }
     }
     if (sim.hp < sim.maxHp * .38 && sim.resources['herb']! >= 2) {
       sim.potion();
       return;
     }
+    if (enemy != null && closest <= sim.attackRange * sim.attackRange) {
+      sim.move(0, 0);
+      if (sim.attackCooldown == 0 && sim.attack()) {
+        attacks++;
+        workshop.tick();
+      }
+    } else if (enemy != null) {
+      // Chase with the joystick. Tapping an enemy on a dungeon entrance
+      // would start a detour and pause the exterior invasion indefinitely.
+      sim.move(enemy.x - sim.x, enemy.y - sim.y);
+    } else {
+      sim.move(0, 0);
+      if (sim.x != 1 || sim.y != 1) sim.target(1, 1);
+    }
+    if (sim.choices.isNotEmpty || sim.showingBoss) return;
     if (closest <= 2.25 && sim.guard <= 0) sim.block();
     final skill = sim.hp < sim.maxHp * .58 && sim.cooldowns[2] <= 0
         ? 2
@@ -201,6 +267,7 @@ class _Player {
     double lowestAltar = 1, lowestHealth = 1;
     for (int tick = 0; tick < tickBudget && !sim.over; tick++) {
       if (sim.day != _morning) {
+        sim.move(0, 0);
         if (_morning > 0) {
           _killsPerNight.add(sim.kills - _lastKills);
           _lastKills = sim.kills;
@@ -213,6 +280,11 @@ class _Player {
         }
         _nextSupply = 0;
       }
+      if (policy.trades && !sim.night && sim.choices.isEmpty) {
+        final story = Chronicle(sim);
+        final chapter = story.current;
+        if (chapter != null) story.choose(chapter.id, 0);
+      }
       if (sim.choices.isNotEmpty) {
         _answer();
         continue;
@@ -223,7 +295,7 @@ class _Player {
         if (u.boss) _faced.add(u.title);
       }
       if (tick % 15 == 0 && sim.respawn <= 0) {
-        if (workshop.points > 0) {
+        if (workshop.points > 0 && (!sim.night || policy != _Policy.passive)) {
           workshop.allocate(
             _attributeCycle[_allocated++ % _attributeCycle.length],
           );
@@ -289,6 +361,9 @@ class _Player {
       'recolecciones': harvests,
       'produccionEnReposo': _production,
       'elecciones': choices,
+      'ataquesManuales': attacks,
+      'arma': sim.extra['weapon'] ?? 'Puños',
+      'compañeros': sim.pets.length,
       'habilidadesUsadas': casts,
       'almacen': sim.resources,
     };

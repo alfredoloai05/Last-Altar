@@ -5,6 +5,81 @@ import 'package:last_altar/ui/companion_care.dart';
 import 'package:last_altar/ui/explore.dart';
 
 void main() {
+  testWidgets('El panel vacío dirige al santuario ya explorado', (t) async {
+    final sim = Simulation(seed: 405, difficulty: 'Héroe');
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(568, 320);
+    addTearDown(t.view.reset);
+    var closed = false;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ExplorePanel(sim: sim, pets: true, close: () => closed = true),
+        ),
+      ),
+    );
+    expect(sim.moving, isFalse);
+    expect(sim.shrines, 0);
+    await t.tap(find.text('Ir al santuario'));
+    await t.pump();
+    expect(closed, isTrue);
+    expect(sim.moving, isTrue);
+    expect(sim.shrines, 0);
+    sim.step(.55);
+    final saved = Simulation.fromJson(sim.toJson())..step(4);
+    expect(saved.shrines, 1);
+    expect(saved.noticeAction, NoticeAction.companions);
+    expect(saved.moving, isFalse);
+    expect(saved.feature(5, 3), isEmpty);
+    saved.step(18);
+    expect(saved.noticeAction, isNull);
+    expect(saved.message, isEmpty);
+  });
+
+  test('Los accesos respetan la niebla, los obstáculos y el joystick', () {
+    final s = Simulation(seed: 405, difficulty: 'Héroe');
+    final data = s.toJson();
+    data['known'] = [
+      [1, 1],
+      [5, 3],
+    ];
+    final hidden = Simulation.fromJson(data);
+    expect(hidden.visit('shrine'), isFalse);
+    expect(hidden.canVisit('village'), isFalse);
+    expect(hidden.targetX, isNull);
+    expect(s.canVisit('village'), isTrue);
+    expect(s.visit('chest'), isFalse);
+    expect(s.visit('shrine'), isTrue);
+    s.move(-1, 0);
+    expect(s.targetX, isNull);
+    s.move(0, 0);
+    expect(s.build('wall', 4, 3), isTrue);
+    expect(s.build('wall', 5, 2), isTrue);
+    expect(s.build('wall', 6, 3), isTrue);
+    expect(s.build('wall', 5, 4), isTrue);
+    expect(s.visit('shrine'), isFalse);
+    s.inDungeon = true;
+    expect(s.visit('village'), isFalse);
+  });
+
+  test('Al pasar por un santuario con joystick aparece un solo aviso', () {
+    final s = Simulation(seed: 405, difficulty: 'Héroe');
+    s.target(4, 3);
+    s.step(3);
+    s.move(1, 0);
+    s.step(.3);
+    s.move(0, 0);
+    expect(s.shrines, 1);
+    expect(s.noticeAction, NoticeAction.companions);
+    s.dismissNotice();
+    s.move(-1, 0);
+    s.step(.3);
+    s.move(1, 0);
+    s.step(.3);
+    expect(s.shrines, 1);
+    expect(s.message, isEmpty);
+  });
+
   testWidgets('El mapa permite viajar a un santuario, rescatar y domesticar', (
     tester,
   ) async {
@@ -34,6 +109,12 @@ void main() {
     expect(sim.canRide, isTrue);
     await tester.tap(find.text('Compañeros'));
     await tester.pump();
+    await tester.tap(find.byTooltip('Montar'));
+    await tester.pump();
+    expect(sim.mounted, isTrue);
+    await tester.tap(find.byTooltip('Desmontar'));
+    await tester.pump();
+    expect(sim.mounted, isFalse);
     await tester.tap(find.text('Rescatar · 2 hierbas'));
     await tester.pump();
     expect(sim.trusted, isTrue);
@@ -90,8 +171,16 @@ void main() {
     expect(sim.tame(), isFalse);
     final continued = Simulation.fromJson(sim.toJson());
     expect(continued.challengeActive, isTrue);
-    continued.step(12);
+    continued.step(.5);
+    expect(continued.challengeActive, isTrue);
+    for (var i = 0; i < 8 && continued.challengeActive; i++) {
+      continued.attack();
+      continued.step(.55);
+    }
     expect(continued.challengeActive, isFalse);
+    expect(continued.noticeAction, NoticeAction.companions);
+    final (resource, cost, _) = continued.offering;
+    continued.gain(resource, cost);
     expect(continued.tame(), isTrue);
     expect(continued.shrines, 0);
   });

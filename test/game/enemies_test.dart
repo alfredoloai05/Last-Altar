@@ -16,6 +16,7 @@ void main() {
       ..hp = 1
       ..x = s.x
       ..y = s.y + 1;
+    s.attack();
     s.step(.1);
     expect(s.bosses, 1);
     expect(s.extra['abyssKills'], 1);
@@ -37,6 +38,7 @@ void main() {
     }
     expect(s.units.single.guardian, isTrue);
     s.skipAnnouncement();
+    s.gain('crystal', 5);
     s.returnHome();
     s.step(.05);
     expect(s.bossAlive, isFalse);
@@ -51,6 +53,7 @@ void main() {
       Unit('skeleton', 8, 6, 100),
       Unit('skeleton', 6, 8, 100),
     ]);
+    s.attack();
     s.step(.1);
     expect(s.units[0].hp, lessThan(100));
     expect(s.units[1].hp, lessThan(100));
@@ -76,6 +79,7 @@ void main() {
   test('volver al altar evita edificios que ocupen la posición inicial', () {
     final s = arena();
     s.build('wall', 1, 1);
+    s.gain('crystal', 5);
     s.returnHome();
     expect((s.x, s.y), isNot((1, 1)));
     expect(s.x * s.x + s.y * s.y, lessThan(3));
@@ -96,6 +100,7 @@ void main() {
   });
   test('el infiltrado sabotea la producción y el demoledor el muro', () {
     final s = arena();
+    s.gain('stone', 10);
     s.build('sawmill', -5, 0);
     s.build('wall', 0, -5);
     final mill = s.structures[1], wall = s.structures[2];
@@ -123,6 +128,7 @@ void main() {
     final s = arena(), basic = arena();
     s.extra.addAll({'weapon': 'Martillo', 'haste': 40});
     s.units.addAll([Unit('skeleton', 6, 7, 110), Unit('skeleton', 7, 6, 110)]);
+    s.attack();
     s.step(.1);
     expect(s.units.every((u) => u.hp < 110), isTrue);
     s.move(-1, 0);

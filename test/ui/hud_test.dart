@@ -11,7 +11,7 @@ class _Campaign {
   final refresh = ValueNotifier<int>(0);
   final panels = <String>[];
   final pauses = <bool>[];
-  int speed = 1;
+  int speed = 1, strikes = 0;
 
   Future<void> mount(
     WidgetTester tester, {
@@ -30,6 +30,7 @@ class _Campaign {
             scene: scene,
             refresh: refresh,
             onPanel: panels.add,
+            onAttack: () => strikes++,
             onPause: pauses.add,
             onSpeed: (value) => speed = value,
             speed: speed,
@@ -53,6 +54,224 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets(
+    'Los toques quedan dentro del área segura de un móvil horizontal',
+    (t) async {
+      final game = _Campaign();
+      t.view.padding = const FakeViewPadding(left: 59, right: 59, bottom: 21);
+      addTearDown(t.view.resetPadding);
+      await game.mount(t, size: const Size(852, 393));
+      game.sim.canRide = true;
+      game.sim.notifyAction('Santuario descubierto', NoticeAction.companions);
+      await game.repaint(t);
+      final buttons = [
+        find.byKey(const ValueKey('movement-stick')),
+        find.byKey(const ValueKey('basic-attack')),
+        find.byKey(const ValueKey('minimap')),
+        find.byTooltip('Velocidad'),
+        find.byTooltip('Menú del guardián'),
+        find.byTooltip('Pausa'),
+        find.byTooltip('Equipo'),
+        find.byTooltip('Compañeros'),
+        find.byTooltip('Montura'),
+        find.byTooltip('Comercio'),
+        find.text('Compañeros'),
+        find.text('Anochecer'),
+      ];
+      final bounds = <Rect>[];
+      for (final button in buttons) {
+        final rect = t.getRect(button);
+        expect(rect.left, greaterThanOrEqualTo(59));
+        expect(rect.right, lessThanOrEqualTo(852 - 59));
+        expect(rect.bottom, lessThanOrEqualTo(393 - 21));
+        for (final other in bounds) {
+          expect(rect.overlaps(other), isFalse, reason: '$rect y $other');
+        }
+        bounds.add(rect);
+      }
+      await _tap(t, find.text('Compañeros'));
+      expect(game.panels, ['pets']);
+      await _tap(t, find.byKey(const ValueKey('basic-attack')));
+      expect(game.strikes, 1);
+      expect(game.sim.targetX, isNull);
+    },
+  );
+
+  testWidgets('Un dedo mueve y otro golpea una sola vez, incluso al mantener', (
+    t,
+  ) async {
+    final game = _Campaign();
+    await game.mount(t, size: const Size(568, 320));
+    final enemy = Unit('skeleton', 2.2, 1, 200);
+    game.sim.units.add(enemy);
+    game.sim.step(.25);
+    expect(enemy.hp, 200);
+    final stick = t.getCenter(find.byKey(const ValueKey('movement-stick')));
+    final attack = t.getCenter(find.byKey(const ValueKey('basic-attack')));
+    final left = await t.startGesture(stick, pointer: 1);
+    await left.moveBy(const Offset(14, 0));
+    final right = await t.startGesture(attack, pointer: 2);
+    final after = enemy.hp;
+    expect(after, lessThan(200));
+    expect(game.sim.moving, isTrue);
+    expect(game.strikes, 1);
+    game.sim.step(.15);
+    expect(game.sim.x, greaterThan(1));
+    expect(game.sim.y, lessThan(1));
+    await left.up();
+    game.sim.step(1.25);
+    await game.repaint(t);
+    expect(enemy.hp, after);
+    expect(game.sim.moving, isFalse);
+    expect(game.strikes, 1);
+    await right.up();
+    expect(game.strikes, 1);
+    await t.tapAt(attack);
+    await t.tapAt(attack);
+    await t.pump();
+    expect(game.strikes, 2);
+    expect(enemy.hp, lessThan(after));
+    expect(game.sim.targetX, isNull);
+    expect(game.sim.extra['hits'], 2);
+  });
+
+  testWidgets('J requiere soltar la tecla y se bloquea en el menú', (t) async {
+    final game = _Campaign();
+    await game.mount(t);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.keyJ);
+    game.sim.step(1);
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyJ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.keyJ);
+    expect(game.strikes, 1);
+    await _tap(t, find.text('Menú'));
+    await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    expect(game.strikes, 1);
+    await _tap(t, find.byTooltip('Cerrar'));
+    await t.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    expect(game.strikes, 2);
+  });
+
+  testWidgets('El joystick admite pasos cortos, carrera y zona muerta', (
+    t,
+  ) async {
+    final game = _Campaign();
+    await game.mount(t);
+    final anchor = t.getCenter(find.byKey(const ValueKey('movement-stick')));
+    final finger = await t.startGesture(anchor);
+    await finger.moveBy(const Offset(2, 0));
+    game.sim.step(.1);
+    expect(game.sim.moving, isFalse);
+    await finger.moveTo(anchor + const Offset(12, 0));
+    game.sim.step(.1);
+    final slow = game.sim.x - 1;
+    expect(slow, greaterThan(0));
+    await finger.moveTo(anchor + const Offset(37, 0));
+    game.sim.step(.1);
+    expect(game.sim.x - 1 - slow, greaterThan(2 * slow));
+    await finger.cancel();
+    expect(game.sim.moving, isFalse);
+  });
+
+  testWidgets('Aldea, santuario y equipo tienen avisos accionables', (t) async {
+    final game = _Campaign();
+    await game.mount(t);
+    final sim = game.sim;
+    sim.target(5, 3);
+    sim.step(4);
+    await game.repaint(t);
+    expect(sim.noticeAction, NoticeAction.companions);
+    expect(Simulation.fromJson(sim.toJson()).noticeAction, sim.noticeAction);
+    await _tap(t, find.text('Compañeros'));
+    expect(game.panels, ['pets']);
+    expect(sim.message, isEmpty);
+    sim.target(-4, -5);
+    sim.step(7);
+    await game.repaint(t);
+    await _tap(t, find.text('Comerciar'));
+    expect(game.panels, ['pets', 'trade']);
+    sim.notifyAction('Arma rota', NoticeAction.repair);
+    await game.repaint(t);
+    await _tap(t, find.text('Ver arma'));
+    expect(game.panels.last, 'repair');
+    sim.notifyAction('Hallazgo', NoticeAction.equipment);
+    await game.repaint(t);
+    await _tap(t, find.text('Ver equipo'));
+    expect(game.panels.last, 'found');
+    sim.notifyAction('Hallazgo', NoticeAction.equipment);
+    await game.repaint(t);
+    await _tap(t, find.byTooltip('Ocultar aviso'));
+    expect(sim.noticeAction, isNull);
+    expect(sim.targetX, isNull);
+    expect(game.panels, ['pets', 'trade', 'repair', 'found']);
+  });
+
+  testWidgets('Atajos, menú y minimapa llevan al panel solicitado', (t) async {
+    final game = _Campaign();
+    await game.mount(t, size: const Size(568, 320));
+    for (final name in ['Equipo', 'Compañeros', 'Comercio']) {
+      await _tap(t, find.byTooltip(name));
+    }
+    await _tap(t, find.byKey(const ValueKey('minimap')));
+    for (final name in ['Forja', 'Habilidades', 'Atributos']) {
+      await _tap(t, find.text('Menú'));
+      await _tap(t, find.text(name));
+    }
+    expect(game.panels, [
+      'equipment',
+      'pets',
+      'trade',
+      'map',
+      'forge',
+      'skills',
+      'hero',
+    ]);
+    expect(game.sim.targetX, isNull);
+  });
+
+  testWidgets('La velocidad sigue accesible en una sala de pantalla compacta', (
+    t,
+  ) async {
+    final game = _Campaign();
+    game.sim.inDungeon = true;
+    await game.mount(t, size: const Size(568, 320));
+    final speed = find.byTooltip('Velocidad');
+    final menu = find.byTooltip('Menú del guardián');
+    expect(t.getRect(speed).right, lessThan(t.getRect(menu).left));
+    await _tap(t, speed);
+    expect(game.speed, 2);
+    expect(game.pauses, isEmpty);
+    await _tap(t, menu);
+    expect(game.pauses, [true]);
+  });
+
+  testWidgets(
+    'Las torres indican el día de mejora y lo que consume la fusión',
+    (t) async {
+      final game = _Campaign();
+      final sim = game.sim;
+      sim.resources.updateAll((_, _) => 100);
+      expect(sim.build('archer', 2, 0), isTrue);
+      expect(sim.build('archer', -2, 0), isTrue);
+      await game.mount(t);
+      await t.tapAt(game.scene.worldToScreen(const Offset(2, 0)));
+      await t.pump();
+      expect(find.text('Mejora · Día 3'), findsOneWidget);
+      expect(find.text('Fusión · Día 3'), findsOneWidget);
+      await _tap(t, find.text('Fusión · Día 3'));
+      expect(sim.structures, hasLength(3));
+      sim.day = 3;
+      await game.repaint(t);
+      await _tap(t, find.text('Fusionar'));
+      expect(find.textContaining('(-2, 0)'), findsOneWidget);
+      await _tap(t, find.text('Cancelar'));
+      expect(sim.structures.length, 3);
+      await _tap(t, find.text('Fusionar'));
+      await _tap(t, find.text('Fusionar').last);
+      expect(sim.structures.length, 2);
+      expect(sim.structures.last.level, 2);
+    },
+  );
+
   testWidgets('La noche solo se adelanta después de aceptar', (tester) async {
     final game = _Campaign();
     await game.mount(tester);
@@ -171,6 +390,7 @@ void main() {
     expect(find.text('Minotauro'), findsOneWidget);
     await _tap(tester, find.byTooltip('Velocidad'));
     expect(game.speed, 1);
+    expect(game.pauses, isEmpty);
     game.sim.respawn = 4;
     await game.repaint(tester);
     expect(find.text('Renaces en 4 s'), findsOneWidget);
@@ -223,7 +443,8 @@ void main() {
   });
 
   test('Reubicar preserva nivel, bendición, vida y posición en la campaña', () {
-    final sim = Simulation(seed: 95, difficulty: 'Aprendiz');
+    final sim = Simulation(seed: 95, difficulty: 'Aprendiz')..day = 11;
+    sim.resources.updateAll((_, _) => 150);
     expect(sim.build('archer', 2, 0), isTrue);
     final tower = sim.structures.last;
     sim.upgrade(tower);

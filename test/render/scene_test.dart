@@ -8,6 +8,51 @@ import 'package:last_altar/render/scene.dart';
 
 void main() {
   testWidgets(
+    'Un golpe manual tiene poses propias y los disparos ajenos no mueven al héroe',
+    (tester) async {
+      final sim = Simulation(seed: 800, difficulty: 'Héroe')
+        ..extra['weapon'] = 'Espada'
+        ..extra['particles'] = false;
+      final game = AltarScene(sim);
+      await tester.runAsync(game.loadScenery);
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      game.onGameResize(Vector2(320, 200));
+      Future<int?> frame() async {
+        final before = sim.toJson();
+        final recorder = ui.PictureRecorder();
+        game.render(ui.Canvas(recorder));
+        final picture = recorder.endRecording();
+        final hash = await tester.runAsync(() async {
+          final image = await picture.toImage(320, 200);
+          final bytes = await image.toByteData();
+          image.dispose();
+          return Object.hashAll(bytes!.buffer.asUint32List());
+        });
+        picture.dispose();
+        expect(sim.toJson(), before);
+        return hash;
+      }
+
+      final idle = await frame();
+      // An arrow from a companion at the hero's feet is already off screen.
+      sim.shots.add(Shot('arrow', sim.x, sim.y, 20, -20, .3)..life = .18);
+      expect(await frame(), idle);
+      sim.shots.clear();
+      sim.attack();
+      final frames = <int?>{idle, await frame()};
+      for (int i = 0; i < 3; i++) {
+        sim.step(.07);
+        frames.add(await frame());
+      }
+      expect(frames, hasLength(5));
+      sim.step(.5);
+      expect(await frame(), idle);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'Los aspectos cambian el dibujo y conservan las reglas de juego',
     (tester) async {
       final sim = Simulation(seed: 5, difficulty: 'Héroe')..affinity = -75;

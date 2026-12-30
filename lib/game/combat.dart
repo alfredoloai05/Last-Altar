@@ -73,9 +73,17 @@ extension Combat on Simulation {
     }
     if (u.hp > 0) return;
     kills++;
+    if (u.order == 'Desafío') {
+      notifyAction('Vínculo disponible', NoticeAction.companions);
+    }
     if (night && !inDungeon) _nightKills++;
-    gain('gold', u.boss ? 40 : 1 + _roll(3));
-    if (_roll(100) < 4 + _mod('luck')) gain('herb', 1);
+    // Automatic defences give some income, but fighting in person pays more.
+    if (u.boss) {
+      gain('gold', 28);
+    } else if (_roll(100) < (personal ? 50 : 25)) {
+      gain('gold', 1);
+    }
+    if (_roll(100) < 3 + math.min(12, _mod('luck'))) gain('herb', 1);
     if (u.boss) {
       bosses++;
       if (u.type == 'abyss')
@@ -87,44 +95,96 @@ extension Combat on Simulation {
     }
     gainXp(
       u.boss
-          ? 50
+          ? 36
           : personal
-          ? 9
-          : 4,
+          ? 5
+          : 2,
     );
   }
 
-  void _attack() {
-    if (_heroCooldown > 0 || units.isEmpty || hp <= 0) return;
-    final reach = math.max(1.75, _mod('range'));
-    final u = _nearest(x, y, reach);
-    if (u == null) {
-      if (_heroCooldown < -.8) _combo = 0;
-      return;
+  double get attackRange => math.max(1.75, _mod('range'));
+  double get attackInterval => .5 / (1 + _mod('haste') * .01);
+  double get attackCooldown => _heroCooldown > 1e-9 ? _heroCooldown : 0;
+  double get attackProgress =>
+      (1 - attackCooldown / attackInterval).clamp(0, 1);
+
+  /// The HUD, world marker and actual strike must agree, including a tie.
+  /// Read the latest positions without rebuilding the spatial index in render.
+  Unit? get attackTarget {
+    if (_locked || showingBoss || hp <= 0 || altarHp <= 0) return null;
+    final reach = attackRange;
+    var best = reach * reach;
+    Unit? target;
+    for (final u in units) {
+      if (u.friendly || u.hp <= 0) continue;
+      final dx = x - u.x;
+      if (dx.abs() > reach) continue;
+      final dy = y - u.y;
+      final distance = dx * dx + dy * dy;
+      if (distance <= best && (target == null || distance < best)) {
+        target = u;
+        best = distance;
+      }
     }
-    final behind = (x - u.x) * u.dirX + (y - u.y) * u.dirY < -.3;
-    final critical = _roll(100) < math.min(85, 8 + _mod('crit'));
-    _combo = (_combo + 1) % 3;
-    final amount =
-        (20 + _mod('bonusDamage') + 3 * _power('Furia') + (level - 1) * .7) *
-        (critical ? 1.85 : 1) *
-        (behind ? 1.3 : 1) *
-        (_combo == 0 ? 1.45 : 1);
-    final element = switch (extra['weapon']) {
+    return target;
+  }
+
+  /// One input produces at most one basic attack. Missing gives immediate
+  /// feedback and costs time, but never consumes durability or rolls loot.
+  bool attack() {
+    if (_locked ||
+        showingBoss ||
+        hp <= 0 ||
+        altarHp <= 0 ||
+        attackCooldown > 0) {
+      return false;
+    }
+    final reach = attackRange;
+    final u = attackTarget;
+    if (u != null) _face(u.x - x, u.y - y);
+    final weapon = extra['weapon'] as String? ?? 'Puños';
+    final element = switch (weapon) {
       'Bastón' => 'fire',
       'Poder divino' => 'divine',
       'Hoja corrupta' => 'void',
       _ => reach > 2.8 ? 'arrow' : 'hit',
     };
-    _heroCooldown = .63 / (1 + _mod('haste') * .01);
+    if (_heroCooldown < -.8 || u == null) _combo = 0;
+    final combo = u == null ? 0 : _combo + 1;
+    _combo = combo % 3;
+    final critical = u != null && _roll(100) < math.min(85, 8 + _mod('crit'));
+    _heroCooldown = attackInterval;
+    shots.add(
+      HeroStrike(
+        element,
+        x,
+        y,
+        u?.x ?? x + reach * facingX,
+        u?.y ?? y + reach * facingY,
+        seconds: math.min(.30, _heroCooldown),
+        weapon: weapon,
+        combo: combo,
+        critical: critical,
+      ),
+    );
+    if (u == null) return true;
+    // Secondary effects query the spatial index between simulation ticks.
+    if (weapon == 'Martillo' || weapon == 'Lanza' || _power('Abismo') > 0) {
+      _reindex();
+    }
+    final behind = (x - u.x) * u.dirX + (y - u.y) * u.dirY < -.3;
+    final amount =
+        (20 + _mod('bonusDamage') + 3 * _power('Furia') + (level - 1) * .7) *
+        (critical ? 1.85 : 1) *
+        (behind ? 1.3 : 1) *
+        (combo == 3 ? 1.45 : 1);
     extra['hits'] = (extra['hits'] ?? 0) + 1;
-    shots.add(Shot(critical ? 'fire' : element, x, y, u.x, u.y));
-    if (extra['weapon'] == 'Martillo') {
+    if (weapon == 'Martillo') {
       _blast(u.x, u.y, 1.9, amount, 'hit', personal: true);
     } else {
       _hit(u, amount, personal: true, element: element);
     }
-    if (extra['weapon'] == 'Lanza') {
+    if (weapon == 'Lanza') {
       final dx = u.x - x, dy = u.y - y;
       final length = math.max(.01, distance(x, y, u.x, u.y));
       for (final other in _enemies.around(x, y, reach)) {
@@ -150,6 +210,7 @@ extension Combat on Simulation {
         );
       }
     }
+    return true;
   }
 
   void cast(int index) {
@@ -192,12 +253,12 @@ extension Combat on Simulation {
       case 0:
         for (final target in _enemies.around(x, y, 3.25)) {
           if (dist2(x, y, target.x, target.y) > 3.25 * 3.25) continue;
-          shots.add(Shot('hit', x, y, target.x, target.y));
+          shots.add(Shot.fromHero('hit', x, y, target.x, target.y));
           _hit(target, 42 + _mod('bonusDamage') * 1.5 + bonus, personal: true);
         }
       case 1:
         final dmg = (69 + bonus * 1.4) * (1 + .25 * _power('Centella'));
-        shots.add(Shot('divine', x, y, u!.x, u.y, .4));
+        shots.add(Shot.fromHero('divine', x, y, u!.x, u.y, .4));
         _blast(u.x, u.y, 1.8, dmg, 'divine', personal: true);
       case 2:
         hp = math.min(maxHp, hp + maxHp * .35 + bonus + 12 * _power('Aurora'));
@@ -207,7 +268,7 @@ extension Combat on Simulation {
         final dmg = (150 + bonus * 3) * (1 + affinity.abs() / 130);
         for (final target in _enemies.around(x, y, 10)) {
           if (dist2(x, y, target.x, target.y) > 100) continue;
-          shots.add(Shot(element, x, y, target.x, target.y, .6));
+          shots.add(Shot.fromHero(element, x, y, target.x, target.y, .6));
           _hit(target, dmg, personal: true, element: element);
         }
         ultimate = 0;

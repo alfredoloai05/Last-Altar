@@ -6,6 +6,11 @@ bool hasNewChapter(Simulation sim) =>
     sim.extra['journalDay'] != sim.day && Chronicle(sim).current != null;
 
 enum Gift {
+  firstStone('12 de piedra'),
+  firstCamp('8 de madera y 2 de hierro'),
+  firstGems('2 cristales mágicos'),
+  firstMedicine('4 hierbas medicinales'),
+  firstShadow('1 fragmento del Vacío'),
   stone('30 de piedra'),
   camp('24 de madera y 8 de hierro'),
   medicine('12 hierbas medicinales'),
@@ -151,6 +156,17 @@ class Chronicle {
     }
 
     switch (gift) {
+      case Gift.firstStone:
+        sim.gain('stone', 12);
+      case Gift.firstCamp:
+        sim.gain('wood', 8);
+        sim.gain('iron', 2);
+      case Gift.firstGems:
+        sim.gain('crystal', 2);
+      case Gift.firstMedicine:
+        sim.gain('herb', 4);
+      case Gift.firstShadow:
+        sim.gain('void', 1);
       case Gift.stone:
         sim.gain('stone', 30);
       case Gift.camp:
@@ -200,19 +216,19 @@ class Chronicle {
         Decision(
           'Jurar protección a los mortales',
           'Detrás del altar encuentras las herramientas de quienes levantaron el templo.',
-          Gift.camp,
+          Gift.firstCamp,
           10,
         ),
         Decision(
           'Preguntar qué teme un dios',
           'Una voz responde desde la herida de Zeus. «Encontrar a quien nos hizo».',
-          Gift.gems,
+          Gift.firstGems,
           -10,
         ),
         Decision(
           'Estudiar las defensas del templo',
           'Sigues los surcos de las murallas derruidas y recuperas sus bloques.',
-          Gift.stone,
+          Gift.firstStone,
         ),
       ],
     );
@@ -226,13 +242,13 @@ class Chronicle {
         Decision(
           'Llevar agua a los heridos',
           'Melia te guía hasta un manantial donde aún crecen plantas medicinales.',
-          Gift.medicine,
+          Gift.firstMedicine,
           10,
         ),
         Decision(
           'Beber de las sombras',
           'Por un instante ves con sus ojos. Bajo cada aldea hay una boca esperando el anochecer.',
-          Gift.shadow,
+          Gift.firstShadow,
           -10,
         ),
       ],

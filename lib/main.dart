@@ -205,6 +205,7 @@ class _RealmState extends State<Realm>
       final game = fresh ?? await db.load(number);
       if (!mounted) return;
       final work = Workshop(game)..refresh();
+      if (fresh != null) work.equipStarterSword();
       game.extra['savedAt'] = DateTime.now().millisecondsSinceEpoch;
       if (fresh != null) await db.save(number, game);
       if (!mounted) return;
@@ -307,7 +308,7 @@ class _RealmState extends State<Realm>
       }
     }
     final beforeNight = s.night, inside = s.inDungeon;
-    final attacks = s.extra['hits'], built = s.built, loot = s.extra['loot'];
+    final loot = s.extra['loot'];
     if (s.bossAlive && rate != 1) setState(() => rate = 1);
     carry += delta * rate;
     while (carry >= 1 / 30 && !s.over && s.choices.isEmpty) {
@@ -319,15 +320,7 @@ class _RealmState extends State<Realm>
         break;
       }
     }
-    if (widget.audio) {
-      if (s.built != built) {
-        sound.play('build');
-      } else if (s.extra['hits'] != attacks) {
-        sound.play('cut');
-      } else if (s.extra['loot'] != loot) {
-        sound.play('gain');
-      }
-    }
+    if (widget.audio && s.extra['loot'] != loot) sound.play('gain');
     if (s.over) {
       _show('defeat');
       unawaited(_persist());
@@ -374,6 +367,12 @@ class _RealmState extends State<Realm>
                   scene: scene,
                   refresh: pulse,
                   onPanel: _show,
+                  onAttack: () {
+                    // Commit wear before the player can pause or change weapon.
+                    gear.tick();
+                    if (widget.audio) sound.play('cut');
+                  },
+                  onBuilt: widget.audio ? () => sound.play('build') : null,
                   onSpeed: (v) => setState(() => rate = v),
                   speed: rate,
                   onPause: (v) => overlay = v,
@@ -461,7 +460,28 @@ class _RealmState extends State<Realm>
             'map' ||
             'pets' => ExplorePanel(sim: s!, pets: page == 'pets', close: _back),
             'journal' => Journal(sim: s!, close: _back),
-            'hero' => HeroSheet(sim: s!, close: _back),
+            'hero' ||
+            'equipment' ||
+            'found' ||
+            'repair' ||
+            'forge' ||
+            'skills' => HeroSheet(
+              sim: s!,
+              close: _back,
+              initialTab: switch (page) {
+                'forge' => HeroTab.forge,
+                'skills' => HeroTab.skills,
+                'hero' => HeroTab.attributes,
+                _ => HeroTab.equipment,
+              },
+              initialItem: switch (page) {
+                'found' => gear.bag.length - 1,
+                'repair' || 'equipment' => gear.bag.indexWhere(
+                  (item) => item['equipped'] == true && item['id'] < 10,
+                ),
+                _ => 0,
+              },
+            ),
             'trade' || 'rituals' => Market(s!, page == 'rituals', _back),
             _ => const IgnorePointer(child: SizedBox.shrink()),
           },

@@ -236,6 +236,9 @@ extension _HudPanels on _GameHudState {
   Widget _structure(Structure s) {
     final max = s.type == 'altar' ? 10 : 5;
     final name = _blueprints[s.type]!;
+    final upgradeDay = sim.upgradeDay(s);
+    final fusionDay = s.tower ? sim.fusionDay(s) : 0;
+    final canUpgrade = s.level < max && sim.day >= upgradeDay;
     final extra = s.blessing.isNotEmpty ? ' · ${s.blessing}' : '';
     return Center(
       child: SizedBox(
@@ -301,10 +304,14 @@ extension _HudPanels on _GameHudState {
                 children: [
                   Expanded(
                     child: HudAction(
-                      s.level < max ? 'Mejorar' : 'Nivel máximo',
-                      Icons.upgrade,
-                      s.level < max ? () => sim.upgrade(s) : null,
-                      emphasis: s.level < max,
+                      s.level >= max
+                          ? 'Nivel máximo'
+                          : canUpgrade
+                          ? 'Mejorar'
+                          : 'Mejora · Día $upgradeDay',
+                      canUpgrade ? Icons.upgrade : Icons.lock_outline,
+                      canUpgrade ? () => sim.upgrade(s) : null,
+                      emphasis: canUpgrade,
                     ),
                   ),
                   Expanded(
@@ -317,9 +324,13 @@ extension _HudPanels on _GameHudState {
                   if (s.tower && (s.level < max || s.blessing != 'Quimera'))
                     Expanded(
                       child: HudAction(
-                        'Fusionar',
-                        Icons.auto_awesome,
-                        () => _show(_Sheet.fuse),
+                        sim.day < fusionDay
+                            ? 'Fusión · Día $fusionDay'
+                            : 'Fusionar',
+                        sim.day < fusionDay
+                            ? Icons.lock_outline
+                            : Icons.auto_awesome,
+                        sim.day < fusionDay ? null : () => _show(_Sheet.fuse),
                       ),
                     ),
                   if (s.type != 'altar')
@@ -350,7 +361,7 @@ extension _HudPanels on _GameHudState {
   Widget _overlay(double w, double h) {
     final sheet = _sheet!;
     final title = switch (sheet) {
-      _Sheet.commands => 'Guardián del altar',
+      _Sheet.commands => 'Menú de campaña',
       _Sheet.help => 'Cómo jugar',
       _Sheet.night => 'Adelantar la noche',
       _Sheet.home => sim.inDungeon ? 'Salir de la sala' : 'Volver al altar',
@@ -381,14 +392,7 @@ extension _HudPanels on _GameHudState {
           _toolMode(null);
         },
       ),
-      _Sheet.fuse => _confirm(
-        'La fusión consume otra torre del mismo tipo y nivel o combina tres torres distintas cercanas. La operación es irreversible.',
-        'Fusionar',
-        () {
-          final s = _selection;
-          if (s != null && sim.structures.contains(s)) sim.fuse(s);
-        },
-      ),
+      _Sheet.fuse => _fusionPreview(),
     };
     return Stack(
       fit: StackFit.expand,
@@ -401,13 +405,13 @@ extension _HudPanels on _GameHudState {
         Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: h - 20,
-              maxWidth: math.min(w - 20, 548),
+              maxHeight: h - 14,
+              maxWidth: math.min(w - 20, sheet == _Sheet.commands ? 608 : 548),
             ),
             child: HudTablet(
               background: hudInk,
               highlight: true,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 11),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -440,14 +444,59 @@ extension _HudPanels on _GameHudState {
     );
   }
 
+  Widget _fusionPreview() {
+    final base = _selection;
+    final plan = base == null ? null : sim.fusionPlan(base);
+    if (base == null || plan == null) {
+      return Column(
+        children: [
+          Text(
+            'Falta una combinación compatible. Coloca otra torre del mismo tipo y nivel a 5 casillas o menos. También hay combinaciones secretas entre torres distintas.',
+            textAlign: TextAlign.center,
+            style: hudLetter(15),
+          ),
+          const SizedBox(height: 12),
+          HudAction('Entendido', Icons.check, () => _show(null)),
+        ],
+      );
+    }
+    final result = plan.blessing.isEmpty
+        ? 'Subirás ${_blueprints[base.type]} al nivel ${base.level + 1}.'
+        : 'Descubrirás una fusión especial para ${_blueprints[base.type]}.';
+    return Column(
+      children: [
+        for (final tower in plan.consume)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _buildingThumb(tower.type, level: tower.level, size: 40),
+              const SizedBox(width: 8),
+              Text(
+                '${_blueprints[tower.type]} · Nv. ${tower.level} · (${tower.x}, ${tower.y})',
+                style: hudLetter(15, hudGold, true),
+              ),
+            ],
+          ),
+        _confirm(
+          '$result Perderás ${plan.consume.length == 1 ? 'la torre indicada' : 'las dos torres indicadas'} de forma permanente.',
+          'Fusionar',
+          () => sim.fuse(base),
+        ),
+      ],
+    );
+  }
+
   Widget _commands() {
     const panels = [
-      ('hero', 'Personaje', Icons.person_outline),
-      ('map', 'Mapa', Icons.map_outlined),
-      ('pets', 'Compañeros', Icons.pets),
-      ('trade', 'Comercio', Icons.storefront_outlined),
-      ('rituals', 'Sacrificios', Icons.local_fire_department_outlined),
-      ('journal', 'Diario', Icons.menu_book),
+      ('hero', 'Atributos', 'helmet'),
+      ('equipment', 'Equipo', 'bag'),
+      ('skills', 'Habilidades', 'star'),
+      ('pets', 'Compañeros', 'paw'),
+      ('trade', 'Comercio', 'market'),
+      ('forge', 'Forja', 'tools'),
+      ('map', 'Mapa', 'map'),
+      ('journal', 'Diario', 'book'),
+      ('rituals', 'Sacrificios', 'ritual'),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -481,12 +530,16 @@ extension _HudPanels on _GameHudState {
             ],
           ),
         const SizedBox(height: 6),
-        for (int i = 0; i < 6; i += 3)
+        for (int i = 0; i < panels.length; i += 3)
           Row(
             children: [
               for (final panel in panels.skip(i).take(3))
                 Expanded(
-                  child: HudAction(panel.$2, panel.$3, () => _panel(panel.$1)),
+                  child: HudAction.illustrated(
+                    panel.$2,
+                    Sigil(panel.$3, size: 29),
+                    () => _panel(panel.$1),
+                  ),
                 ),
             ],
           ),
@@ -516,24 +569,28 @@ extension _HudPanels on _GameHudState {
   Widget _guide() {
     const lines = [
       (
+        'Ataca',
+        'Cuando la espada brilla, las marcas doradas señalan al rival más cercano a tu alcance. Pulsa Atacar y espera a que se llene el aro para repetir. El tercer golpe seguido hace más daño.',
+      ),
+      (
         'Explora',
         'Toca el suelo o usa el joystick. Toca un recurso para recogerlo. Separa dos dedos para acercar la cámara.',
       ),
       (
         'Defiende',
-        'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Toca el edificio para repararlo, mejorarlo, reubicarlo o desmontarlo.',
+        'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Las torres disparan solas. Toca una torre para consultar costes y días de desbloqueo.',
       ),
       (
         'Combate',
-        'El ataque básico es automático. Usa Corte, Rayo y Bálsamo. El daño directo y tus bajas cargan Tempestad. El escudo bloquea y el frasco recupera vida.',
+        'Corte y Rayo dañan a los enemigos. Bálsamo y las pociones recuperan vida. Bloquea justo antes del golpe para contraatacar. El daño directo y tus bajas cargan Tempestad.',
       ),
       (
         'Sobrevive',
-        'El altar te devuelve la vida. Si cae, pierdes la campaña. Usa el retrato para equiparte y el minimapa para orientarte.',
+        'El altar te devuelve la vida. Si cae, pierdes la campaña. Junto al joystick, la mochila abre Equipo, la huella abre Compañeros y la bolsa de oro abre Comercio.',
       ),
       (
         'Teclado',
-        'WASD o flechas para moverte · 1–4 poderes · Espacio bloqueo · Q poción · B construir · I personaje · M mapa · F velocidad · Esc pausa',
+        'WASD o flechas para moverte · J atacar · 1–4 poderes · Espacio bloqueo · Q poción · B construir · I equipo · C compañeros · T comercio · M mapa · F velocidad · Esc pausa',
       ),
     ];
     return Column(

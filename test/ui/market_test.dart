@@ -5,6 +5,32 @@ import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/ui/market.dart';
 
 void main() {
+  testWidgets('El mercado vacío ofrece ir a una aldea de día', (t) async {
+    final sim = Simulation(seed: 42, difficulty: 'Héroe')..day = 2;
+    final w = Workshop(sim);
+    while (w.trader && sim.day < 20) {
+      sim.day++;
+    }
+    expect(w.trader, isFalse);
+    bool closed = false;
+    Widget market() => MaterialApp(
+      home: Scaffold(body: Market(sim, false, () => closed = true)),
+    );
+    sim.night = true;
+    await t.pumpWidget(market());
+    expect(find.text('Ir a la aldea'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+    sim.night = false;
+    await t.pumpWidget(market());
+    await t.tap(find.text('Ir a la aldea'));
+    await t.pump();
+    expect(closed, isTrue);
+    expect(w.trader, isFalse);
+    sim.step(6);
+    expect(w.trader, isTrue);
+    expect(sim.noticeAction, NoticeAction.trade);
+  });
+
   testWidgets('El mercado protege el equipo y registra una vez el encargo', (
     t,
   ) async {

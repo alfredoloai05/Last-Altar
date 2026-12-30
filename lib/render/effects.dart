@@ -208,7 +208,10 @@ extension _Effects on AltarScene {
       return;
     }
     final muzzle =
-        source == null && s.x == s.x.truncate() && s.y == s.y.truncate()
+        !s.byHero &&
+            source == null &&
+            s.x == s.x.truncate() &&
+            s.y == s.y.truncate()
         ? _muzzles[(s.x.toInt(), s.y.toInt())]
         : boss?.muzzle(s) ?? kind?.muzzle(s);
     final start = from + (muzzle ?? const Offset(0, -19));
@@ -228,6 +231,10 @@ extension _Effects on AltarScene {
       _ => 0xfffff3b8,
     };
     final f = (1 - s.life / s.total).clamp(0.0, 1.0);
+    if (s is HeroStrike && s.melee) {
+      _impact(c, s, end, f);
+      return;
+    }
     final progress = (f * 1.6).clamp(0.0, 1.0);
     final delta = end - start;
     final melee = s.type == 'hit';
@@ -271,6 +278,7 @@ extension _Effects on AltarScene {
       );
     }
     if (progress >= 1 || delta.distanceSquared <= 1 || melee) {
+      if (s is HeroStrike && !s.landed) return;
       final a = melee || delta.distanceSquared <= 1
           ? f
           : ((f - .625) / .375).clamp(0.0, 1.0);

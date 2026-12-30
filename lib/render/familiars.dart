@@ -221,6 +221,7 @@ extension _Pack on AltarScene {
     if (u.friendly && u.cd > (animal == _Familiar.wolf ? .4 : .76)) {
       for (final s in sim.shots.reversed) {
         if (s.source != null ||
+            s.byHero ||
             s.x != u.x ||
             s.y != u.y ||
             s.total <= 0 ||

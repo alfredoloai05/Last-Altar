@@ -1,31 +1,87 @@
-# Supervivencia en Pesadilla
+# Equilibrio de campaña · Hito 03
 
-El bot activo completó 100 noches en cinco mundos. Antes de contar una muerte, el juego ofrece perder una habilidad y resistir. La política habitual elige esa opción siempre que puede. Las 24 veces que la utilizó había un jefe vivo. El registro identifica la coincidencia con el jefe, sin atribuirle necesariamente el golpe.
+En Héroe, una partida nueva empieza con una espada común de +2 de daño, 30 de madera, 16 de piedra y 2 de hierro. Alcanza para una torre de arqueros. Una segunda torre del mismo tipo exige más madera y piedra. El primer cofre cercano aporta provisiones y los edificios productivos deben completar un ciclo diurno antes de entregar recursos.
 
-| Semilla | Habilidades sacrificadas | Mínimo de vida del altar | Muertes al optar por resucitar | Noches completas con defensa pasiva |
+La primera mejora de una torre y la primera fusión de dos torres iguales se habilitan al amanecer del día 3, después de defender el altar dos noches. Sigue haciendo falta pagar la mejora o entregar la otra torre. Se pueden reforzar murallas, puertas y trampas desde el primer día. Las partidas guardadas conservan el equipo y los niveles que ya tenían.
+
+| Progreso | Primer día disponible |
+|---|---:|
+| Torres de nivel 2, 3, 4 y 5 | 3, 6, 11 y 21 |
+| Fusiones secretas y legendarias | 6 y 11 |
+| Mejoras de equipo desde el segundo rango hasta el mítico | 3, 6, 11, 21 y 31 |
+
+## Al terminar la segunda noche
+
+Promedio de cinco semillas con defensa activa. La referencia es la revisión `81d8618`. La producción en reposo solo cuenta recursos recibidos de día, sin movimiento ni enemigos. La vida mínima es la media del valor más bajo registrado en cada partida.
+
+| Indicador | Héroe antes | Héroe ahora | Pesadilla antes | Pesadilla ahora |
 |---|---:|---:|---:|---:|
-| 42 | 5 | 51 % | 3 | 100 |
-| 405 | 4 | 69 % | 3 | 100 |
-| 2026 | 4 | 49 % | 10 | 99 |
-| 123456 | 5 | 57 % | 6 | 59 |
-| 240425 | 6 | 63 % | 7 | 100 |
+| Construcciones realizadas | 13,8 | 3,6 | 13 | 2,8 |
+| Mejoras de torres | 13,8 | 0 | 14,4 | 0 |
+| Nivel del héroe | 5 | 3 | 5 | 3 |
+| Producción en reposo | 634,4 | 45,6 | 645 | 42,6 |
+| Oro en el almacén | 144,6 | 40,6 | 181,8 | 48,4 |
+| Vida mínima del héroe | 100 % | 56,6 % | 100 % | 30,6 % |
 
-Las dos primeras columnas de rendimiento corresponden al bot activo. Las otras dos cambian una política cada vez. Si el bot opta por resucitar, acumula 29 muertes y las cinco fortalezas sobreviven. Si se retiran las acciones manuales de combate y las reparaciones de noche, manteniendo la progresión, el ataque básico y los sacrificios, caen dos altares en las noches 60 y 100.
+## Supervivencia del altar
 
-## Reproducción
+Cada celda indica cuántas de las cinco fortalezas superaron la noche indicada. La muerte del héroe permite resucitar si el altar sigue en pie. En Héroe, por ejemplo, las cinco fortalezas activas superaron la noche 5 con una media de dos caídas del personaje, contando también los sacrificios.
 
-Desde la raíz del proyecto, con Dart instalado, sustituye la semilla por cualquiera de las anteriores.
+| Modo | Activa N2 | Pasiva N2 | Activa N5 | Pasiva N5 | Activa N10 | Pasiva N10 |
+|---|---:|---:|---:|---:|---:|---:|
+| Aprendiz | 5 | 5 | 5 | 5 | 5 | 5 |
+| Héroe | 5 | 5 | 5 | 1 | 5 | 0 |
+| Pesadilla | 5 | 0 | 5 | 0 | 5 | 0 |
+| Caos | 5 | 2 | 5 | 0 | 3 | 0 |
+
+En Aprendiz, al finalizar la quinta noche, la media de vida mínima del héroe fue del 71 % con defensa activa y del 23,8 % con defensa pasiva. Conviene comprobar en el teléfono si la transición desde Aprendiz a Héroe resulta demasiado brusca.
+
+### Pesadilla con objetivo de 100 noches
+
+| Semilla | Noches activas antes | Noches activas ahora | Muertes ahora | Sacrificios de habilidad ahora | Noches pasivas ahora |
+|---|---:|---:|---:|---:|---:|
+| 42 | 100 | 19 | 36 | 17 | 1 |
+| 405 | 100 | 14 | 16 | 13 | 1 |
+| 2026 | 100 | 39 | 92 | 31 | 1 |
+| 123456 | 100 | 11 | 15 | 11 | 1 |
+| 240425 | 100 | 49 | 14 | 40 | 1 |
+
+Las cinco partidas activas anteriores también utilizaban sacrificios para evitar morir. Las cifras de muertes y sacrificios son de la versión actual. Una muerte del héroe deja el altar sin su ayuda durante seis segundos.
+
+### Exploración, arco y compañeros
+
+Para separar el valor de la exploración del de los sacrificios, repetimos la ruta ampliada eligiendo siempre la resurrección cuando el héroe recibía un golpe mortal.
+
+| Semilla | Noches con sacrificios | Habilidades entregadas | Noches sin sacrificios | Resurrecciones sin sacrificar |
+|---|---:|---:|---:|---:|
+| 42 | 69 | 58 | 100 | 49 |
+| 405 | 100 | 79 | 89 | 17 |
+| 2026 | 94 | 83 | 89 | 22 |
+| 123456 | 99 | 85 | 89 | 28 |
+| 240425 | 100 | 82 | 69 | 23 |
+
+Dos de las cinco partidas con sacrificios y una sin ellos llegaron a la noche 100. Las tres sufrieron decenas de caídas del personaje. Conservar las habilidades puede compensar dejar la fortaleza sin el héroe durante la resurrección. Conviene probar esta decisión en el teléfono antes de cambiar su coste. Las existencias de materiales en las campañas largas todavía pueden crecer mucho.
+
+## Reproducción y límites
+
+Desde la raíz del proyecto, cambia la semilla, el límite de noches (1 a 100), el modo y la estrategia. Los informes salen en JSON.
 
 ```sh
+dart tool/survival.dart 240425 2 Héroe active
+dart tool/survival.dart 240425 5 Aprendiz passive
 dart tool/survival.dart 240425 100 Pesadilla active
-dart tool/survival.dart 240425 100 Pesadilla revive
 dart tool/survival.dart 240425 100 Pesadilla passive
+dart tool/survival.dart 240425 100 Pesadilla revive
+dart tool/survival.dart 240425 100 Pesadilla ranger
+dart tool/survival.dart 240425 100 Pesadilla rangerRevive
 ```
 
-Sin dificultad ni estrategia se mantienen los cuatro modos y el comportamiento original. El informe distingue muertes, sacrificios, caídas totales, vida mínima del altar, noches de sacrificio, jefes presentes y torres de arqueros de nivel 5 al amanecer del día 5.
+- `active` recolecta de día y prioriza arqueros e Ingeniería. Por la noche persigue enemigos cerca del altar, pulsa el ataque cuando puede alcanzar a un blanco, usa poderes, se cura y repara estructuras.
+- `passive` sigue el mismo plan diurno. De noche solo resuelve elecciones obligatorias y omite las presentaciones. Las torres siguen atacando. El campo `ataquesManuales` debe valer cero.
+- `revive` juega como `active` y elige la resurrección en vez de perder una habilidad.
+- `ranger` añade aldea y santuario al recorrido, elige la primera opción de los capítulos disponibles, intenta forjar un arco, domestica cuando puede y compra materiales. Un arma puede romperse y los compañeros pueden morir durante una invasión.
+- `rangerRevive` sigue la ruta ampliada y elige resucitar en el altar.
 
-## Qué conviene medir a continuación
+Todas las estrategias parten del inventario inicial. Las tres primeras siguen un recorrido fijo de nueve puntos y omiten las recompensas del diario, el comercio y los compañeros. Ninguna aprovecha las mazmorras ni las fusiones. El ataque anterior era automático y el plan de construcción cambió para priorizar la primera torre. La comparación mide el efecto conjunto del nuevo balance y los controles. Cinco semillas por estrategia sirven para detectar regresiones, pero no predicen las probabilidades de victoria de una persona.
 
-En las cinco partidas activas ya hay seis torres de arqueros al máximo al amanecer del día 5. Ingeniería y Bastión siguen aumentando el daño después. En una variante experimental se aumentó gradualmente la salud de los enemigos comunes de Pesadilla entre las noches 26 y 100 hasta un 20 %. El bot activo gastó 38 habilidades en vez de 24 y volvió a superar las cinco partidas. La defensa pasiva volvió a superar tres. La variante quedó fuera del juego.
-
-La siguiente comparación debería aislar el coste de las últimas mejoras de las torres y el efecto de acumular Ingeniería y Bastión. Cinco semillas con la misma estrategia sirven para comparar versiones, pero no estiman la dificultad que encontrará una persona al jugar por primera vez. Conviene contrastarlas con partidas en el teléfono antes de cambiar las reglas.
+Las pruebas de [progresión](../test/game/progression_test.dart) cubren la espada, el prólogo, los cofres, los plazos, los costes y la persistencia. [La simulación de la primera noche](../test/game/headless.dart) comprueba por separado una torre de arqueros y un héroe quieto en doce semillas por dificultad.

@@ -10,6 +10,7 @@ import 'package:last_altar/game/simulation.dart';
 part 'pigments.dart';
 part 'livery.dart';
 part 'ground.dart';
+part 'map_art.dart';
 part 'terrain.dart';
 part 'ruins.dart';
 part 'buildings.dart';
@@ -23,6 +24,7 @@ part 'bosses.dart';
 part 'invaders.dart';
 part 'familiars.dart';
 part 'effects.dart';
+part 'swing.dart';
 
 typedef _Layer = ({double depth, void Function() paint});
 
@@ -95,12 +97,9 @@ class AltarScene extends FlameGame {
   Structure? relocating;
   Offset? pending;
   double _width = 0, _height = 0, _t = 0;
-  Offset? _lastPosition;
   final _strides = Expando<_Gait>();
   _Gait? _rideGait;
   final _presentPets = <Offset>[];
-  Shot? _heroStrike;
-  bool _mirror = false, _facingAway = false;
   bool get _particles => sim.extra['particles'] != false;
   bool get _shadows => sim.extra['shadows'] != false;
   int get _frame => (_t * 9).floor() % 8;
@@ -149,11 +148,6 @@ class AltarScene extends FlameGame {
   void update(double dt) {
     super.update(dt);
     _t += math.min(.1, dt);
-    final pos = Offset(sim.x - sim.y, sim.x + sim.y);
-    final delta = pos - (_lastPosition ?? pos);
-    if (delta.dx.abs() > .001) _mirror = delta.dx < 0;
-    if (delta.distanceSquared > .00001) _facingAway = delta.dy < -.001;
-    _lastPosition = pos;
   }
 
   @override
@@ -218,9 +212,20 @@ class AltarScene extends FlameGame {
       _tileOutline(canvas, p, 0xfff9c770, fill: 0x38ffd44d);
       _ring(canvas, p, 12 + math.sin(_t * 6) * 3, 0xfffff4c8);
     }
+    Shot? playerAction;
     for (final shot in sim.shots) {
       if (shot.type == 'warn') {
         _warnAttack(canvas, shot);
+        continue;
+      }
+      // A companion or trap may shoot from the player's tile. Only explicit
+      // player actions can animate the weapon. A manual swing has priority.
+      if (shot.byHero) {
+        if (shot is HeroStrike ||
+            playerAction is! HeroStrike &&
+                (sim.gathering || shot.x != shot.tx || shot.y != shot.ty)) {
+          playerAction = shot;
+        }
         continue;
       }
       final source = shot.source;
@@ -232,15 +237,17 @@ class AltarScene extends FlameGame {
         _attacks[source] = shot;
       }
     }
+    final target = preview == null ? sim.attackTarget : null;
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
       if (u.hp > 0 &&
           view.inflate(u.boss ? 170 : 80).contains(p) &&
           (u.friendly || sim.revealed(u.x.round(), u.y.round()))) {
+        if (u == target) _markTarget(canvas, u, p);
         _actor(canvas, u, p);
       }
     }
-    _player(canvas);
+    _player(canvas, playerAction);
     _layers.sort((a, b) => a.depth.compareTo(b.depth));
     for (final layer in _layers) {
       layer.paint();
@@ -495,49 +502,39 @@ class AltarScene extends FlameGame {
     if (boss != null) _boss(c, u, p, boss);
   }
 
-  void _player(Canvas c) {
-    if (sim.respawn > 0 || sim.over) {
-      _heroStrike = null;
-      return;
-    }
-    final style = _look(sim.extra, sim.affinity, sim.mounted);
-    final guarding = sim.guard > 0;
-    final harvest = sim.gathering && !guarding
+  void _player(Canvas c, Shot? action) {
+    if (sim.respawn > 0 || sim.over) return;
+    final swing = action is HeroStrike ? action : null;
+    final style = _look(
+      sim.extra,
+      sim.affinity,
+      sim.mounted,
+      weapon: swing?.weapon,
+    );
+    final guarding = sim.guard > 0 && swing == null;
+    final harvest = sim.gathering && !guarding && swing == null
         ? sim.feature(sim.x.round(), sim.y.round())
         : null;
     final idle = !sim.moving || harvest != null;
     final f = idle ? (_t * 5).floor() % 8 : _frame;
-    // A shot keeps its launch coordinates as the hero walks. Track its
-    // identity through recovery, and drop it as soon as it leaves the scene.
-    Shot? action;
-    if (!guarding) {
-      for (final s in sim.shots.reversed) {
-        if (s.source != null ||
-            s.type == 'heal' ||
-            s.type == 'warn' ||
-            s.total <= 0)
-          continue;
-        if (harvest == null && s.x == s.tx && s.y == s.ty) continue;
-        if (harvest != null && s.type != 'hit') continue;
-        if (identical(s, _heroStrike) ||
-            ((s.x - sim.x).abs() < .2 && (s.y - sim.y).abs() < .2)) {
-          action = s;
-          break;
-        }
-      }
-    }
-    _heroStrike = action;
     var strike = 0;
-    if (action != null) {
+    var dx = sim.facingX, dy = sim.facingY;
+    if (action != null && !guarding) {
       final t = (1 - action.life / action.total).clamp(0.0, 1.0);
       strike = 1 + (t * 4).floor().clamp(0, 3);
-      if (harvest == null) {
-        _mirror = action.tx - action.x < action.ty - action.y;
-        _facingAway = false;
+      if (harvest == null && (action.tx != action.x || action.ty != action.y)) {
+        dx = action.tx - action.x;
+        dy = action.ty - action.y;
       }
     }
+    final mirror = dx < dy;
+    final back = !sim.mounted && dx + dy < -.35 * (dx - dy).abs() && !guarding;
     final particles = _particles && style.stage.abs() >= 3;
-    final back = !sim.mounted && _facingAway && strike == 0 && !guarding;
+    final aimed = swing != null && swing.melee;
+    final angle = aimed ? math.atan2((dx + dy) * .5, (dx - dy).abs()) : 0.0;
+    // Quantise pitch only for cached sprite poses, never for the hit itself.
+    final pitch = aimed ? (angle * 6 / math.pi).round() : null;
+    final reverse = aimed && swing.combo == 2;
     if (!sim.mounted) _rideGait = null;
     final pose = sim.mounted
         ? (_rideGait ??= _Gait()).sample(_t, sim.x, sim.y, sim.inDungeon)
@@ -555,12 +552,25 @@ class AltarScene extends FlameGame {
             _bondRow(sim.affinity),
             pose,
             Offset.zero,
-            _mirror,
+            mirror,
           );
         }
+        if (aimed && back) _swing(c, swing, rider, mirror, angle);
         _atlas.stamp(
           c,
-          ('hero', style, f, strike, guarding, idle, back, harvest, particles),
+          (
+            'hero',
+            style,
+            f,
+            strike,
+            guarding,
+            idle,
+            back,
+            harvest,
+            particles,
+            pitch,
+            reverse,
+          ),
           rider,
           (b) => _hero(
             b,
@@ -572,10 +582,13 @@ class AltarScene extends FlameGame {
             back: back,
             particles: particles,
             harvest: harvest,
+            pitch: pitch,
+            reverse: reverse,
           ),
-          mirror: _mirror,
+          mirror: mirror,
         );
-        if (guarding || sim.invulnerable > 0) {
+        if (aimed && !back) _swing(c, swing, rider, mirror, angle);
+        if (sim.guard > 0 || sim.invulnerable > 0) {
           final middle = rider.translate(0, sim.mounted ? -13 : -21);
           final radius = sim.mounted ? 34.0 : 26.0;
           c.drawCircle(middle, radius, _brush..color = const Color(0x334dcdff));

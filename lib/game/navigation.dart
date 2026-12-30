@@ -13,6 +13,37 @@ Iterable<Cell> _neighbors(Cell p) sync* {
 
 int _distance(Cell p, Cell q) => (p.$1 - q.$1).abs() + (p.$2 - q.$2).abs();
 
+List<Cell> _trace(Cell start, Cell goal, Map<Cell, Cell> previous) {
+  final route = <Cell>[];
+  for (var cell = goal; cell != start; cell = previous[cell]!) {
+    route.add(cell);
+  }
+  return route.reversed.toList();
+}
+
+/// Find the nearest *reachable* destination on a uniform-cost grid. A wall
+/// may cut off the geometrically closest landmark even if it is visible.
+List<Cell> nearestPath(
+  Cell start,
+  bool Function(Cell) passable,
+  bool Function(Cell) match, {
+  int budget = 2200,
+}) {
+  if (match(start)) return [start];
+  final frontier = Queue<Cell>()..add(start);
+  final previous = {start: start};
+  while (frontier.isNotEmpty && budget-- > 0) {
+    final cell = frontier.removeFirst();
+    for (final next in _neighbors(cell)) {
+      if (previous.containsKey(next) || !passable(next)) continue;
+      previous[next] = cell;
+      if (match(next)) return _trace(start, next, previous);
+      frontier.add(next);
+    }
+  }
+  return [];
+}
+
 /// Bounded A*. The budget prevents an unreachable tap from blocking the UI.
 List<Cell> findPath(
   Cell start,
@@ -32,13 +63,7 @@ List<Cell> findPath(
     final current = queue.removeLast();
     if (queue.isEmpty) frontier.remove(priority);
     if (!done.add(current)) continue;
-    if (current == goal) {
-      final reverse = <Cell>[];
-      for (Cell p = goal; p != start; p = cameFrom[p]!) {
-        reverse.add(p);
-      }
-      return reverse.reversed.toList();
-    }
+    if (current == goal) return _trace(start, goal, cameFrom);
     final g = cost[current]! + 1;
     for (final next in _neighbors(current)) {
       if ((cost[next] ?? 0x7fffffff) <= g || blocked(next)) continue;

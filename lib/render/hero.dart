@@ -14,7 +14,12 @@ typedef _Look = ({
   bool mounted,
 });
 
-_Look _look(Map<String, dynamic> choices, int affinity, bool mounted) {
+_Look _look(
+  Map<String, dynamic> choices,
+  int affinity,
+  bool mounted, {
+  String? weapon,
+}) {
   int feature(String key, int max) =>
       ((choices[key] as num?)?.toInt() ?? 0).clamp(0, max);
   var armor = -1;
@@ -33,7 +38,7 @@ _Look _look(Map<String, dynamic> choices, int affinity, bool mounted) {
     hair: feature('hair', 3),
     face: feature('face', 3),
     outfit: _Livery.decode(choices['outfit']),
-    weapon: (choices['weapon'] as String?) ?? 'Puños',
+    weapon: weapon ?? (choices['weapon'] as String?) ?? 'Puños',
     stage: _stage(affinity),
     armor: armor,
     mounted: mounted,
@@ -50,6 +55,8 @@ void _hero(
   bool back = false,
   bool particles = true,
   String? harvest,
+  int? pitch,
+  bool reverse = false,
 }) {
   final pixels = _HeroPixels(b, style);
   final walking = !idle && !style.mounted;
@@ -72,7 +79,7 @@ void _hero(
   }
   b.c.translate(lunge.toDouble(), lift.toDouble());
 
-  final (x, y) = guarding
+  final (handX, handY) = guarding
       ? (8, -19)
       : switch (strike) {
           1 => (12, -24),
@@ -81,13 +88,27 @@ void _hero(
           4 => (12, -18),
           _ => (11 - swing, -18 - swing.abs() ~/ 2),
         };
+  final x = handX - (pitch?.abs() ?? 0);
+  final y = handY + (pitch ?? 0) * 2 + (reverse && strike == 1 ? 8 : 0);
   final leftX = guarding ? -7 : -10 + swing;
   final leftY = guarding ? -19 : -16 - swing.abs() ~/ 2;
   pixels.arm(x, y, near: false);
   pixels.tunic(back);
   pixels.arm(leftX, leftY, near: true);
   if (harvest == null) {
-    _heroGear(b, style, x, y, leftX, leftY, strike, guarding, frame);
+    _heroGear(
+      b,
+      style,
+      x,
+      y,
+      leftX,
+      leftY,
+      strike,
+      guarding,
+      frame,
+      pitch,
+      reverse,
+    );
   } else if (harvest != 'herb') {
     final (dx, dy) = const [
       (6, -12),

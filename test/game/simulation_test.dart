@@ -53,6 +53,7 @@ void main() {
       expect(r.feature(-4, -1), '');
       r.day += 3;
       expect(r.feature(-4, -1), 'wood');
+      r.gain('crystal', 5);
       final crystals = r.resources['crystal']!;
       r.returnHome();
       expect(r.x, 1);
@@ -70,8 +71,10 @@ void main() {
         s.recruit(kind);
       expect(s.pets.where((p) => p.active), hasLength(3));
       expect(s.pets.last.order, 'Defender');
+      final coins = s.resources['gold']!;
       arrive(s, 4, -1);
-      expect(s.extra['chests'], 1);
+      expect(s.resources['gold'], greaterThan(coins));
+      expect(s.feature(4, -1), isEmpty);
       arrive(s, -4, -5);
       expect(s.extra['village'], 1);
       expect(reload(s).pets, hasLength(4));
@@ -100,7 +103,7 @@ void main() {
       s.step(3);
       r.step(3);
       expect(r.toJson(), s.toJson());
-      expect(r.extra['chests'], 1);
+      expect(r.feature(4, -1), isEmpty);
     });
   });
   group('Interior', () {
@@ -181,7 +184,7 @@ void main() {
     test(
       'fusión por nivel, secreta y legendaria sin reutilizar componentes',
       () {
-        final s = game();
+        final s = game()..day = 11;
         s.resources.updateAll((_, v) => 1000);
         s.build('archer', 1, 0);
         s.build('archer', -1, 0);
@@ -203,7 +206,7 @@ void main() {
       },
     );
     test('reparar y mejorar respeta el nivel máximo', () {
-      final s = game();
+      final s = game()..day = 11;
       s.resources.updateAll((_, v) => 1000);
       s.build('wall', 1, 0);
       final w = s.structures.last;
@@ -223,11 +226,14 @@ void main() {
       final mill = s.structures.last;
       final before = s.resources['wood']!;
       s.step(13);
+      expect(s.resources['wood'], before);
+      s.step(12);
       expect(s.resources['wood'], greaterThan(before));
       mill.wear = 1;
       final idle = s.resources['wood'];
       s.step(15);
       expect(s.resources['wood'], idle);
+      s.gain('stone', 6);
       s.repair(mill);
       expect(mill.wear, 0);
       s.skipDay();
@@ -236,6 +242,7 @@ void main() {
     });
     test('las trampas encadenan, ignoran voladores y se recargan', () {
       final s = game();
+      s.gain('iron', 1);
       s.build('spikes', -2, 0);
       s.build('bomb', -3, 0);
       final flying = Unit('harpy', -2, 0, 80);
@@ -271,6 +278,9 @@ void main() {
       s.block();
       s.step(.1);
       expect(s.hp, s.maxHp);
+      expect(s.extra['hits'], 0);
+      expect(u.hp, lessThan(300));
+      expect(s.attack(), isTrue);
       expect(s.extra['hits'], 1);
       expect(u.hp, lessThan(261));
       expect(s.ultimate, greaterThan(0));
@@ -380,9 +390,10 @@ void main() {
       'un asedio continúa igual tras guardado y termina con la última baja',
       () {
         final s = game();
-        s.build('archer', 2, 0);
-        s.build('archer', -2, 0);
-        s.build('archer', 0, 2);
+        s.resources.updateAll((_, _) => 100);
+        expect(s.build('archer', 2, 0), isTrue);
+        expect(s.build('archer', -2, 0), isTrue);
+        expect(s.build('archer', 0, 2), isTrue);
         s.skipDay();
         s.step(10);
         final b = reload(s);

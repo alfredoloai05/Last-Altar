@@ -47,6 +47,7 @@ extension Snapshot on Simulation {
     'canRide': canRide,
     'message': _message,
     'messageTime': _messageTime,
+    if (_noticeAction != null) 'noticeAction': _noticeAction!.name,
     'extra': _copy(extra),
     'resources': {...resources},
     'choices': [...choices],
@@ -60,6 +61,8 @@ extension Snapshot on Simulation {
     'portals': _cells(portals),
     'targetX': targetX,
     'targetY': targetY,
+    'facingX': facingX,
+    'facingY': facingY,
     'heroCooldown': _heroCooldown,
     'guardCooldown': _guardCooldown,
     'invulnerable': _invulnerable,
@@ -144,6 +147,9 @@ Simulation _restore(Data j) {
     ..canRide = j['canRide']
     .._message = j['message']
     .._messageTime = j['messageTime']
+    .._noticeAction = NoticeAction.values
+        .where((action) => action.name == j['noticeAction'])
+        .firstOrNull
     ..extra = _copy(j['extra'])
     ..resources = Map<String, int>.from(j['resources'])
     ..choices = List<String>.from(j['choices'])
@@ -155,6 +161,8 @@ Simulation _restore(Data j) {
     ..portals = _positions(j['portals'])
     ..targetX = j['targetX']
     ..targetY = j['targetY']
+    .._facingX = (j['facingX'] as num?)?.toDouble() ?? 1
+    .._facingY = (j['facingY'] as num?)?.toDouble() ?? 0
     .._heroCooldown = j['heroCooldown']
     .._guardCooldown = j['guardCooldown']
     .._invulnerable = j['invulnerable']

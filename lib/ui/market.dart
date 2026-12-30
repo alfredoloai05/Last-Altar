@@ -16,6 +16,7 @@ class Market extends StatefulWidget {
 
 class _MarketState extends State<Market> {
   late final w = Workshop(widget.sim);
+  late final bool _canVisitVillage = !w.s.night && w.s.canVisit('village');
   String notice = '';
   int? confirm;
   int tab = 0;
@@ -67,10 +68,25 @@ class _MarketState extends State<Market> {
                         children: [
                           Text('El campamento está vacío', style: book(22)),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Los mercaderes llegan algunos días. Visita una aldea para abrir una ruta de comercio diurna.',
+                          Text(
+                            w.s.inDungeon
+                                ? 'Regresa al exterior para comerciar.'
+                                : w.s.night
+                                ? 'El mercado cierra de noche. Vuelve al amanecer.'
+                                : 'Visita una aldea para abrir una ruta de comercio diurna.',
                             style: small,
                           ),
+                          if (_canVisitVillage) ...[
+                            const SizedBox(height: 10),
+                            Rune(
+                              'Ir a la aldea',
+                              () {
+                                if (w.s.visit('village')) widget.close();
+                              },
+                              icon: Icons.near_me_outlined,
+                              lit: true,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -230,11 +246,11 @@ class _MarketState extends State<Market> {
                     ),
                   _row(
                     const Sigil('chest', size: 44),
-                    w.rareTrader ? 'Pieza legendaria' : 'Pieza rara',
+                    'Pieza ${ranks[w.pieceRank].toLowerCase()}',
                     'Una pieza sorpresa por visita',
                     bought
                         ? const Rune('Agotada', null)
-                        : _price(w.rareTrader ? 140 : 42, () => run(w.buy(3))),
+                        : _price(w.piecePrice, () => run(w.buy(3))),
                   ),
                 ] else if (tab == 1) ...[
                   if (w.bag.isEmpty)

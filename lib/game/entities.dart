@@ -144,6 +144,7 @@ class Shot {
   // Transient identity for animation. Save files keep just the trajectory
   // and remaining lifetime, even if the attacker is already gone.
   final Unit? source;
+  final bool byHero;
   Shot(
     this.type,
     this.x,
@@ -152,8 +153,17 @@ class Shot {
     this.ty, [
     double seconds = .24,
     this.source,
+    this.byHero = false,
   ]) : life = seconds,
        total = seconds;
+  Shot.fromHero(
+    String type,
+    double x,
+    double y,
+    double tx,
+    double ty, [
+    double seconds = .24,
+  ]) : this(type, x, y, tx, ty, seconds, null, true);
   Shot.fromUnit(
     String type,
     Unit unit,
@@ -169,8 +179,60 @@ class Shot {
     'ty': ty,
     'total': total,
     'life': life,
+    if (byHero && this is! HeroStrike) 'byHero': true,
   };
-  factory Shot.fromJson(Data j) =>
-      Shot(j['type'], j['x'], j['y'], j['tx'], j['ty'], j['total'])
-        ..life = j['life'];
+  factory Shot.fromJson(Data j) {
+    final shot = j['weapon'] == null
+        ? Shot(
+            j['type'],
+            j['x'],
+            j['y'],
+            j['tx'],
+            j['ty'],
+            j['total'],
+            null,
+            j['byHero'] ?? false,
+          )
+        : HeroStrike(
+            j['type'],
+            j['x'],
+            j['y'],
+            j['tx'],
+            j['ty'],
+            seconds: j['total'],
+            weapon: j['weapon'],
+            combo: j['combo'],
+            critical: j['critical'],
+          );
+    return shot..life = j['life'];
+  }
+}
+
+/// The attack has already resolved. This carries the pose and impact through
+/// animation and saves, even if that strike broke the equipped weapon.
+class HeroStrike extends Shot {
+  final String weapon;
+  final int combo;
+  final bool critical;
+  bool get landed => combo != 0;
+  bool get melee => type == 'hit' || type == 'void';
+  HeroStrike(
+    String type,
+    double x,
+    double y,
+    double tx,
+    double ty, {
+    required double seconds,
+    required this.weapon,
+    required this.combo,
+    required this.critical,
+  }) : super.fromHero(type, x, y, tx, ty, seconds);
+
+  @override
+  Data toJson() => {
+    ...super.toJson(),
+    'weapon': weapon,
+    'combo': combo,
+    'critical': critical,
+  };
 }

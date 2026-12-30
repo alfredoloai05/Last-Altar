@@ -17,11 +17,13 @@ class _JoystickState extends State<_Joystick> {
     final delta = e.localPosition - const Offset(radius, radius);
     final len = delta.distance;
     setState(() => _thumb = len > reach ? delta * (reach / len) : delta);
-    if (len < 3) {
+    const deadZone = 4.0;
+    if (len <= deadZone) {
       widget.move(0, 0);
       return;
     }
-    final dir = _isoDirection(delta);
+    final strength = ((len - deadZone) / (reach - deadZone)).clamp(.0, 1.0);
+    final dir = _isoDirection(delta) * strength;
     widget.move(dir.dx, dir.dy);
   }
 
@@ -101,80 +103,6 @@ class _JoystickState extends State<_Joystick> {
 Offset _isoDirection(Offset delta) {
   final v = Offset(delta.dx + 2 * delta.dy, 2 * delta.dy - delta.dx);
   return v.distanceSquared > 0 ? v / v.distance : Offset.zero;
-}
-
-/// Radar rotates coordinates in the same direction as the isometric terrain.
-class _Radar extends CustomPainter {
-  const _Radar(this.sim);
-  final Simulation sim;
-  @override
-  bool shouldRepaint(_Radar old) => true;
-  @override
-  void paint(Canvas c, Size size) {
-    final r = size.width / 2;
-    final center = Offset(r, r);
-    final p = Paint();
-    c.drawCircle(center, r, p..color = hudGold);
-    c.drawCircle(center, r - 1.5, p..color = hudInk);
-    c.save();
-    c.clipPath(Path()..addOval(Rect.fromCircle(center: center, radius: r - 3)));
-    Offset at(double x, double y) {
-      final dx = x - sim.x, dy = y - sim.y;
-      return Offset(r + (dx - dy) * 1.54, r + (dx + dy) * .77);
-    }
-
-    final tx = sim.x.round(), ty = sim.y.round();
-    const palette = <String, Color>{
-      'grass': Color(0xFF4A6340),
-      'forest': Color(0xFF344B30),
-      'marble': Color(0xFF938C79),
-      'ash': Color(0xFF6C4036),
-      'void': Color(0xFF52345F),
-      'hades': Color(0xFF34626B),
-      'water': Color(0xFF2D506D),
-      'rock': Color(0xFF535365),
-      'road': Color(0xFFAB9262),
-      'dungeon': Color(0xFF485062),
-    };
-    for (int i = -20; i <= 20; i += 3) {
-      for (int j = -20; j <= 20; j += 3) {
-        final x = tx + i, y = ty + j;
-        final pos = at(x.toDouble(), y.toDouble());
-        if ((pos - center).distance > r + 4 || !sim.revealed(x, y)) continue;
-        c.drawCircle(
-          pos,
-          3.5,
-          p..color = palette[sim.terrain(x, y)] ?? const Color(0xFF39414A),
-        );
-      }
-    }
-    if (!sim.inDungeon) {
-      final home = at(0, 0) - center;
-      final pin = home.distance > r - 6
-          ? center + home * ((r - 6) / home.distance)
-          : center + home;
-      c.drawRect(
-        Rect.fromCenter(center: pin, width: 7, height: 7),
-        p..color = hudInk,
-      );
-      c.drawRect(
-        Rect.fromCenter(center: pin, width: 5, height: 5),
-        p..color = hudGold,
-      );
-    }
-    for (final unit in sim.units) {
-      final pos = at(unit.x, unit.y);
-      if ((pos - center).distanceSquared > r * r) continue;
-      c.drawCircle(
-        pos,
-        unit.boss ? 3 : 1.6,
-        p..color = unit.friendly ? hudCyan : hudRose,
-      );
-    }
-    c.restore();
-    c.drawCircle(center, 3.5, p..color = hudInk);
-    c.drawCircle(center, 2.5, p..color = Colors.white);
-  }
 }
 
 class _Rune extends StatelessWidget {
