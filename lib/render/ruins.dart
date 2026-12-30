@@ -177,6 +177,31 @@ extension _Scenery on AltarScene {
     final phase = _t * 3 + seed % 17;
     final pulse = math.sin(phase);
     switch (prop) {
+      case _Prop.olive:
+      case _Prop.oak:
+      case _Prop.spectral:
+        if (!_particles || preview != null) break;
+        final drift = (_t * (.26 + _wilds.wind) + seed % 29 * .15) % 1;
+        final leaf = p.translate(
+          (seed % 30 - 15) +
+              math.sin(drift * 14 + seed % 5) * 8 +
+              drift * (12 + _wilds.wind * 320),
+          -38 * (1 - drift),
+        );
+        final tint = switch (prop) {
+          _Prop.olive => 0xb3cf63,
+          _Prop.oak => 0xff9736,
+          _ => 0xcaa5ff,
+        };
+        final alpha = (math.sin(drift * math.pi) * 235).round();
+        c.drawRect(
+          Rect.fromLTWH(leaf.dx, leaf.dy, 4, 2),
+          _brush..color = Color(alpha << 24 | tint),
+        );
+        c.drawRect(
+          Rect.fromLTWH(leaf.dx + 2, leaf.dy + (pulse > 0 ? -1 : 1), 3, 1.5),
+          _brush..color = Color(alpha << 24 | _spark),
+        );
       case _Prop.brazier:
         final center = p.translate(0, -30);
         _glow(c, center, (sim.night ? 37 : 20) + pulse * 2, 0x8bff9a35);

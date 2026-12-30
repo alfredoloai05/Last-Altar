@@ -3,19 +3,34 @@ part of 'scene.dart';
 // Transient, screen-only state. Nothing here enters a save file or advances
 // the simulation RNG. World-space footprints survive normal camera panning.
 class _Wilds {
+  final works = _ConstructionArt();
+  final wash = Paint();
   Weather sky = Weather.clear;
-  double wind = 0, sun = 0, daylight = 0;
+  double wind = 0, sun = 0, daylight = 0, dawn = 0, dusk = 0;
+  int mote = 0xfbf9af;
   Offset? last;
   bool left = true;
   final prints = <({Offset at, double born, double yaw, bool hoof})>[];
   final startled = <(int, int), ({double born, double dir})>{};
 
   void prepare(Simulation sim, double t) {
+    works.begin(sim, t);
     sky = sim.weather;
     daylight = sim.extra['particles'] == false
         ? (sim.dayProgress * 60).floor() / 60
         : sim.dayProgress;
-    sun = sim.night || sim.inDungeon ? .06 : (.5 - daylight) * .47;
+    dawn = (1 - daylight / .21).clamp(0, 1);
+    dusk = ((daylight - .74) / .26).clamp(0, 1);
+    sun = sim.night || sim.inDungeon ? .06 : (.5 - daylight) * .54;
+    mote = sim.inDungeon
+        ? 0xff984d
+        : !sim.night
+        ? 0xffeea5
+        : switch (sim.nightEvent) {
+            'Luna de sangre' || 'Frenesí' => 0xff784f,
+            'Eclipse' || 'Fractura' => 0xe49bff,
+            _ => 0xade7ff,
+          };
     wind = switch (sky) {
       Weather.breeze => .024,
       Weather.rain => .029,
@@ -57,6 +72,7 @@ class _Wilds {
 
 extension _WeatherArt on AltarScene {
   void _traces(Canvas c) {
+    _rubble(c);
     if (!_particles || preview != null) return;
     for (final print in _wilds.prints) {
       final p = _project(print.at.dx, print.at.dy);
@@ -89,6 +105,7 @@ extension _WeatherArt on AltarScene {
     final sky = _wilds.sky;
     final phase = seed % 37 * .31;
     if (land == 'water') {
+      if (seed % 7 == 2) _shoal(c, p, phase);
       // Broken strips of reflected sunlight, with an occasional leaping fish.
       final wave = _t * 2 + x * .5 + y * .37;
       for (var i = 0; i < 3; i++) {
@@ -139,7 +156,22 @@ extension _WeatherArt on AltarScene {
         );
       }
     }
-    if (land != 'forest' && land != 'grass') return;
+    if (land != 'forest' && land != 'grass') {
+      if (seed % 9 == 0 &&
+          (land == 'ash' || land == 'hades' || land == 'void')) {
+        final light = switch (land) {
+          'ash' => 0x86ff621b,
+          'void' => 0x86c763ff,
+          _ => 0x864df5ce,
+        };
+        _glow(c, p, 11 + 5 * math.sin(_t * 2 + phase), light);
+        _embers(c, p, light, 2);
+      }
+      return;
+    }
+    if (!sky.wet && !sim.night && seed % 43 == 3) {
+      _butterflies(c, p, phase, seed.isEven);
+    }
     if (!sky.wet && (sim.night || sim.dayProgress > .78) && seed % 13 == 3) {
       final glow = math.sin(_t * 2.3 + phase);
       final light = p.translate(math.sin(_t + phase) * 13, -11 + glow * 6);
@@ -190,10 +222,8 @@ extension _WeatherArt on AltarScene {
 
   void _sky(Canvas c, Rect view) {
     final sky = _wilds.sky;
-    if (!sim.night && _wilds.daylight < .14) {
-      final tint = ((1 - _wilds.daylight / .14) * 24).round();
-      c.drawRect(view, _brush..color = Color((tint << 24) | 0xffb565));
-    }
+    _highLight(c, view);
+    if (preview != null) return;
     if (sky.wet) {
       final storm = sky == Weather.storm;
       c.drawRect(view, _brush..color = Color(storm ? 0x49102e50 : 0x301c4169));
@@ -311,5 +341,205 @@ void _animal(_Brush b, bool bird, int pose) {
     final stride = pose == 2 || pose == 4;
     b.box(stride ? -10 : -6, -2, 5, 2, 0xf4c994);
     b.box(stride ? 4 : 2, -2, 4, 2, 0xffdbae);
+  }
+}
+
+// The sky is painted twice. Shadows and reflected light fall on the ground,
+// below the combat telegraphs. Only a soft rim of colour reaches the actors.
+extension _SunAndMoon on AltarScene {
+  void _band(
+    Canvas c,
+    Rect view,
+    int tone,
+    double strength, {
+    bool right = false,
+  }) {
+    if (strength <= 0) return;
+    // Negative keys separate the fixed directional palette from radial
+    // lights. Strength is a paint multiplier, never an unbounded cache key.
+    final wash = _wilds.wash
+      ..shader = _lightPalette.putIfAbsent(
+        -tone,
+        () => ui.Gradient.linear(Offset.zero, const Offset(.7, .85), [
+          Color(tone),
+          Color(tone & 0xffffff),
+        ]),
+      )
+      ..color = Color((strength.clamp(0, 1) * 255).round() << 24 | 0xffffff);
+    c.save();
+    c.translate(right ? view.right : view.left, view.top);
+    c.scale(right ? -view.width : view.width, view.height);
+    c.drawRect(const Rect.fromLTWH(0, 0, 1, 1), wash);
+    c.restore();
+    wash.shader = null;
+  }
+
+  void _horizonLight(Canvas c, Rect view) {
+    if (sim.night) {
+      final shade = switch (sim.nightEvent) {
+        'Luna de sangre' => 0xb1400d28,
+        'Frenesí' => 0xa834132b,
+        'Eclipse' => 0xbb1e0c45,
+        'Fractura' => 0xad271452,
+        'Marea ósea' => 0xab052d37,
+        'Niebla' => 0x9b15334c,
+        _ => 0xa4071945,
+      };
+      c.drawRect(view, _brush..color = Color(shade));
+      return;
+    }
+    final dawn = _wilds.dawn, dusk = _wilds.dusk;
+    if (dawn > 0) {
+      c.drawRect(
+        view,
+        _brush..color = Color((dawn * 45).round() << 24 | 0x493456),
+      );
+      _band(c, view, 0xaaff9144, dawn);
+    } else if (dusk > 0) {
+      c.drawRect(
+        view,
+        _brush..color = Color((dusk * 109).round() << 24 | 0x581c47),
+      );
+      _band(c, view, 0xc5ff6e26, dusk, right: true);
+    }
+    if (!_particles || !_shadows || preview != null) return;
+    // Broad moving pools of shade, not tied to individual terrain tiles.
+    final dense = _wilds.sky.wet;
+    final wind = _t * (dense ? 28 : 10);
+    final span = view.width + 620;
+    for (var i = 0; i < 3; i++) {
+      final m = view.left - 310 + (wind + i * span / 3 + sim.seed % 173) % span;
+      final y = view.top + view.height * (.16 + .33 * i);
+      c.save();
+      c.translate(m, y);
+      c.scale(2.7, 1);
+      _glow(c, Offset.zero, 111, dense ? 0x68152b4d : 0x45131b4a);
+      c.restore();
+    }
+  }
+
+  void _highLight(Canvas c, Rect view) {
+    final strength = preview == null ? 1.0 : .45;
+    if (sim.night) {
+      final glow = switch (sim.nightEvent) {
+        'Luna de sangre' => 0xaff3241c,
+        'Frenesí' => 0x88ff6725,
+        'Eclipse' => 0xa09836fd,
+        'Fractura' => 0x8f5554fd,
+        'Marea ósea' => 0x785bffcd,
+        'Niebla' => 0x826899b2,
+        _ => 0x62356fae,
+      };
+      _band(c, view, glow, strength, right: true);
+      if (sim.nightEvent == 'Eclipse') _band(c, view, 0x92372baf, strength);
+      if (sim.nightEvent == 'Luna de sangre')
+        _band(c, view, 0x67940023, strength);
+      return;
+    }
+    final sun = (_wilds.sky.wet ? .25 : 1.0) * strength;
+    _band(c, view, 0x78ffd678, _wilds.dawn * sun);
+    _band(c, view, 0x449584db, _wilds.dawn * strength, right: true);
+    _band(c, view, 0x78ffac3e, _wilds.dusk * sun, right: true);
+    _band(c, view, 0x54522d98, _wilds.dusk * strength);
+    if (_wilds.sky == Weather.fog) _band(c, view, 0x9dccdaec, strength);
+  }
+
+  void _sunRays(Canvas c, Rect view) {
+    final warmth = _wilds.dawn + _wilds.dusk;
+    final arc = math.cos(math.pi * _wilds.daylight);
+    final tilt = view.height * .66 * arc;
+    final drift = math.sin(_t * .24) * 16;
+    final x = view.center.dx - view.width * .31 * arc + drift;
+    final tone = _mix(0xfff5bd, 0xffc555, _wilds.dusk);
+    for (final (offset, span, alpha) in const [
+      (-.095, .015, .53),
+      (-.052, .038, .84),
+      (.016, .08, 1.0),
+      (.14, .028, .7),
+    ]) {
+      final left = x + view.width * offset, w = view.width * span;
+      final beam = Path()
+        ..moveTo(left, view.top)
+        ..lineTo(left + w, view.top)
+        ..lineTo(left + tilt + w * 1.4, view.bottom)
+        ..lineTo(left + tilt - w * .5, view.bottom)
+        ..close();
+      c.drawPath(
+        beam,
+        _brush..color = Color(((9 + warmth * 27) * alpha).round() << 24 | tone),
+      );
+    }
+  }
+}
+
+extension _SmallWildlife on AltarScene {
+  void _butterflies(Canvas c, Offset p, double phase, bool blue) {
+    for (var i = 0; i < 2; i++) {
+      final t = _t * 1.35 + phase + i * 2.4;
+      final at = p.translate(
+        math.sin(t) * 14,
+        math.cos(t * .82) * 5 - 11 + math.sin(t * 3.3) * 3,
+      );
+      final pose = (math.sin(18 * t) + 1.0).round();
+      _atlas.stamp(
+        c,
+        ('butterfly', blue, pose),
+        at,
+        (b) {
+          final tip = pose + 2;
+          final tint = blue ? 0x55cdfc : 0xff963f;
+          b.box(0, -2, 1, 4, _ink);
+          for (final dir in [-1, 1]) {
+            b.polygon([
+              0,
+              0,
+              dir * tip,
+              -4,
+              dir * (tip + 1),
+              -2,
+              dir * tip,
+              1,
+              dir,
+              3,
+            ], _ink);
+            b.stroke(dir, 0, dir * (tip - 1), -2, tint, 1);
+            b.stroke(dir, 1, dir * (tip - 1), 1, tint);
+            b.dot(dir * tip, -2, _spark);
+          }
+        },
+        w: 14,
+        h: 12,
+        foot: 5,
+      );
+    }
+  }
+
+  void _shoal(Canvas c, Offset p, double phase) {
+    // Three fish cruise the sheltered centre, turning before the bank.
+    for (var i = 0; i < 3; i++) {
+      final t = _t * .86 + phase - i * .4;
+      final fin = math.sin(t * 8).round();
+      final fish = p.translate(
+        math.sin(t) * 11 + i * 3 - 3,
+        math.cos(t) * 2 + i * 2 - 2,
+      );
+      _atlas.stamp(
+        c,
+        ('minnow', fin),
+        fish,
+        (b) {
+          b.oval(0, 0, 4, 2, 0x0b3b5b);
+          b.box(-5, fin - 1, 2, 3, 0x115075);
+          b.box(-6, fin - 2, 1, 5, 0x144362);
+          b.box(-1, -2, 3, 1, 0x7de2db);
+          b.dot(2, -1, 0xe2ffe3);
+        },
+        w: 16,
+        h: 12,
+        foot: 6,
+        mirror: math.cos(t) < 0,
+        alpha: sim.night ? .35 : .68,
+      );
+    }
   }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:last_altar/domain/workshop.dart';
 import 'package:last_altar/game/simulation.dart';
+import "package:last_altar/render/scene.dart" show HeroPortrait;
 import 'package:last_altar/ui/hero_sheet.dart';
 
 Future<void> _open(
@@ -165,4 +166,36 @@ void main() {
       expect(sim.choices, hasLength(3));
     },
   );
+
+  testWidgets('Probar arma y coraza en el retrato no altera el equipo real', (
+    t,
+  ) async {
+    final sim = Simulation(seed: 924, difficulty: 'Héroe');
+    final w = Workshop(sim)
+      ..equipStarterSword()
+      ..create(4, 2)
+      ..create(10, 1)
+      ..create(10, 4);
+    w.equip(w.bag[2]);
+    await _open(t, sim);
+    await _tap(t, find.text('Equipo'));
+    await _tap(t, find.bySemanticsLabel(RegExp('Arco · Rara')));
+    Data preview() =>
+        t.widget<HeroPortrait>(find.byType(HeroPortrait)).appearance;
+    expect(preview()['weapon'], 'Arco');
+    expect(sim.extra['weapon'], 'Espada');
+    expect(find.text('Vista previa'), findsOneWidget);
+    final delta = w.bag[1]['power'] - w.bag[0]['power'];
+    expect(find.text('+$delta potencia'), findsOneWidget);
+    await _tap(t, find.bySemanticsLabel(RegExp('Coraza · Legendaria')));
+    final worn = (preview()['bag'] as List).where(
+      (item) => item['equipped'] && item['id'] == 10,
+    );
+    expect(worn.single['rank'], 4);
+    expect(w.equipped(1)?['rank'], 1);
+    expect(w.equipped(0)?['id'], 1);
+    await _tap(t, find.text('Equipar'));
+    expect(w.equipped(1)?['rank'], 4);
+    expect(find.text('Vista previa'), findsNothing);
+  });
 }

@@ -6,7 +6,7 @@ enum _BossPose { ready, stepA, stepB, attack, windup, charged, impact, fury }
 // different horizontal cuts in each row. Pin movement to the feet or coil.
 enum _Boss {
   minotaur(
-    .41,
+    .49,
     222,
     0xffff963b,
     [225, 446, 654, 219, 423, 668],
@@ -16,7 +16,7 @@ enum _Boss {
     Offset(346, 327),
   ),
   hydra(
-    .43,
+    .51,
     222,
     0xff8bf64a,
     [210, 442, 664, 217, 433, 669],
@@ -26,7 +26,7 @@ enum _Boss {
     Offset(348, 361),
   ),
   medusa(
-    .39,
+    .47,
     222,
     0xffbeff42,
     [209, 439, 662, 213, 433, 663],
@@ -36,7 +36,7 @@ enum _Boss {
     Offset(345, 316),
   ),
   hades(
-    .46,
+    .56,
     222,
     0xff59faff,
     [215, 434, 646, 209, 426, 671],
@@ -46,7 +46,7 @@ enum _Boss {
     Offset(350, 300),
   ),
   titan(
-    .535,
+    .66,
     219,
     0xffffcb47,
     [219, 441, 659, 218, 443, 670],
@@ -56,7 +56,7 @@ enum _Boss {
     Offset(344, 327),
   ),
   abyss(
-    .51,
+    .63,
     222,
     0xfff456ff,
     [219, 431, 662, 204, 441, 663],
@@ -84,6 +84,8 @@ enum _Boss {
   static final byType = {for (final boss in values) boss.name: boss};
   String get asset => '$name.webp';
   bool get doubleStrike => this == titan || this == abyss;
+  double get height => (y.first + 3) * scale + (this == abyss ? 12 : 0);
+  double get width => (doubleStrike || this == hydra ? 90 : 82) * scale;
 
   Rect crop(_BossPose pose) {
     final col = pose.index % 4;
@@ -104,9 +106,9 @@ enum _Boss {
   Offset? muzzle(Shot s) {
     final side = s.tx - s.x < s.ty - s.y ? -1.0 : 1.0;
     return switch (this) {
-      hydra => Offset(side * 48, -42),
-      medusa => Offset(side * 41, -57),
-      hades => Offset(side * 50, -51),
+      hydra => Offset(side * 112, -98) * scale,
+      medusa => Offset(side * 105, -146) * scale,
+      hades => Offset(side * 109, -111) * scale,
       _ => null,
     };
   }
@@ -147,8 +149,8 @@ extension _BossBattle on AltarScene {
     final pivot = kind.pivot(pose);
     final size = kind.scale;
     final hovering = kind == _Boss.abyss;
-    final height = (kind.y.first + 3) * size + (hovering ? 12 : 0);
-    final width = kind.doubleStrike || kind == _Boss.hydra ? 80.0 : 58.0;
+    final height = kind.height;
+    final width = kind.width * 1.85;
     var mirror = u.dirX < u.dirY;
     if (u.wind > 0) {
       mirror = u.tx - u.x < u.ty - u.y;
@@ -165,7 +167,7 @@ extension _BossBattle on AltarScene {
         sim.respawn <= 0 &&
         p.dy > 0 &&
         p.dy < height - 5 &&
-        p.dx.abs() < width * .55;
+        p.dx.abs() < width * .60;
     _layers.add((
       depth: p.dy,
       paint: () {
@@ -193,6 +195,11 @@ extension _BossBattle on AltarScene {
         if (u.enraged && _particles) {
           _embers(c, stance.translate(-width * .27, -6), 0xff5839, 4);
           _embers(c, stance.translate(width * .27, -7), 0xff9a48, 4);
+        }
+        if (_particles &&
+            !coversHero &&
+            (kind.doubleStrike || u.wind > 0 || u.enraged)) {
+          _bossFragments(c, kind, stance, u.wind > 0, u.enraged);
         }
 
         // A single visible boss can use its native sheet directly without
@@ -235,6 +242,93 @@ extension _BossBattle on AltarScene {
         }
       },
     ));
+  }
+
+  // A fallen boss breaks apart into horizontal bands of its own sprite.
+  // The impact record has no Unit reference, so it cannot become a target.
+  void _bossCollapse(Canvas c, _Boss kind, Offset foot, bool mirror, double t) {
+    if (_landscapes == null) return;
+    const pose = _BossPose.impact;
+    final src = kind.crop(pose);
+    final pivot = kind.pivot(pose);
+    final shattered = !reduceMotion && _particles;
+    final strips = shattered ? 12 : 1;
+    final image = images.fromCache(kind.asset);
+    c.save();
+    c.translate(foot.dx, foot.dy);
+    c.scale(mirror ? -kind.scale : kind.scale, kind.scale);
+    c.translate(-pivot.dx, -pivot.dy);
+    for (int i = 0; i < strips; i++) {
+      final k = _hash(i, kind.index);
+      final slice = Rect.fromLTRB(
+        src.left,
+        src.top + src.height * i / strips,
+        src.right,
+        src.top + src.height * (i + 1) / strips,
+      );
+      final offset = shattered
+          ? Offset((k % 71 - 35) * t, -(25 + k % 92) * t * t)
+          : Offset.zero;
+      c.drawImageRect(
+        image,
+        slice,
+        slice.shift(offset),
+        _bossInk..color = Color((((1 - t) * 214).round() << 24) | 0xffffff),
+      );
+    }
+    c.restore();
+    if (shattered) {
+      final center = foot.translate(0, -kind.height * (.35 + .55 * t));
+      _glow(
+        c,
+        center,
+        kind.width * (1 - t),
+        0x85000000 | (kind.color & 0xffffff),
+      );
+    }
+  }
+
+  // Fragments spiral towards the boss, above the ground warning. Keep a
+  // gap around the exposed core and the protagonist's silhouette.
+  void _bossFragments(
+    Canvas c,
+    _Boss kind,
+    Offset p,
+    bool charging,
+    bool furious,
+  ) {
+    final center = p.translate(0, -kind.height * .47);
+    final tint = furious ? 0xff6438 : kind.color & 0xffffff;
+    final speed = charging
+        ? 2.4
+        : furious
+        ? 1.75
+        : 1.1;
+    for (int i = 0; i < 9; i++) {
+      final k = _hash(i, kind.index);
+      final t = reduceMotion ? i / 9 : (_t * .31 * speed + i / 9) % 1;
+      final side = i.isEven ? -1.0 : 1.0;
+      final q = center.translate(
+        side * kind.width * (.8 + k % 6 * .05 + .22 * math.sin(t * math.pi)),
+        (.32 - .86 * t) * kind.height,
+      );
+      final strength = math.sin(t * math.pi);
+      final w = 2 + k % 4 * strength;
+      final shape = Path()
+        ..moveTo(q.dx, q.dy - w * 1.5)
+        ..lineTo(q.dx + w * .7, q.dy)
+        ..lineTo(q.dx, q.dy + w * .7)
+        ..lineTo(q.dx - w * .8, q.dy)
+        ..close();
+      final a = (strength * 215).round() << 24;
+      c.drawPath(shape, _brush..color = Color(a | 0x291940));
+      c.drawPath(
+        shape,
+        _line
+          ..color = Color(a | tint)
+          ..strokeWidth = 1.25,
+      );
+    }
   }
 
   void _exposed(Canvas c, Offset focus, _Boss kind, bool charged) {
@@ -390,7 +484,7 @@ extension _BossSignals on AltarScene {
         }
       case _Boss.medusa:
         if (t < .42) {
-          final eyes = start.translate(side * 18, -55);
+          final eyes = start + Offset(side * 46, -141) * kind.scale;
           final target = end.translate(0, -16);
           c.drawLine(
             eyes,

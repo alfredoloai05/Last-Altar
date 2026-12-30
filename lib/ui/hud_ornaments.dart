@@ -56,44 +56,51 @@ class _JoystickState extends State<_Joystick> {
       onPointerCancel: _stop,
       child: SizedBox.square(
         dimension: radius * 2,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0x690D1A2D),
-                border: Border.all(color: const Color(0xA8E7D8B4), width: 1.4),
-              ),
-            ),
-            for (int i = 0; i < 4; i++)
-              RotatedBox(
-                quarterTurns: i,
-                child: const Align(
-                  alignment: Alignment.topCenter,
-                  child: Icon(
-                    Icons.keyboard_arrow_up_rounded,
-                    size: 22,
-                    color: Color(0xB8FFEAC6),
-                  ),
-                ),
-              ),
-            Transform.translate(
-              offset: _thumb,
-              child: Container(
-                width: 42,
-                height: 42,
+        child: AnimatedOpacity(
+          opacity: _pointer == null ? .34 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0x9B637188),
+                  color: const Color(0x690D1A2D),
                   border: Border.all(
-                    color: const Color(0xC0FFEBC4),
-                    width: 1.5,
+                    color: const Color(0xA8E7D8B4),
+                    width: 1.4,
                   ),
                 ),
               ),
-            ),
-          ],
+              for (int i = 0; i < 4; i++)
+                RotatedBox(
+                  quarterTurns: i,
+                  child: const Align(
+                    alignment: Alignment.topCenter,
+                    child: Icon(
+                      Icons.keyboard_arrow_up_rounded,
+                      size: 22,
+                      color: Color(0xB8FFEAC6),
+                    ),
+                  ),
+                ),
+              Transform.translate(
+                offset: _thumb,
+                child: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0x9B637188),
+                    border: Border.all(
+                      color: const Color(0xC0FFEBC4),
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),

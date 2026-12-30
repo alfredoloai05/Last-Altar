@@ -13,6 +13,7 @@ import 'package:last_altar/render/scene.dart';
 import 'hud_kit.dart';
 import 'minimap.dart';
 import 'relics.dart';
+import 'venue.dart';
 
 part 'hud_combat.dart';
 part 'hud_ornaments.dart';
@@ -60,6 +61,12 @@ class _GameHudState extends State<GameHud> {
   String? _tool;
   Structure? _selection;
   double _baseZoom = 1;
+  Offset? _pinnedWorld;
+  bool _paletteOpen = true;
+  bool _shortcutsOpen = false;
+  bool _pinnedSpells = false;
+  void _toggleSpells() => setState(() => _pinnedSpells = !_pinnedSpells);
+  void _togglePlans() => setState(() => _paletteOpen = !_paletteOpen);
   int _category = 0;
   final Set<LogicalKeyboardKey> _held = {};
   final _keys = FocusNode(
@@ -91,6 +98,10 @@ class _GameHudState extends State<GameHud> {
   }
 
   void _validateSelection() {
+    if ((_tool != null || _selection != null) &&
+        (sim.respawn > 0 || sim.showingBoss || sim.over)) {
+      _toolMode(null);
+    }
     if (!_canAct && sim.charging) sim.cancelCharge();
     final s = _selection ?? scene.relocating;
     if ((s != null && (s.hp <= 0 || !sim.structures.contains(s))) ||
@@ -115,12 +126,14 @@ class _GameHudState extends State<GameHud> {
 
   void _show(_Sheet? sheet) {
     _stop();
+    _shortcutsOpen = false;
     if ((_sheet == null) != (sheet == null)) widget.onPause(sheet != null);
     setState(() => _sheet = sheet);
   }
 
   void _panel(String name, {Settler? resident}) {
     _stop();
+    if (_shortcutsOpen) setState(() => _shortcutsOpen = false);
     final action = sim.noticeAction;
     if (action != null &&
         (action.target.route == name ||
@@ -146,7 +159,9 @@ class _GameHudState extends State<GameHud> {
     if (charged ? sim.releaseCharge() : sim.attack()) {
       final swing = sim.shots.reversed.whereType<HeroStrike>().firstOrNull;
       if (swing != null && swing.landed && sim.extra['haptics'] != false) {
-        if (swing.heavy) {
+        if (swing.execution || swing.charged && swing.weapon == 'Martillo') {
+          HapticFeedback.heavyImpact();
+        } else if (swing.heavy) {
           HapticFeedback.mediumImpact();
         } else {
           HapticFeedback.lightImpact();
@@ -180,6 +195,9 @@ class _GameHudState extends State<GameHud> {
   void _toolMode(String? value, {Structure? moving}) {
     _stop();
     setState(() {
+      _paletteOpen = true;
+      _shortcutsOpen = false;
+      _pinnedWorld = null;
       _selection = null;
       _tool = value;
       scene.relocating = moving;
@@ -201,12 +219,31 @@ class _GameHudState extends State<GameHud> {
     final ok = sim.build(tool, tile.dx.round(), tile.dy.round());
     if (ok) {
       widget.onBuilt?.call();
+      if (sim.extra['haptics'] != false) HapticFeedback.selectionClick();
       setState(() => scene.pending = null);
     }
   }
 
+  void _improve(Structure site, {bool fusion = false}) {
+    final before = (site.level, site.blessing);
+    if (fusion) {
+      sim.fuse(site);
+    } else {
+      sim.upgrade(site);
+    }
+    if ((site.level, site.blessing) != before) {
+      widget.onEffect?.call('gain');
+      if (sim.extra['haptics'] != false) HapticFeedback.mediumImpact();
+    }
+    setState(() {});
+  }
+
   void _tapGround(TapUpDetails tap) {
     if (!_canAct || _sheet != null) return;
+    if (_shortcutsOpen) {
+      setState(() => _shortcutsOpen = false);
+      return;
+    }
     if (_tool == null && _selection == null) {
       final foe = scene.enemyAt(tap.localPosition);
       if (foe != null && sim.markEnemy(foe)) {
@@ -223,7 +260,10 @@ class _GameHudState extends State<GameHud> {
       if (scene.pending == tile) {
         _place();
       } else {
-        setState(() => scene.pending = tile);
+        setState(() {
+          scene.pending = tile;
+          _paletteOpen = false;
+        });
       }
       return;
     }
@@ -257,6 +297,8 @@ class _GameHudState extends State<GameHud> {
   void _back() {
     if (_sheet != null) {
       _show(null);
+    } else if (_shortcutsOpen) {
+      setState(() => _shortcutsOpen = false);
     } else if (_tool != null || _selection != null) {
       _toolMode(null);
     } else if (sim.choices.isEmpty) {
@@ -288,6 +330,14 @@ class _GameHudState extends State<GameHud> {
       LogicalKeyboardKey.arrowRight: Offset(1, 0),
     };
     if (movement.containsKey(k)) {
+      if (_tool != null) {
+        if (e is! KeyUpEvent) {
+          final d = _isoDirection(movement[k]!);
+          scene.focusBuild(scene.viewFocus + d);
+          _surveyControls();
+        }
+        return KeyEventResult.handled;
+      }
       if (e is KeyUpEvent) {
         _held.remove(k);
       } else {
@@ -345,12 +395,43 @@ class _GameHudState extends State<GameHud> {
     return KeyEventResult.handled;
   }
 
-  void _zoom(double value) {
-    scene.zoom = value.clamp(.7, 2.3);
+  void _centerSite(Offset? point) {
+    setState(() {
+      scene.focusBuild(point);
+      scene.pending = null;
+      _pinnedWorld = null;
+    });
+  }
+
+  void _frame(Offset point, double zoom, {Offset? anchor}) {
+    if (_sheet != null || !_canAct) return;
+    if (_tool == null) {
+      scene.zoom = zoom;
+    } else {
+      scene.surveyFrom(anchor ?? scene.worldPoint(point), point, zoom);
+      _surveyControls();
+    }
+  }
+
+  // Keep the blueprint, but never leave a confirmation for an invisible site.
+  void _surveyControls() {
+    final tile = scene.pending;
+    final size = context.size;
+    final offscreen =
+        tile != null &&
+        size != null &&
+        !(Offset.zero & size).contains(scene.worldToScreen(tile));
+    if (_paletteOpen || offscreen) {
+      setState(() {
+        _paletteOpen = false;
+        if (offscreen) scene.pending = null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    scene.reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Focus(
       focusNode: _keys,
       autofocus: true,
@@ -364,17 +445,34 @@ class _GameHudState extends State<GameHud> {
           GameWidget(game: scene, autofocus: false),
           Listener(
             onPointerSignal: (e) {
-              if (e is PointerScrollEvent)
-                _zoom(scene.zoom * (e.scrollDelta.dy < 0 ? 1.1 : .9));
+              if (e is PointerScrollEvent) {
+                _frame(
+                  e.localPosition,
+                  scene.zoom * (e.scrollDelta.dy < 0 ? 1.1 : .9),
+                );
+              }
             },
             child: GestureDetector(
               key: const ValueKey('world-tap'),
               behavior: HitTestBehavior.opaque,
               onTapUp: _tapGround,
-              onScaleStart: (_) => _baseZoom = scene.zoom,
-              onScaleUpdate: (e) {
-                if (e.pointerCount >= 2) _zoom(_baseZoom * e.scale);
+              dragStartBehavior: DragStartBehavior.down,
+              onScaleStart: (e) {
+                _baseZoom = scene.zoom;
+                _pinnedWorld = _tool == null
+                    ? null
+                    : scene.worldPoint(e.localFocalPoint);
               },
+              onScaleUpdate: (e) {
+                if (e.pointerCount >= 2 || _pinnedWorld != null) {
+                  _frame(
+                    e.localFocalPoint,
+                    _baseZoom * e.scale,
+                    anchor: _pinnedWorld,
+                  );
+                }
+              },
+              onScaleEnd: (_) => _pinnedWorld = null,
             ),
           ),
           SafeArea(
@@ -414,13 +512,18 @@ class _GameHudState extends State<GameHud> {
     if (sim.over) return const SizedBox.shrink();
     if (sim.choices.isNotEmpty) {
       return _Choices(
-        title: sim.choiceTitle,
-        options: sim.choices,
-        level: sim.level,
-        day: sim.day,
+        sim: sim,
         choose: (i) {
           _stop();
-          if (i < sim.choices.length) sim.choose(i);
+          if (i < sim.choices.length) {
+            final skill = sim.choosingSkill;
+            sim.choose(i);
+            if (skill) {
+              widget.onEffect?.call('gain');
+              if (sim.extra['haptics'] != false)
+                HapticFeedback.selectionClick();
+            }
+          }
           if (mounted) setState(() {});
         },
       );
@@ -433,6 +536,17 @@ class _GameHudState extends State<GameHud> {
         .where((u) => u.boss && !u.friendly && u.hp > 0)
         .firstOrNull;
     final down = sim.respawn > 0;
+    final threatened =
+        sim.night ||
+        sim.inDungeon ||
+        boss != null ||
+        sim.units.any(
+          (u) =>
+              !u.friendly &&
+              u.hp > 0 &&
+              (u.x - sim.x).abs() < 9 &&
+              (u.y - sim.y).abs() < 9,
+        );
     final lowNotice =
         boss != null && sim.noticeAction == null && !building && !inspect;
     return Stack(
@@ -454,6 +568,20 @@ class _GameHudState extends State<GameHud> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (building) ...[
+                HudAction(
+                  'Centrar en el héroe',
+                  Icons.my_location,
+                  () => _centerSite(null),
+                  tooltip: true,
+                ),
+                HudAction(
+                  'Centrar en el altar',
+                  Icons.temple_buddhist,
+                  () => _centerSite(Offset.zero),
+                  tooltip: true,
+                ),
+              ],
               if (!building && !inspect)
                 Tooltip(
                   message: 'Menú del guardián',
@@ -493,21 +621,20 @@ class _GameHudState extends State<GameHud> {
             right: 0,
             child: IgnorePointer(child: Center(child: _boss(boss))),
           ),
-        if (!sim.night && !sim.inDungeon && !building && !inspect && !down)
-          Positioned(
-            right: 8,
-            top: 87,
-            child: HudAction(
-              'Anochecer',
-              Icons.nightlight_round,
-              () => _show(_Sheet.night),
-              height: 39,
-            ),
-          ),
         if (!down && !building && !inspect) ...[
-          Positioned(left: 12, bottom: 12, child: _Joystick(sim.move)),
+          Positioned(
+            key: const ValueKey('stick-slot'),
+            left: 12,
+            bottom: 12,
+            child: _Joystick(sim.move),
+          ),
           Positioned(left: 115, bottom: 8, child: _quickTools()),
-          Positioned(right: 8, bottom: 8, child: _combat()),
+          Positioned(
+            key: const ValueKey('combat-slot'),
+            right: 8,
+            bottom: 8,
+            child: _combat(threatened),
+          ),
         ],
         if (!down && building)
           Positioned(left: 8, right: 8, bottom: 7, child: _construction()),
@@ -733,6 +860,17 @@ class _GameHudState extends State<GameHud> {
             style: hudTitle(18),
           ),
         ),
+        if (!sim.night &&
+            !sim.inDungeon &&
+            _tool == null &&
+            _selection == null &&
+            sim.respawn <= 0)
+          HudAction(
+            'Anochecer',
+            Icons.nightlight_round,
+            () => _show(_Sheet.night),
+            tooltip: true,
+          ),
       ],
     );
   }
@@ -955,6 +1093,7 @@ class _GameHudState extends State<GameHud> {
               reward ? 'Cobrar' : 'Objetivos',
               Sigil(reward ? 'chest' : 'scroll', size: 23),
               () => _panel('goals'),
+              tooltip: !reward,
               emphasis: reward,
               height: 38,
             ),
@@ -984,43 +1123,66 @@ class _GameHudState extends State<GameHud> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HudAction.illustrated(
-            'Equipo',
-            const Sigil('bag', size: 30),
-            () => _panel('equipment'),
-            tooltip: true,
-            height: 46,
-          ),
-          HudAction.illustrated(
-            'Compañeros',
-            const Sigil('paw', size: 29),
-            () => _panel('pets'),
-            tooltip: true,
-            height: 46,
-          ),
-          HudAction.illustrated(
-            'Alquimia',
-            const SkillArt('Poción', size: 30),
-            () => _panel('alchemy'),
-            tooltip: true,
-            height: 46,
-          ),
-          if (!sim.inDungeon)
+      if (_shortcutsOpen)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             HudAction.illustrated(
-              'Comercio',
-              const Sigil('market', size: 29),
-              () => _panel('trade'),
+              'Compañeros',
+              const Sigil('paw'),
+              () => _panel('pets'),
               tooltip: true,
               height: 46,
             ),
+            HudAction.illustrated(
+              'Alquimia',
+              const SkillArt('Poción', size: 30),
+              () => _panel('alchemy'),
+              tooltip: true,
+              height: 46,
+            ),
+            if (!sim.inDungeon) ...[
+              HudAction.illustrated(
+                'Comercio',
+                const Sigil('market'),
+                () => _panel('trade'),
+                tooltip: true,
+                height: 46,
+              ),
+              HudAction(
+                'Regresar al altar',
+                Icons.temple_buddhist,
+                () => _show(_Sheet.home),
+                tooltip: true,
+                height: 46,
+              ),
+            ],
+          ],
+        ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          HudAction(
+            _shortcutsOpen ? 'Cerrar atajos' : 'Más atajos',
+            _shortcutsOpen ? Icons.expand_more : Icons.expand_less,
+            () => setState(() => _shortcutsOpen = !_shortcutsOpen),
+            selected: _shortcutsOpen,
+            tooltip: true,
+            height: 44,
+          ),
+          HudAction.illustrated(
+            'Equipo',
+            const Sigil('bag', size: 29),
+            () => _panel('equipment'),
+            tooltip: true,
+            height: 44,
+          ),
+          const SizedBox(width: 2),
           if (sim.canRide && !sim.inDungeon)
             HudAction.illustrated(
               sim.mounted ? 'Desmontar' : 'Montura',
               SizedBox.square(
-                dimension: 33,
+                dimension: 32,
                 child: RepaintBoundary(
                   child: petPortrait('horse', sim.affinity),
                 ),
@@ -1028,32 +1190,19 @@ class _GameHudState extends State<GameHud> {
               sim.ride,
               selected: sim.mounted,
               tooltip: true,
-              height: 46,
+              height: 44,
             ),
-        ],
-      ),
-      if (sim.inDungeon)
-        HudAction('Salir', Icons.logout, () => _show(_Sheet.home))
-      else
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+          if (sim.inDungeon)
+            HudAction('Salir', Icons.logout, () => _show(_Sheet.home))
+          else
             HudAction(
               'Construir',
               Icons.construction,
               () => _toolMode(_groups[_category].types.first),
-              emphasis: true,
-              height: 45,
+              height: 44,
             ),
-            HudAction(
-              'Regresar al altar',
-              Icons.temple_buddhist,
-              () => _show(_Sheet.home),
-              tooltip: true,
-              height: 45,
-            ),
-          ],
-        ),
+        ],
+      ),
     ],
   );
 }

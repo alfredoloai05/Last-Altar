@@ -3,7 +3,7 @@ part of 'hud.dart';
 extension _CombatControls on _GameHudState {
   /// One row of actions and an arc of spells. Keep their *square* hit boxes
   /// separate, including at the corners of the round controls.
-  Widget _combat() {
+  Widget _combat(bool threatened) {
     final brewColor = switch (sim.brewSlot) {
       1 => const Color(0xff8ce78e),
       2 => hudCyan,
@@ -17,20 +17,39 @@ extension _CombatControls on _GameHudState {
       height: 146,
       child: Stack(
         children: [
-          for (int i = 0; i < math.min(sim.abilities.length, 4); i++)
+          if (!threatened)
             Positioned(
-              right: const [77.0, 132.0, 187.0, 10.0][i],
-              bottom: const [88.0, 76.0, 63.0, 88.0][i],
-              child: _Rune(
-                label: sim.abilities[i],
-                color: const [hudGold, hudCyan, Color(0xFFB8E680), hudGold][i],
-                size: i == 3 ? 58 : 48,
-                cooldown: i < sim.cooldowns.length ? sim.cooldowns[i] : 0,
-                percent: i == 3 ? sim.ultimate : null,
-                action: () => _cast(i),
+              right: _pinnedSpells ? 200 : 95,
+              bottom: _pinnedSpells ? 114 : 66,
+              child: HudAction(
+                _pinnedSpells ? 'Ocultar hechizos' : 'Mostrar hechizos',
+                _pinnedSpells ? Icons.expand_more : Icons.menu_book,
+                _toggleSpells,
+                tooltip: true,
+                height: _pinnedSpells ? 32 : 44,
               ),
             ),
+          if (threatened || _pinnedSpells)
+            for (int i = 0; i < math.min(sim.abilities.length, 4); i++)
+              Positioned(
+                right: const [77.0, 132.0, 187.0, 10.0][i],
+                bottom: const [88.0, 76.0, 63.0, 88.0][i],
+                child: _Rune(
+                  label: sim.abilities[i],
+                  color: const [
+                    hudGold,
+                    hudCyan,
+                    Color(0xFFB8E680),
+                    hudGold,
+                  ][i],
+                  size: i == 3 ? 58 : 48,
+                  cooldown: i < sim.cooldowns.length ? sim.cooldowns[i] : 0,
+                  percent: i == 3 ? sim.ultimate : null,
+                  action: () => _cast(i),
+                ),
+              ),
           Positioned(
+            key: const ValueKey('block-slot'),
             right: 149,
             bottom: 2,
             child: _DodgeGesture(
@@ -77,11 +96,17 @@ extension _CombatControls on _GameHudState {
             ),
           ),
           Positioned(
+            key: const ValueKey('charge-slot'),
             right: 91,
             bottom: 2,
             child: _ChargeButton(sim, () => _strike(charged: true)),
           ),
-          Positioned(right: 2, bottom: 0, child: _WeaponButton(sim, _strike)),
+          Positioned(
+            key: const ValueKey('weapon-slot'),
+            right: 2,
+            bottom: 0,
+            child: _WeaponButton(sim, _strike),
+          ),
         ],
       ),
     );

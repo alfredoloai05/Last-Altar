@@ -117,7 +117,7 @@ extension _HudPanels on _GameHudState {
                       ),
                       Text(
                         tile == null
-                            ? 'Toca una casilla para mover sin coste.'
+                            ? 'Arrastra el mapa y toca el destino.'
                             : valid
                             ? 'Conservas la vida y las mejoras.'
                             : 'Elige otra casilla libre y explorada.',
@@ -146,6 +146,18 @@ extension _HudPanels on _GameHudState {
       (type) =>
           sim.day >= (villagePlans[type]?.day ?? (type == 'prism' ? 3 : 1)),
     );
+    final tile = scene.pending;
+    final tool = _tool!;
+    final issue = tile == null
+        ? null
+        : sim.buildIssue(tool, tile.dx.round(), tile.dy.round());
+    final close = HudAction(
+      'Cerrar construcción',
+      Icons.close,
+      () => _toolMode(null),
+      tooltip: true,
+      height: 42,
+    );
     return Center(
       child: SizedBox(
         width: 642,
@@ -154,55 +166,80 @@ extension _HudPanels on _GameHudState {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  for (int i = 0; i < _groups.length; i++)
-                    Expanded(
-                      child: HudAction(
-                        _groups[i].label,
-                        _groups[i].icon,
-                        () {
-                          _category = i;
-                          _toolMode(_groups[i].types.first);
-                        },
-                        selected: i == _category,
-                        height: 35,
+              if (_paletteOpen) ...[
+                Row(
+                  children: [
+                    for (int i = 0; i < _groups.length; i++)
+                      Expanded(
+                        child: HudAction(
+                          _groups[i].label,
+                          _groups[i].icon,
+                          () {
+                            _category = i;
+                            _toolMode(_groups[i].types.first);
+                          },
+                          selected: i == _category,
+                          height: 35,
+                        ),
                       ),
-                    ),
-                  HudAction(
-                    'Cerrar construcción',
-                    Icons.close,
-                    () => _toolMode(null),
-                    tooltip: true,
-                    height: 36,
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  for (final t in types)
-                    Expanded(
-                      child: HudAction.illustrated(
-                        _blueprints[t]!,
-                        _buildingThumb(t, size: 30),
-                        () => _toolMode(t),
-                        selected: t == _tool,
-                        emphasis: t == _tool,
-                        height: 38,
+                    close,
+                  ],
+                ),
+                Row(
+                  children: [
+                    for (final t in types)
+                      Expanded(
+                        child: HudAction.illustrated(
+                          _blueprints[t]!,
+                          _buildingThumb(t, size: 30),
+                          () => _toolMode(t),
+                          selected: t == _tool,
+                          emphasis: t == _tool,
+                          height: 38,
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               Row(
                 children: [
+                  if (_paletteOpen)
+                    HudAction(
+                      'Plegar planos',
+                      Icons.expand_more,
+                      _togglePlans,
+                      tooltip: true,
+                      height: 40,
+                    )
+                  else
+                    HudAction.illustrated(
+                      'Planos',
+                      _buildingThumb(tool),
+                      _togglePlans,
+                    ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          villagePlans[_tool]?.benefit ?? 'Disponible / coste',
-                          style: hudLetter(10, hudMuted),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            issue ??
+                                (tile == null
+                                    ? (villagePlans[tool]?.benefit ??
+                                          '${_blueprints[tool]} · Disponible / coste')
+                                    : '${_blueprints[tool]} · Terreno válido'),
+                            style: hudLetter(
+                              11,
+                              issue != null
+                                  ? hudRose
+                                  : tile == null
+                                  ? hudMuted
+                                  : hudCyan,
+                              true,
+                            ),
+                          ),
                         ),
                         _Price(sim.cost(_tool!), sim.resources),
                       ],
@@ -214,19 +251,26 @@ extension _HudPanels on _GameHudState {
                         vertical: 10,
                         horizontal: 7,
                       ),
-                      child: Text(
-                        'Toca una casilla libre',
-                        style: hudLetter(13, hudCream, true),
+                      child: SizedBox(
+                        width: 211,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Arrastra el mapa · Toca para elegir',
+                            style: hudLetter(13, hudCream, true),
+                          ),
+                        ),
                       ),
                     )
                   else
                     HudAction(
                       'Colocar',
                       Icons.check,
-                      _place,
-                      height: 37,
-                      emphasis: true,
+                      issue == null ? _place : null,
+                      height: 42,
+                      emphasis: issue == null,
                     ),
+                  if (!_paletteOpen) close,
                 ],
               ),
             ],
@@ -321,7 +365,7 @@ extension _HudPanels on _GameHudState {
                           ? 'Mejorar'
                           : 'Mejora · Día $upgradeDay',
                       canUpgrade ? Icons.upgrade : Icons.lock_outline,
-                      canUpgrade ? () => sim.upgrade(s) : null,
+                      canUpgrade ? () => _improve(s) : null,
                       emphasis: canUpgrade,
                     ),
                   ),
@@ -519,30 +563,54 @@ extension _HudPanels on _GameHudState {
         _confirm(
           '$result Perderás ${plan.consume.length == 1 ? 'la torre indicada' : 'las dos torres indicadas'} de forma permanente.',
           'Fusionar',
-          () => sim.fuse(base),
+          () => _improve(base, fusion: true),
         ),
       ],
     );
   }
 
   Widget _commands() {
-    const panels = [
-      ('hero', 'Atributos', 'helmet'),
-      ('equipment', 'Equipo', 'bag'),
-      ('skills', 'Habilidades', 'star'),
-      ('spells', 'Hechizos', 'library'),
-      ('pets', 'Compañeros', 'paw'),
-      ('settlement', 'Refugio', 'temple'),
-      ('trade', 'Comercio', 'market'),
-      ('forge', 'Forja', 'tools'),
-      ('map', 'Mapa', 'map'),
-      ('discovery', 'Leyendas', 'scroll'),
-      ('journal', 'Diario', 'book'),
-      ('goals', 'Objetivos', 'wreath'),
-      ('alchemy', 'Alquimia', 'heart'),
-      ('runes', 'Runas', 'shield'),
-      ('flame', 'Llama', 'flame'),
-      ('rituals', 'Sacrificios', 'ritual'),
+    const groups = [
+      (
+        'GUARDIÁN',
+        Venue.forge,
+        [
+          ('hero', 'Atributos', 'helmet'),
+          ('equipment', 'Equipo', 'bag'),
+          ('skills', 'Habilidades', 'star'),
+          ('pets', 'Compañeros', 'paw'),
+        ],
+      ),
+      (
+        'ALDEA',
+        Venue.market,
+        [
+          ('settlement', 'Refugio', 'temple'),
+          ('trade', 'Comercio', 'market'),
+          ('forge', 'Forja', 'tools'),
+          ('alchemy', 'Alquimia', 'heart'),
+        ],
+      ),
+      (
+        'AVENTURA',
+        Venue.world,
+        [
+          ('map', 'Mapa', 'map'),
+          ('discovery', 'Leyendas', 'scroll'),
+          ('journal', 'Diario', 'book'),
+          ('goals', 'Objetivos', 'wreath'),
+        ],
+      ),
+      (
+        'PODERES',
+        Venue.spells,
+        [
+          ('spells', 'Hechizos', 'library'),
+          ('runes', 'Runas', 'shield'),
+          ('flame', 'Llama', 'flame'),
+          ('rituals', 'Sacrificios', 'ritual'),
+        ],
+      ),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -576,22 +644,83 @@ extension _HudPanels on _GameHudState {
             ],
           ),
         const SizedBox(height: 6),
-        for (int i = 0; i < panels.length; i += 4)
-          Row(
-            children: [
-              for (final panel in panels.skip(i).take(4))
-                Expanded(
-                  child: HudAction.illustrated(
-                    panel.$2,
-                    panel.$1 == 'alchemy'
-                        ? const SkillArt('Poción', size: 25)
-                        : Sigil(panel.$3, size: 25),
-                    () => _panel(panel.$1),
-                    height: 38,
+        Row(
+          children: [
+            for (final group in groups)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: 34,
+                        child: IllustratedPanel(
+                          group.$2,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Text(
+                                group.$1,
+                                style: hudLetter(10, hudCream, true).copyWith(
+                                  letterSpacing: 1.1,
+                                  shadows: const [Shadow(blurRadius: 3)],
+                                ),
+                              ),
+                            ),
+                          ),
+                          banner: true,
+                        ),
+                      ),
+                      for (final panel in group.$3)
+                        Semantics(
+                          button: true,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              onTap: () => _panel(panel.$1),
+                              child: Container(
+                                height: 36,
+                                padding: const EdgeInsets.only(
+                                  left: 6,
+                                  right: 4,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: Color(0x4408182e),
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: Color(0x405890b1),
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    panel.$1 == 'alchemy'
+                                        ? const SkillArt('Poción', size: 24)
+                                        : Sigil(panel.$3, size: 24),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          panel.$2,
+                                          style: hudLetter(13, hudCream, true),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -608,11 +737,11 @@ extension _HudPanels on _GameHudState {
       ),
       (
         'Defiende',
-        'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Las torres disparan solas. Toca una torre para consultar costes y días de desbloqueo.',
+        'Pulsa Construir y elige un plano. Arrastra el mapa con un dedo y acerca con dos. Toca terreno explorado y pulsa Colocar. Puedes repetir o cambiar de plano. La mira vuelve al héroe y el altar centra tu fortaleza.',
       ),
       (
         'Poderes',
-        'Ataques y bajas cargan tu definitiva. Abre el frasco junto al joystick para preparar pociones y hechizos. El frasco junto a la espada consume la mezcla elegida. Combina Escarcha con Pira para duplicar el daño de fuego.',
+        'El libro muestra tus hechizos durante la exploración. Al acercarse enemigos aparecen solos. Usa el frasco junto al escudo para beber y el de los atajos para preparar pociones. Combina Escarcha con Pira para duplicar el daño de fuego.',
       ),
       (
         'Refugio',
@@ -620,7 +749,7 @@ extension _HudPanels on _GameHudState {
       ),
       (
         'Sobrevive',
-        'El altar te devuelve la vida. Si cae, pierdes la campaña. Junto al joystick, la mochila abre Equipo, la huella abre Compañeros y la bolsa de oro abre Comercio.',
+        'El altar te devuelve la vida. Si cae, pierdes la campaña. La flecha junto a la mochila despliega los atajos de Compañeros, Alquimia, Comercio y regreso al altar. La luna junto al reloj adelanta la noche.',
       ),
       (
         'Teclado',
@@ -675,16 +804,8 @@ extension _HudPanels on _GameHudState {
 }
 
 class _Choices extends StatelessWidget {
-  const _Choices({
-    required this.title,
-    required this.options,
-    required this.level,
-    required this.day,
-    required this.choose,
-  });
-  final String title;
-  final List<String> options;
-  final int level, day;
+  const _Choices({required this.sim, required this.choose});
+  final Simulation sim;
   final ValueChanged<int> choose;
 
   @override
@@ -697,23 +818,25 @@ class _Choices extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'DÍA $day   ·   NIVEL $level',
+              sim.choosingSkill
+                  ? 'NIVEL ${sim.level} ALCANZADO   ·   DÍA ${sim.day}'
+                  : 'DÍA ${sim.day}   ·   NIVEL ${sim.level}',
               style: hudLetter(13, hudGold, true),
             ),
             const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(title, style: hudTitle(26, hudCream)),
+              child: Text(sim.choiceTitle, style: hudTitle(26, hudCream)),
             ),
             const SizedBox(height: 15),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (int i = 0; i < options.length; i++)
+                for (int i = 0; i < sim.choices.length; i++)
                   Flexible(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: _choice(options[i], i),
+                      child: _choice(sim.choices[i], i),
                     ),
                   ),
               ],
@@ -726,7 +849,8 @@ class _Choices extends StatelessWidget {
 
   Widget _choice(String label, int i) {
     final parts = label.split(' · ');
-    final branch = parts.length == 3 ? parts[1] : '';
+    final branch = sim.choosingSkill && parts.length == 3 ? parts[1] : '';
+    final rank = branch.isEmpty ? null : sim.skillRank(parts.first) + 1;
     final icon = branch.isNotEmpty
         ? SkillArt(parts.first, size: 62)
         : switch (label.split(' ').first) {
@@ -750,7 +874,7 @@ class _Choices extends StatelessWidget {
     };
     return Semantics(
       button: true,
-      label: label,
+      label: rank == null ? label : '$label · Rango $rank',
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () => choose(i),
@@ -765,17 +889,24 @@ class _Choices extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      colors: [color.withAlpha(78), color.withAlpha(0)],
-                    ),
+                if (rank == null)
+                  icon
+                else
+                  _SkillReward(
+                    key: ValueKey((label, rank)),
+                    branch: branch,
+                    icon: icon,
+                    color: color,
                   ),
-                  child: icon,
-                ),
                 const SizedBox(height: 7),
                 if (branch.isNotEmpty)
-                  Text(branch.toUpperCase(), style: hudLetter(11, color, true)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${branch.toUpperCase()}   ·   RANGO $rank',
+                      style: hudLetter(11, color, true),
+                    ),
+                  ),
                 const SizedBox(height: 3),
                 Flexible(
                   child: Text(
@@ -797,6 +928,66 @@ class _Choices extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Only the art animates. The choices are tappable and remain in place.
+class _SkillReward extends StatelessWidget {
+  const _SkillReward({
+    super.key,
+    required this.branch,
+    required this.icon,
+    required this.color,
+  });
+  final String branch;
+  final Widget icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final venue = switch (branch) {
+      'Guerrero' => Venue.forge,
+      'Hechicero' => Venue.spells,
+      'Ingeniero' => Venue.runes,
+      'Divinidad' => Venue.flame,
+      'Corrupción' => Venue.eclipse,
+      _ => Venue.world,
+    };
+    return SizedBox(
+      height: 64,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(5),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            venue.illustration(),
+            ColoredBox(color: hudInk.withAlpha(112)),
+            TweenAnimationBuilder<double>(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 600),
+              tween: Tween(begin: 0, end: 1),
+              builder: (_, t, child) {
+                final glow = math.sin(t * math.pi);
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      radius: 1.2,
+                      colors: [
+                        color.withAlpha(105 + (glow * 116).round()),
+                        hudInk.withAlpha(0),
+                      ],
+                    ),
+                  ),
+                  child: Transform.scale(scale: .90 + glow * .14, child: child),
+                );
+              },
+              child: Center(child: icon),
+            ),
+          ],
         ),
       ),
     );

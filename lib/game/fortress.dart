@@ -137,22 +137,35 @@ extension Fortress on Simulation {
     return true;
   }
 
-  bool build(String type, int tx, int ty) {
-    if (_locked || inDungeon || !_materials.containsKey(type)) return false;
+  /// Same validation for the preview and the actual placement. No spending
+  /// or changes to the current notification while browsing the map.
+  String? buildIssue(String type, int tx, int ty) {
+    if (_locked || inDungeon || !_materials.containsKey(type))
+      return 'Construcción no disponible.';
     final plan = villagePlans[type];
     if (plan != null && day < plan.day) {
-      message = '${plan.title} disponible el día ${plan.day}.';
-      return false;
+      return '${plan.title} disponible el día ${plan.day}.';
     }
     if (type == 'prism' && day < 3) {
-      message = 'El prisma se descubre al amanecer del día 3.';
+      return 'El prisma se descubre al amanecer del día 3.';
+    }
+    if (!revealed(tx, ty)) return 'Explora esta zona primero.';
+    if (!_siteAvailable(tx, ty)) return 'Elige un terreno libre y explorado.';
+    if (!cost(type).entries.every((e) => (resources[e.key] ?? 0) >= e.value)) {
+      return 'Faltan materiales para esta acción.';
+    }
+    return null;
+  }
+
+  bool build(String type, int tx, int ty) {
+    if (_locked || inDungeon || !_materials.containsKey(type)) return false;
+    final issue = buildIssue(type, tx, ty);
+    if (issue != null) {
+      message = issue;
       return false;
     }
+    final plan = villagePlans[type];
     final current = (tx, ty);
-    if (!_siteAvailable(tx, ty)) {
-      message = 'Elige un terreno libre y explorado.';
-      return false;
-    }
     if (!_pay(cost(type))) return false;
     final hp = switch (type) {
       'wall' => 260.0,

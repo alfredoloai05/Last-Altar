@@ -64,6 +64,27 @@ extension _Banks on AltarScene {
         foot: 19,
         mirror: edge.mirror,
       );
+      if (_particles && (edge.kind == _Edge.coast || edge.kind == _Edge.quay)) {
+        // Foam follows the submerged side of the same isometric edge.
+        final phase = (_t * (_wilds.sky.wet ? .75 : .42) + edge.seed * .27) % 1;
+        final wave = math.sin(math.pi * phase);
+        final start = (phase * 11).floor();
+        final gap = (edge.reverse ? -1 : 1) * (3 + 3 * wave).round();
+        final opacity = (wave * (sim.night ? 92 : 186)).round();
+        _brush.color = Color(opacity << 24 | 0xd9ffed);
+        for (final shift in const [0, 1, 2, 4]) {
+          final i = start + shift;
+          c.drawRect(
+            Rect.fromLTWH(
+              edge.middle.dx + (edge.mirror ? 14 - 2 * i : 2 * i - 16),
+              edge.middle.dy + 7 - i + gap,
+              2,
+              1.5,
+            ),
+            _brush,
+          );
+        }
+      }
     }
     _seams.clear();
   }

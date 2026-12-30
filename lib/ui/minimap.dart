@@ -16,11 +16,12 @@ class MiniMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sim = scene.sim;
-    final cx = sim.inDungeon ? 0 : sim.x.round();
-    final cy = sim.inDungeon ? 0 : sim.y.round();
+    final focus = scene.viewFocus;
+    final cx = sim.inDungeon ? 0 : focus.dx.round();
+    final cy = sim.inDungeon ? 0 : focus.dy.round();
     final pan = sim.inDungeon
         ? Offset.zero
-        : mapProjection(cx - sim.x, cy - sim.y);
+        : mapProjection(cx - focus.dx, cy - focus.dy);
     return SizedBox(
       width: 92,
       height: 79,
@@ -136,6 +137,9 @@ class _Markers extends CustomPainter {
       s.facingY,
       s.targetX,
       s.targetY,
+      scene.viewFocus,
+      scene.pending,
+      scene.preview,
     );
   }
 
@@ -147,8 +151,9 @@ class _Markers extends CustomPainter {
   void paint(Canvas c, Size size) {
     final sim = scene.sim;
     final center = size.center(Offset.zero);
-    final sx = sim.inDungeon ? 0.0 : sim.x;
-    final sy = sim.inDungeon ? 0.0 : sim.y;
+    final focus = scene.viewFocus;
+    final sx = sim.inDungeon ? 0.0 : focus.dx;
+    final sy = sim.inDungeon ? 0.0 : focus.dy;
     Offset at(num x, num y) => center + mapProjection(x - sx, y - sy);
     final p = Paint();
     final area = Offset.zero & size;
@@ -247,6 +252,17 @@ class _Markers extends CustomPainter {
       c.drawRect(
         Rect.fromCenter(center: pos.translate(0, 1), width: 4, height: 1),
         p..color = hudGold,
+      );
+    }
+    if (scene.preview != null) {
+      final tile = scene.pending;
+      final aim = tile == null ? center : at(tile.dx, tile.dy);
+      c.drawRect(
+        Rect.fromCenter(center: aim, width: 7, height: 7),
+        Paint()
+          ..color = hudGold
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
       );
     }
     final hero = at(sim.x, sim.y);

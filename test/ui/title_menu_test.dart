@@ -76,4 +76,53 @@ void main() {
     }
     expect(actions, [3, 'slots', 'stats', 'options']);
   });
+
+  testWidgets('El eclipse y el logo respetan los ajustes de movimiento', (
+    t,
+  ) async {
+    final archive = _Campaigns();
+    Future<void> display({bool motion = true, bool reduced = false}) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: MediaQueryData(
+                size: const Size(800, 360),
+                disableAnimations: reduced,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Horizon(null, animate: motion),
+                  TitleMenu(archive, (_) {}, (_) {}, animate: motion),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 2450));
+    }
+
+    await display();
+    expect(find.byType(ShaderMask), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 1600));
+    expect(find.byType(ShaderMask), findsNothing);
+    await display(motion: false);
+    await t.pumpAndSettle(
+      const Duration(milliseconds: 40),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 1),
+    );
+    expect(find.byType(ShaderMask), findsNothing);
+    await display(reduced: true);
+    await t.pumpAndSettle(
+      const Duration(milliseconds: 40),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 1),
+    );
+    expect(find.text('EL ALTAR NO DEBE CAER'), findsOneWidget);
+    expect(find.byType(ShaderMask), findsNothing);
+  });
 }

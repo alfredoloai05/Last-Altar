@@ -44,6 +44,7 @@ extension Combat on Simulation {
     String element = 'hit',
     bool critical = false,
     bool execution = false,
+    HeroStrike? strike,
   }) {
     if (u.hp <= 0 || u.friendly) return;
     final resistance = switch ((u.type, element)) {
@@ -59,8 +60,8 @@ extension Combat on Simulation {
       _ => 1.0,
     };
     // A charged strike exposes a boss's core to direct attacks.
-    final value =
-        damage * resistance * (u.boss && u.wind > 0 && personal ? 2.1 : 1);
+    final exposed = u.boss && u.wind > 0 && personal;
+    final value = damage * resistance * (exposed ? 2.1 : 1);
     final taken = execution ? u.hp : math.min(value, u.hp);
     u.hp -= taken;
     if (personal || u.hp <= 0 && dist2(x, y, u.x, u.y) < 144) {
@@ -75,6 +76,17 @@ extension Combat on Simulation {
           execution: execution,
           corpse: u.hp <= 0 ? u.type : null,
           mirror: u.dirX < u.dirY,
+          element: element,
+          boss: u.boss,
+          exposed: exposed,
+          delay: strike == null ? 0 : strike.total * strike.contactFraction,
+          impulse: execution
+              ? 3.2
+              : strike?.heavy == true
+              ? 2.4
+              : critical
+              ? 1.5
+              : 0,
         ),
       );
     }
@@ -325,6 +337,7 @@ extension Combat on Simulation {
       element: element,
       critical: critical || backstab,
       execution: execution,
+      strike: swing,
     );
     _weaponEffects(u, swing, amount, reach, shatter);
     return true;
@@ -581,6 +594,7 @@ extension Combat on Simulation {
         room,
         math.max(1, math.min(hp, taken).round()),
         hero: true,
+        impulse: u?.boss == true || taken >= maxHp * .1 ? 2.8 : 0,
       ),
     );
     hp -= taken;

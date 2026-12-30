@@ -354,6 +354,9 @@ class _RealmState extends State<Realm>
   Widget build(BuildContext context) {
     final s = sim;
     final latest = TitleMenu.newest(db);
+    final titleEffects = config['auto'] != false
+        ? !conservative
+        : config['particles'] != false;
     return PopScope(
       canPop: page == 'title' && !busy,
       onPopInvokedWithResult: (popped, _) {
@@ -363,14 +366,7 @@ class _RealmState extends State<Realm>
         fit: StackFit.expand,
         children: [
           if (s == null)
-            Horizon(
-              db.slots[latest],
-              animate:
-                  page == 'title' &&
-                  (config['auto'] != false
-                      ? !conservative
-                      : config['particles'] != false),
-            )
+            Horizon(db.slots[latest], animate: page == 'title' && titleEffects)
           else
             ExcludeFocus(
               excluding: page != 'play',
@@ -398,7 +394,7 @@ class _RealmState extends State<Realm>
               ),
             ),
           switch (page) {
-            'title' => TitleMenu(db, _show, _enter),
+            'title' => TitleMenu(db, _show, _enter, animate: titleEffects),
             'slots' => Slots(db, (n) {
               slot = n;
               if (db.slots.containsKey(n)) {

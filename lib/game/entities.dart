@@ -280,6 +280,8 @@ class HeroStrike extends Shot {
   final bool critical, charged, execution;
   bool get landed => combo != 0;
   bool get melee => type == 'hit' || type == 'void';
+  // Presentation only. Health and rewards have already been resolved.
+  double get contactFraction => melee ? .18 : .625;
   bool get heavy =>
       charged || execution || critical || combo == 3 || weapon == 'Martillo';
   HeroStrike(
@@ -321,11 +323,19 @@ class CombatImpact {
     this.hero = false,
     this.corpse,
     this.mirror = false,
+    this.element = 'hit',
+    this.boss = false,
+    this.exposed = false,
+    this.impulse = 0,
+    this.delay = 0,
   });
 
   final double x, y, time;
   final int room, damage;
   final bool critical, execution, hero, mirror;
+  final String element;
+  final bool boss, exposed;
+  final double impulse, delay;
   final String? corpse;
   static const lifetime = .72;
 }

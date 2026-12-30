@@ -57,6 +57,8 @@ extension Campaign on Simulation {
   }
 
   Map<String, String> get skillsMetadata => _branches;
+  bool get choosingSkill => _prompt == 'skill';
+  int skillRank(String name) => _power(name);
   List<String> get _skills => (extra['learned'] as List).cast<String>();
   int _power(String name) => _skills.where((n) => n == name).length;
   void gain(String resource, int amount) {

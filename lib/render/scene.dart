@@ -27,6 +27,7 @@ part 'invaders.dart';
 part 'familiars.dart';
 part 'effects.dart';
 part 'swing.dart';
+part 'strike_art.dart';
 
 typedef _Layer = ({double depth, void Function() paint});
 
@@ -96,22 +97,61 @@ class AltarScene extends FlameGame {
     if (value.isFinite) _zoom = value.clamp(.7, 2.3);
   }
 
-  String? preview;
+  bool reduceMotion = false;
+  String? _preview;
+  String? get preview => _preview;
+  set preview(String? value) {
+    if (value == null) {
+      if (_preview != null) zoom = _playZoom;
+      _survey = null;
+    } else if (_preview == null) {
+      _playZoom = zoom;
+    }
+    _preview = value;
+  }
+
+  double _playZoom = 1;
+  Offset? _survey;
+
+  /// A free camera is only a view of the map. It never reveals a tile,
+  /// issues a movement order or changes the player's coordinates.
+  Offset get viewFocus => _survey ?? Offset(sim.x, sim.y);
+  void focusBuild(Offset? point) {
+    if (preview == null || sim.inDungeon || point?.isFinite == false) return;
+    _survey = point;
+  }
+
+  /// Keep the same point under the finger during both pinch and pan.
+  void surveyFrom(Offset world, Offset finger, double magnification) {
+    if (preview == null || sim.inDungeon || !world.isFinite || !finger.isFinite)
+      return;
+    zoom = magnification;
+    focusBuild(viewFocus + (world - worldPoint(finger)));
+  }
+
   Structure? relocating;
   Offset? pending;
   double _width = 0, _height = 0, _t = 0;
   final _strides = Expando<_Gait>();
   _Gait? _rideGait;
   final _presentPets = <Offset>[];
-  bool get _particles => sim.extra['particles'] != false;
+  bool get _particles => !reduceMotion && sim.extra['particles'] != false;
   bool get _shadows => sim.extra['shadows'] != false;
   int get _frame => (_t * 9).floor() % 8;
   int get _tier => _stage(sim.affinity).sign;
   _Livery get _livery => _Livery.decode(sim.extra['style']);
   double get _scale => zoom * (_height / 400).clamp(.85, 1.9);
   double get tileWidth => 64 * _scale;
-  Offset get _origin =>
-      Offset((_width * .5).roundToDouble(), (_height * .56).roundToDouble());
+  Offset get _origin {
+    final center = Offset(
+      (_width * .5).roundToDouble(),
+      (_height * .56).roundToDouble(),
+    );
+    final anchor = _survey;
+    return anchor == null
+        ? center + _impactOffset
+        : center - _project(anchor.dx, anchor.dy) * _scale;
+  }
 
   @override
   Color backgroundColor() => const Color(0xff10172a);
@@ -671,16 +711,7 @@ class AltarScene extends FlameGame {
     final moving = relocating;
     final valid = moving != null
         ? sim.canRelocate(moving, x, y)
-        : sim.revealed(x, y) &&
-              !const {'water', 'rock'}.contains(sim.terrain(x, y)) &&
-              sim.feature(x, y).isEmpty &&
-              !sim.structures.any((s) => s.x == x && s.y == y) &&
-              !sim.portals.contains((x, y)) &&
-              (sim.x.round() != x || sim.y.round() != y) &&
-              sim
-                  .cost(kind)
-                  .entries
-                  .every((e) => (sim.resources[e.key] ?? 0) >= e.value);
+        : sim.buildIssue(kind, x, y) == null;
     final color = valid ? 0xff83ffd0 : 0xffff4f3e;
     final level = moving?.level ?? 1;
     final range = switch (kind) {

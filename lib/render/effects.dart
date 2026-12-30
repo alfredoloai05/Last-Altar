@@ -63,13 +63,9 @@ extension _Effects on AltarScene {
       _glow(c, Offset.zero, 170, 0x65f79a38);
       return;
     }
+    _horizonLight(c, view);
     final altar = _project(0, 0);
     if (sim.night) {
-      final eclipse = sim.nightEvent == 'Eclipse';
-      c.drawRect(
-        view,
-        _brush..color = Color(eclipse ? 0xad200f45 : 0x9e091a4a),
-      );
       if (view.inflate(145).contains(altar)) {
         _glow(
           c,
@@ -91,12 +87,6 @@ extension _Effects on AltarScene {
           _glow(c, p, 41 + 3 * math.sin(_t * 4 + b.y), 0x83ffae4b);
         }
       }
-    } else if (sim.phaseLeft < 23) {
-      final dusk = 1 - (sim.phaseLeft / 23).clamp(0, 1);
-      c.drawRect(
-        view,
-        _brush..color = Color(((dusk * 105).round() << 24) | 0x903737),
-      );
     }
   }
 
@@ -122,23 +112,12 @@ extension _Effects on AltarScene {
 
   void _finish(Canvas c, Rect view) {
     if (_particles) {
-      if (!sim.night &&
+      if (preview == null &&
+          !sim.night &&
           !sim.inDungeon &&
           !_wilds.sky.wet &&
           _wilds.sky != Weather.fog) {
-        // Diagonal shafts of sunlight are held in screen space.
-        final drift = math.cos(_t * .24) * 10;
-        for (final stripe in [(0.76, .09), (.87, .02), (.93, .05)]) {
-          final x = view.left + view.width * stripe.$1 + drift;
-          final span = view.width * stripe.$2;
-          final beam = Path()
-            ..moveTo(x, view.top)
-            ..lineTo(x + span, view.top)
-            ..lineTo(x + span - view.height * .65, view.bottom)
-            ..lineTo(x - view.height * .88, view.bottom)
-            ..close();
-          c.drawPath(beam, _brush..color = const Color(0x0ffff6ad));
-        }
+        _sunRays(c, view);
       }
       for (int i = 0; i < 30; i++) {
         final k = _hash(i, sim.seed);
@@ -150,8 +129,7 @@ extension _Effects on AltarScene {
         final a = (90 + 70 * math.sin(_t * 2 + i)).round();
         c.drawRect(
           Rect.fromLTWH(x, y, 2, 2),
-          _brush
-            ..color = Color((a << 24) | (sim.inDungeon ? 0xff984d : 0xfbf9af)),
+          _brush..color = Color((a << 24) | _wilds.mote),
         );
       }
     }
@@ -270,7 +248,8 @@ extension _Effects on AltarScene {
       _impact(c, s, end, f);
       return;
     }
-    final progress = (f * 1.6).clamp(0.0, 1.0);
+    final contact = s is HeroStrike ? s.contactFraction : .625;
+    final progress = (f / contact).clamp(0.0, 1.0);
     final delta = end - start;
     final melee = s.type == 'hit';
     if (melee) {
@@ -289,6 +268,10 @@ extension _Effects on AltarScene {
           ..color = const Color(0xffffeb9a),
       );
     } else if (progress < 1 && delta.distanceSquared > 1) {
+      if (s is HeroStrike) {
+        _heroProjectile(c, s, start, end, progress, color);
+        return;
+      }
       final magical = s.type != 'arrow';
       final arc = s.type == 'fire'
           ? 33.0
@@ -316,7 +299,7 @@ extension _Effects on AltarScene {
       if (s is HeroStrike && !s.landed) return;
       final a = melee || delta.distanceSquared <= 1
           ? f
-          : ((f - .625) / .375).clamp(0.0, 1.0);
+          : ((f - contact) / (1 - contact)).clamp(0.0, 1.0);
       final radius = 3 + a * (melee ? 10 : 17);
       final ink = Color((color & 0xffffff) | (((1 - a) * 255).round() << 24));
       if (s.type == 'heal') {

@@ -85,6 +85,9 @@ void main() {
   ) async {
     final b = _Battle();
     await b.mount(t);
+    expect(find.byTooltip(b.sim.abilities.first), findsNothing);
+    await t.tap(find.byTooltip('Mostrar hechizos'));
+    await t.pump();
     final occupied = <Rect>[];
     for (final finder in [
       charger,

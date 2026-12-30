@@ -5,6 +5,7 @@ import '../game/simulation.dart';
 import 'bronze.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
+import 'venue.dart';
 
 const _tabs = {
   'alchemy': ('Alquimia', 'heart'),
@@ -271,69 +272,95 @@ class _SanctumState extends State<Sanctum> {
     required List<Widget> details,
     required List<Widget> actions,
   }) {
+    final (place, accent) = switch (tab) {
+      'alchemy' => (Venue.alchemy, const Color(0xff92ffd2)),
+      'spells' => (Venue.spells, hudCyan),
+      'runes' => (Venue.runes, hudTwilight),
+      'flame' => (Venue.flame, hudGold),
+      _ => (Venue.world, hudGold),
+    };
     return HudTablet(
       background: const Color(0xeb0c192e),
-      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              key: ValueKey('$tab-$index'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      IllustratedPanel(
+        place,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  key: ValueKey('$tab-$index'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: const BoxDecoration(
+                              gradient: RadialGradient(
+                                colors: [Color(0x664f96b3), Color(0x00417298)],
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: _image(index, 63),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(kind, style: hudLetter(12, accent, true)),
+                                const SizedBox(height: 3),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _name(index),
+                                    style: hudTitle(25),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
                       DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: RadialGradient(
-                            colors: [Color(0x664f96b3), Color(0x00417298)],
+                        decoration: BoxDecoration(
+                          color: const Color(0xb0071122),
+                          border: Border(
+                            left: BorderSide(color: accent, width: 2),
                           ),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: _image(index, 63),
+                          padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+                          child: Text(body, style: hudLetter(14, hudCream)),
                         ),
                       ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(kind, style: hudLetter(12, hudCyan, true)),
-                            const SizedBox(height: 3),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(_name(index), style: hudTitle(25)),
-                            ),
-                          ],
-                        ),
-                      ),
+                      const SizedBox(height: 6),
+                      const Divider(height: 9, color: Color(0x526691b7)),
+                      ...details,
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(body, style: hudLetter(15, hudCream)),
-                  const SizedBox(height: 6),
-                  const Divider(height: 9, color: Color(0x526691b7)),
-                  ...details,
-                ],
+                ),
               ),
-            ),
+              if (success != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 2),
+                  child: Text(
+                    success!,
+                    style: hudLetter(13, hudCyan, true),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const SizedBox(height: 3),
+              Row(children: [for (final a in actions) Expanded(child: a)]),
+            ],
           ),
-          if (success != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 2),
-              child: Text(
-                success!,
-                style: hudLetter(13, hudCyan, true),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          const SizedBox(height: 3),
-          Row(children: [for (final a in actions) Expanded(child: a)]),
-        ],
+        ),
       ),
     );
   }

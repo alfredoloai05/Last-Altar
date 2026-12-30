@@ -5,6 +5,8 @@ import '../game/simulation.dart';
 import 'kit.dart';
 import 'relics.dart';
 
+part 'eclipse.dart';
+
 const _ivory = Color(0xfffff5da);
 const _violet = Color(0xffe9baff);
 const _shade = [
@@ -104,58 +106,15 @@ class _EmbersState extends State<_Embers> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => CustomPaint(painter: _Light(phase));
 }
 
-class _Light extends CustomPainter {
-  _Light(this.phase) : super(repaint: phase);
-  final Animation<double> phase;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = phase.value;
-    final angle = t * 2 * math.pi;
-    void glow(Offset at, double radius, Color tint) {
-      final rect = Rect.fromCircle(center: at, radius: radius);
-      canvas.drawCircle(
-        at,
-        radius,
-        Paint()
-          ..blendMode = BlendMode.plus
-          ..shader = RadialGradient(
-            colors: [tint, tint.withValues(alpha: 0)],
-          ).createShader(rect),
-      );
-    }
-
-    glow(
-      const Offset(634, 228),
-      65 + 16 * math.sin(angle * 2),
-      const Color(0x80d968ff),
-    );
-    glow(
-      const Offset(945, 633),
-      105 + 14 * math.sin(angle * 7) + 9 * math.sin(angle * 13),
-      const Color(0x78ff9f26),
-    );
-    final p = Paint();
-    for (var i = 0; i < 20; i++) {
-      final rise = (i * .382 + t * (2 + i % 3)) % 1;
-      final x =
-          945 +
-          22 * math.cos(i * 7) +
-          rise * (100 + 44 * math.sin(angle * 2 + i));
-      final y = 645 - rise * (120 + 22 * (i % 5));
-      p.color = gold.withValues(alpha: .9 * math.sin(math.pi * rise));
-      canvas.drawRect(
-        Rect.fromLTWH(x.roundToDouble(), y.roundToDouble(), 3, 4),
-        p,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Light old) => phase != old.phase;
-}
-
 class TitleMenu extends StatelessWidget {
-  const TitleMenu(this.archive, this.open, this.resume, {super.key});
+  const TitleMenu(
+    this.archive,
+    this.open,
+    this.resume, {
+    super.key,
+    this.animate = true,
+  });
+  final bool animate;
   final Archive archive;
   final ValueChanged<String> open;
   final ValueChanged<int> resume;
@@ -209,7 +168,7 @@ class TitleMenu extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Flexible(child: _Title(width)),
+                      Flexible(child: _Title(width, animate)),
                       SizedBox(height: compact ? 10 : 20),
                       _PlayButton(
                         save: save,
@@ -299,8 +258,22 @@ class _Studio extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title(this.width);
+  const _Title(this.width, this.animate);
+  final bool animate;
   final double width;
+
+  Widget _wordmark(BuildContext context) {
+    final logo = Image.asset(
+      'assets/title.webp',
+      width: width,
+      fit: BoxFit.contain,
+      semanticLabel: 'Last Altar',
+      filterQuality: FilterQuality.high,
+    );
+    return animate && !MediaQuery.disableAnimationsOf(context)
+        ? RepaintBoundary(child: _Gleam(logo))
+        : logo;
+  }
 
   @override
   Widget build(BuildContext context) => FittedBox(
@@ -311,13 +284,7 @@ class _Title extends StatelessWidget {
       child: Stack(
         alignment: Alignment.topCenter,
         children: [
-          Image.asset(
-            'assets/title.webp',
-            width: width,
-            fit: BoxFit.contain,
-            semanticLabel: 'Last Altar',
-            filterQuality: FilterQuality.high,
-          ),
+          _wordmark(context),
           Positioned(
             top: width * .285,
             bottom: 0,
@@ -543,5 +510,53 @@ class _Link extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// Sweep a narrow reflection over just the painted, opaque parts of the title.
+class _Gleam extends StatefulWidget {
+  const _Gleam(this.child);
+  final Widget child;
+  @override
+  State<_Gleam> createState() => _GleamState();
+}
+
+class _GleamState extends State<_Gleam> with SingleTickerProviderStateMixin {
+  late final clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  )..repeat();
+
+  @override
+  void dispose() {
+    clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: clock,
+    child: widget.child,
+    builder: (_, child) {
+      final t = (clock.value - .24) / .18;
+      if (t < 0 || t >= 1) return child!;
+      final x = t * 2.8 - 1.4;
+      return ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment(x - .25, -.28),
+          end: Alignment(x + .25, .28),
+          colors: const [
+            Color(0x00fff3ab),
+            Color(0x44ffdd81),
+            Color(0xaffffff5),
+            Color(0x34ffde7a),
+            Color(0x00ffdc74),
+          ],
+          stops: const [0, .36, .51, .56, 1],
+        ).createShader(bounds),
+        child: child,
+      );
+    },
   );
 }

@@ -4,6 +4,7 @@ import '../game/simulation.dart';
 import 'kit.dart';
 import 'bronze.dart';
 import 'relics.dart';
+import 'venue.dart';
 
 class Market extends StatefulWidget {
   const Market(this.sim, this.ritual, this.close, {super.key, this.onRefuge});
@@ -114,25 +115,41 @@ class _MarketState extends State<Market> {
     return Column(
       children: [
         Expanded(
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    colors: [
-                      [
-                        const Color(0x88672f15),
-                        const Color(0x88328395),
-                        const Color(0x997126aa),
-                        const Color(0x88654f38),
-                      ][id],
-                      Colors.transparent,
-                    ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                (id == 2
+                        ? Venue.runes
+                        : id == 3
+                        ? Venue.world
+                        : Venue.market)
+                    .illustration(focus: const Alignment(.52, 0)),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x15051224),
+                        Color(0x22051224),
+                        Color(0xeb081120),
+                      ],
+                    ),
                   ),
                 ),
-                child: FittedBox(child: MerchantArt(id, 320)),
-              ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: FractionallySizedBox(
+                    heightFactor: .86,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: MerchantArt(id, 320),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

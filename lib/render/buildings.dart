@@ -344,6 +344,67 @@ class _BuildingPortrait extends CustomPainter {
       tier != old.tier;
 }
 
+// Only recently visible objects need a previous state. A loaded save or a
+// camera pan must never replay all construction animations in a settlement.
+class _ConstructionArt {
+  final _visible = <Structure, _PreviousSite>{};
+  final rubble = <({int x, int y, double born})>[];
+  int? _count;
+  int _frame = 0;
+  final _newSites = <Structure>{};
+
+  void begin(Simulation sim, double t) {
+    final added = sim.built - (_count ?? sim.built);
+    _count = sim.built;
+    _newSites.clear();
+    if (sim.inDungeon || sim.extra['particles'] == false) {
+      _visible.clear();
+      rubble.clear();
+      return;
+    }
+    // Simulation.build appends the new structures in placement order.
+    if (added > 0) {
+      _newSites.addAll(
+        sim.structures.skip(math.max(0, sim.structures.length - added)),
+      );
+    }
+    rubble.removeWhere((e) => t - e.born >= 1.3);
+    _visible.removeWhere((s, state) {
+      if (s.hp <= 0 && rubble.length < 12) {
+        rubble.add((x: s.x, y: s.y, born: t));
+      }
+      return state.frame != _frame || s.hp <= 0;
+    });
+    _frame++;
+  }
+
+  _PreviousSite watch(Structure s, double t) {
+    final state = _visible[s] ??= _PreviousSite(
+      s,
+      _newSites.contains(s) ? t : null,
+    );
+    if (state.level < s.level || state.blessing != s.blessing) {
+      state
+        ..began = t
+        ..level = s.level
+        ..blessing = s.blessing
+        ..promoted = true;
+    }
+    state.frame = _frame;
+    return state;
+  }
+}
+
+class _PreviousSite {
+  _PreviousSite(Structure s, this.began)
+    : level = s.level,
+      blessing = s.blessing;
+  int frame = 0, level;
+  String blessing;
+  double? began;
+  bool promoted = false;
+}
+
 extension _Fortification on AltarScene {
   bool _open(String kind, int x, int y) =>
       kind == 'gate' && (x - sim.x).abs() < 1.2 && (y - sim.y).abs() < 1.2;
@@ -404,6 +465,8 @@ extension _Fortification on AltarScene {
     final h = model.top, width = model.width;
     // A trap checks for targets every 120 ms even when fully armed.
     final spent = s.trap && s.cd > .12;
+    final site = _particles ? _wilds.works.watch(s, _t) : null;
+    final age = site?.began == null ? double.infinity : _t - site!.began!;
     if (s.tower) _muzzles[(s.x, s.y)] = model.light;
     _layers.add((
       depth: open ? math.min(-.5, p.dy) : p.dy - (s.trap ? 12 : 0),
@@ -412,9 +475,35 @@ extension _Fortification on AltarScene {
         final blocked =
             p.dy > 0 && p.dy < h + 2 && p.dx.abs() < width * .46 + 5;
         final opacity = blocked && !open ? .38 : 1.0;
-        _stampBuilding(c, model, p, opacity, turn, spent: spent);
+        if (age < .55 && !site!.promoted && !s.trap) {
+          // The translucent full silhouette remains selectable at every
+          // instant. Masonry rises from the same footprint as the final art.
+          _stampBuilding(c, model, p, opacity * .32, turn, spent: spent);
+          c.save();
+          c.clipRect(
+            Rect.fromLTRB(
+              p.dx - width,
+              p.dy - h * (.22 + age / .55 * .78),
+              p.dx + width,
+              p.dy + model.art.foot + 3,
+            ),
+          );
+          _stampBuilding(c, model, p, opacity, turn, spent: spent);
+          c.restore();
+        } else {
+          _stampBuilding(c, model, p, opacity, turn, spent: spent);
+        }
         _hit(p, s.x, s.y, width.clamp(30.0, 56.0), h);
-        if (!blocked && !spent) _buildingLight(c, s, model, p);
+        if (!blocked && !spent) {
+          if (age >= .46) {
+            _buildingLight(c, s, model, p);
+            if (s.level >= 2 && !s.trap && !open && s.type != 'wall') {
+              _standard(c, s, p, model);
+            }
+          }
+          if (age < 1.26) _raise(c, p, model, age, site!.promoted, s.trap);
+          if (s.hp < s.maxHp * .6 && !s.trap) _breach(c, s, p, model);
+        }
         if (s.blessing.isNotEmpty || (s.factory && s.wear >= 1)) {
           _gem(
             c,
@@ -493,10 +582,17 @@ extension _Fortification on AltarScene {
         _glow(c, focus, 12 + wave, 0x8b7fffcf);
       case 'house':
       case 'tavern':
+        if (_particles && s.hp >= s.maxHp * .6) {
+          _smoke(c, p.translate(model.width * .18, -model.top * .72), phase);
+        }
         if (sim.night) _glow(c, focus, 12 + wave, 0xbaffb052);
       case 'forge':
         _glow(c, focus.translate(-10, 2), 13 + wave, 0xbaff7024);
-        if (_particles) _embers(c, p.translate(13, -37), 0xffffad58, 4);
+        if (_particles) {
+          _embers(c, p.translate(13, -37), 0xffffad58, 4);
+          if (s.hp >= s.maxHp * .6)
+            _smoke(c, p.translate(12, -model.top * .85), phase);
+        }
       case 'bomb':
         _glow(c, focus, 7 + wave * 2, 0xbcff8c2d);
       case 'frost':
@@ -512,6 +608,222 @@ extension _Fortification on AltarScene {
         Rect.fromCenter(center: q, width: 1 + t * 3, height: 1 + t * 2),
         _brush..color = Color(((148 * (1 - t)).round() << 24) | 0xb8ff4e),
       );
+    }
+  }
+}
+
+// Ornament and feedback share the sprite's local coordinates, never the
+// camera or the simulation timers. Rank, damage and colour remain visible
+// even on the low-power graphics profile.
+extension _SettlementArt on AltarScene {
+  void _standard(Canvas c, Structure s, Offset p, _Architecture model) {
+    final royal = s.level >= 5;
+    // The altar has no roof. Anchor its standard at the temple steps,
+    // clear of the central flame even on the smallest form.
+    final mast = s.type == 'altar'
+        ? p.translate(-model.width * .39, -model.top * .12)
+        : p.translate(-model.width * .21, -model.top * .57);
+    final beat = _particles ? ((_t * 7 + s.y) % 6).floor() : 0;
+    final side = _tier;
+    final livery = _livery;
+    final rank = s.level.clamp(2, 5);
+    _atlas.stamp(
+      c,
+      ('standard', livery, beat, side, rank),
+      mast,
+      (b) {
+        final dye = side < 0
+            ? 0x722eac
+            : side > 0
+            ? 0x007a87
+            : livery.dye;
+        final edge = side < 0 ? 0xd698ff : livery.metal;
+        b.box(-1, -14, 3, 23, _ink);
+        b.box(0, -14, 1, 22, 0xd29753);
+        b.gem(0, -15, royal ? 3 : 2, edge);
+        b.dot(0, -16, _spark);
+        final length = 6 + rank * 2;
+        for (var x = 1; x < length; x++) {
+          final y =
+              -13 + (math.sin(x * .5 - beat * math.pi / 3) * x / 9).round();
+          final h = (royal ? 10 : 8) - (x > length - 4 ? x - length + 4 : 0);
+          b.box(x, y, 1, h, _ink);
+          b.box(
+            x,
+            y + 1,
+            1,
+            h - 2,
+            _mix(dye, _ink, math.sin(x * .6 + beat) * .15 + .22),
+          );
+          b.dot(x, y + 1, edge);
+          if (rank > 2) b.dot(x, y + h - 2, edge);
+        }
+        if (rank >= 4) b.gem(6, -9, 2, edge);
+        b.dot(6, -9, _spark);
+      },
+      w: 40,
+      h: 32,
+      foot: 10,
+    );
+  }
+
+  void _smoke(Canvas c, Offset p, double phase, {bool fire = false}) {
+    final tone = fire
+        ? 0x302839
+        : sim.night
+        ? 0x8d9abb
+        : 0xd2cfbe;
+    for (var i = 0; i < 6; i++) {
+      final q = (_t * (fire ? .44 : .31) + phase * .12 + i / 6) % 1;
+      final x =
+          p.dx +
+          (q * q * (7 + _wilds.wind * 445) + math.sin(10 * q + phase * .21) * 2)
+              .round();
+      final y = p.dy - (q * (fire ? 42 : 34)).round();
+      final d = 2 + (q * 6).round();
+      final alpha = ((fire ? 170 : 94) * math.sin(q * math.pi)).round();
+      c.drawRect(
+        Rect.fromCenter(center: Offset(x, y), width: d * 1.7, height: d * 1.0),
+        _brush..color = Color(alpha << 24 | tone),
+      );
+      c.drawRect(
+        Rect.fromCenter(
+          center: Offset(x, y - d * .32),
+          width: d * 1.0,
+          height: d * 1.5,
+        ),
+        _brush..color = Color((alpha ~/ 2) << 24 | tone),
+      );
+    }
+  }
+
+  void _breach(Canvas c, Structure s, Offset p, _Architecture model) {
+    final burning = s.hp < s.maxHp * .30;
+    final hit = p.translate(-model.width * .1, -model.top * .42);
+    _atlas.stamp(
+      c,
+      ('breach', burning),
+      hit,
+      (b) {
+        b.stroke(-3, -6, 1, 0, 0xe8b883, 2);
+        b.stroke(-4, -6, 0, 0, 0x231e2b, 2);
+        b.stroke(0, 0, -3, 3, 0x151526, 2);
+        b.stroke(-3, 4, 0, 7, 0x231e2b);
+        b.stroke(-1, 1, 4, -1, 0x342331);
+        if (burning) {
+          b.stroke(-2, 2, 0, 0, 0xff7320);
+          b.oval(0, 0, 1, 1, _spark);
+        }
+      },
+      w: 20,
+      h: 20,
+      foot: 9,
+    );
+    if (burning && _particles) {
+      _glow(c, hit, 12 + 2 * math.sin(_t * 8), 0x99ff5912);
+      _embers(c, hit, 0xff8120, 3);
+      _smoke(c, hit, s.x + s.y.toDouble(), fire: true);
+    }
+  }
+
+  void _raise(
+    Canvas c,
+    Offset p,
+    _Architecture model,
+    double age,
+    bool promoted,
+    bool trap,
+  ) {
+    final h = model.top, w = model.width;
+    final t = (age / 1.26).clamp(0.0, 1.0);
+    final tone = promoted ? (_tier < 0 ? 0xffacff : 0xffda66) : 0xffe9b0;
+    final pulse = math.sin(t * math.pi);
+    final pos = p.translate(0, -h * (.15 + .9 * math.min(age / .62, 1.0)));
+    if (!promoted && !trap && age < .62) {
+      c.save();
+      c.translate(p.dx, p.dy);
+      final b = _Brush(c);
+      final x = (w * .43).round(),
+          y = -(h * math.min(1, .22 + age / .55 * .78)).round();
+      for (final dir in [-1, 1]) {
+        b.box(dir * x - 1, y - 3, 3, -y + 7, 0x523227);
+        b.box(dir * x - 1, y - 3, 1, -y + 6, 0xd59953);
+      }
+      b.box(-x - 3, y, 2 * x + 7, 4, 0x523227);
+      b.box(-x - 3, y, 2 * x + 7, 2, 0xe3ab65);
+      c.restore();
+    }
+    _glow(
+      c,
+      pos,
+      (promoted ? 41 : 25) * pulse + 1,
+      _tier < 0 && promoted ? 0x978e64ff : 0x99ffc856,
+    );
+    _ring(c, p, (w * .39 + t * 17), ((167 * (1 - t)).round() << 24) | tone);
+    if (promoted) {
+      _atlas.stamp(
+        c,
+        ('prestige', tone),
+        p.translate(0, -h - 21 * t),
+        (b) {
+          for (final y in const [0, -6]) {
+            for (final dir in const [-1, 1]) {
+              b.stroke(0, y - 4, dir * 6, y, _ink, 5);
+              b.stroke(0, y - 4, dir * 6, y, tone, 3);
+              b.stroke(0, y - 5, dir * 6, y - 1, _spark);
+            }
+          }
+        },
+        w: 24,
+        h: 22,
+        foot: 6,
+        alpha: pulse,
+      );
+    }
+    // A sweep up the masonry and a burst of individually fading sparks.
+    final n = promoted ? 17 : 9;
+    for (var i = 0; i < n; i++) {
+      final seed = _hash(i, 8);
+      final f = (t * 1.5 - seed % 13 * .04).clamp(0.0, 1.0);
+      if (f <= 0 || f >= 1) continue;
+      final a = math.sin(math.pi * f);
+      final x = p.dx + (seed % 73 - 36) * w / 84 * (1 + f * .5);
+      final y = p.dy + 6 - f * (h + 12 + seed % 24);
+      final r = promoted ? 1.4 + a * 3 : 1 + a;
+      _brush.color = Color((a * 255).round() << 24 | tone);
+      c.drawRect(
+        Rect.fromCenter(center: Offset(x, y), width: r * 2, height: 1.4),
+        _brush,
+      );
+      c.drawRect(
+        Rect.fromCenter(center: Offset(x, y), width: 1.4, height: r * 2.8),
+        _brush,
+      );
+    }
+  }
+
+  void _rubble(Canvas c) {
+    for (final stone in _wilds.works.rubble) {
+      final p = _project(stone.x, stone.y);
+      final t = (_t - stone.born) / 1.3;
+      for (int i = 0; i < 11; i++) {
+        final seed = _hash(i, stone.x, stone.y);
+        final f = (t * 2.1 + seed % 5 * .04).clamp(0.0, 1.0);
+        final x = p.dx + (seed % 58 - 29) * f;
+        final y =
+            p.dy +
+            (seed % 17 - 8) * f -
+            math.sin(f * math.pi) * (8 + seed % 16);
+        final alpha = ((1 - t) * 255).round();
+        c.drawRect(
+          Rect.fromLTWH(x, y, 5, 4),
+          _brush..color = Color(alpha << 24 | 0x3a3440),
+        );
+        c.drawRect(
+          Rect.fromLTWH(x, y, 4, 2),
+          _brush..color = Color(alpha << 24 | 0xbca285),
+        );
+      }
     }
   }
 }

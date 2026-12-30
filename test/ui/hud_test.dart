@@ -64,6 +64,7 @@ void main() {
       game.sim.canRide = true;
       game.sim.notifyAction('Santuario descubierto', NoticeAction.companions);
       await game.repaint(t);
+      await _tap(t, find.byTooltip('Más atajos'));
       final buttons = [
         find.byKey(const ValueKey('movement-stick')),
         find.byKey(const ValueKey('basic-attack')),
@@ -76,7 +77,7 @@ void main() {
         find.byTooltip('Montura'),
         find.byTooltip('Comercio'),
         find.text('Compañeros'),
-        find.text('Anochecer'),
+        find.byTooltip('Anochecer'),
       ];
       final bounds = <Rect>[];
       for (final button in buttons) {
@@ -209,6 +210,7 @@ void main() {
     final game = _Campaign();
     await game.mount(t, size: const Size(568, 320));
     for (final name in ['Equipo', 'Compañeros', 'Comercio']) {
+      if (name != 'Equipo') await _tap(t, find.byTooltip('Más atajos'));
       await _tap(t, find.byTooltip(name));
     }
     await _tap(t, find.byKey(const ValueKey('minimap')));
@@ -275,16 +277,16 @@ void main() {
   testWidgets('La noche solo se adelanta después de aceptar', (tester) async {
     final game = _Campaign();
     await game.mount(tester);
-    await _tap(tester, find.text('Anochecer'));
+    await _tap(tester, find.byTooltip('Anochecer'));
     expect(game.pauses, [true]);
     await _tap(tester, find.text('Cancelar'));
     expect(game.sim.night, isFalse);
     expect(game.pauses, [true, false]);
-    await _tap(tester, find.text('Anochecer'));
+    await _tap(tester, find.byTooltip('Anochecer'));
     await _tap(tester, find.text('Iniciar la noche'));
     expect(game.sim.night, isTrue);
     expect(find.text('Noche 1'), findsOneWidget);
-    expect(find.text('Anochecer'), findsNothing);
+    expect(find.byTooltip('Anochecer'), findsNothing);
     expect(game.pauses, [true, false, true, false]);
   });
 
@@ -409,6 +411,7 @@ void main() {
     await _tap(tester, find.byTooltip('Bloquear'));
     expect(sim.guard, greaterThan(0));
     sim.units.add(Unit('skeleton', 2, 1, 300));
+    await game.repaint(tester);
     await _tap(tester, find.byTooltip('Corte'));
     expect(sim.units.single.hp, lessThan(300));
     expect(sim.cooldowns.first, greaterThan(0));
@@ -441,6 +444,110 @@ void main() {
     expect(game.scene.zoom, greaterThan(1));
     expect(game.sim.targetX, isNull);
   });
+
+  testWidgets(
+    'Construir permite desplazar, repetir, cambiar plano y volver al héroe sin explorar',
+    (t) async {
+      final game = _Campaign();
+      final s = game.sim;
+      s.resources.updateAll((_, _) => 500);
+      await game.mount(t, size: const Size(800, 400));
+      final scene = game.scene;
+      final known = s.toJson()['known'];
+      final before = s.resources['wood'];
+      const tile = Offset(2, 0);
+      final start = scene.worldToScreen(tile);
+      await _tap(t, find.text('Construir'));
+      await _tap(t, find.text('Muros'));
+      await t.dragFrom(const Offset(450, 161), const Offset(-140, -30));
+      await t.pump();
+      expect(find.text('Planos'), findsOneWidget);
+      expect(scene.pending, isNull);
+      expect(s.resources['wood'], before);
+      expect(scene.worldToScreen(tile).dx, lessThan(start.dx - 90));
+      expect(
+        scene.screenToWorld(scene.worldToScreen(tile)).dx,
+        closeTo(2, 1e-6),
+      );
+      await t.tapAt(scene.worldToScreen(tile));
+      await t.pump();
+      expect(scene.pending, tile);
+      expect(find.text('Planos'), findsOneWidget);
+      final focus = scene.viewFocus;
+      await _tap(t, find.text('Colocar'));
+      expect(s.structures.last.x, 2);
+      expect(scene.viewFocus, focus);
+      expect(scene.pending, isNull);
+      await t.tapAt(scene.worldToScreen(const Offset(0, 2)));
+      await t.pump();
+      await _tap(t, find.text('Colocar'));
+      expect(s.structures, hasLength(3));
+      await _tap(t, find.text('Planos'));
+      await _tap(t, find.text('Torres'));
+      expect(scene.viewFocus, focus);
+      await _tap(t, find.byTooltip('Centrar en el altar'));
+      expect(scene.viewFocus, Offset.zero);
+      await _tap(t, find.byTooltip('Centrar en el héroe'));
+      expect(scene.worldToScreen(tile), start);
+      expect(s.targetX, isNull);
+      expect(s.toJson()['known'], known);
+      expect(s.moving, isFalse);
+      await _tap(t, find.byTooltip('Cerrar construcción'));
+      expect(scene.worldToScreen(tile), start);
+    },
+  );
+
+  testWidgets(
+    'Salir del encuadre retira el destino sin gastar ni abandonar el plano',
+    (t) async {
+      final game = _Campaign();
+      final s = game.sim;
+      s.resources.updateAll((_, _) => 100);
+      await game.mount(t, size: const Size(800, 400));
+      await _tap(t, find.text('Construir'));
+      await _tap(t, find.text('Muros'));
+      await _tap(t, find.byTooltip('Plegar planos'));
+      await t.tapAt(game.scene.worldToScreen(const Offset(2, 0)));
+      await t.pump();
+      expect(find.text('Colocar'), findsOneWidget);
+      await t.dragFrom(const Offset(680, 162), const Offset(-630, 0));
+      await t.pump();
+      expect(find.text('Colocar'), findsNothing);
+      expect(game.scene.pending, isNull);
+      expect(game.scene.preview, 'wall');
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(s.structures, hasLength(1));
+      expect(s.resources['stone'], 100);
+    },
+  );
+
+  testWidgets(
+    'El zoom de planos sigue la pinza y al cerrar restaura la cámara',
+    (t) async {
+      final game = _Campaign();
+      await game.mount(t, size: const Size(800, 400));
+      final scene = game.scene;
+      final start = scene.worldToScreen(Offset.zero);
+      await _tap(t, find.text('Construir'));
+      final a = await t.startGesture(const Offset(260, 160), pointer: 1);
+      final b = await t.startGesture(const Offset(340, 160), pointer: 2);
+      for (var i = 0; i < 4; i++) {
+        await a.moveBy(const Offset(-9, 0));
+        await b.moveBy(const Offset(20, 0));
+        await t.pump();
+      }
+      await a.up();
+      await b.up();
+      await t.pump();
+      expect(scene.zoom, greaterThan(1));
+      expect(scene.pending, isNull);
+      expect(game.sim.targetX, isNull);
+      expect(game.sim.structures, hasLength(1));
+      await _tap(t, find.byTooltip('Cerrar construcción'));
+      expect(scene.zoom, 1);
+      expect(scene.worldToScreen(Offset.zero), start);
+    },
+  );
 
   test('Reubicar preserva nivel, bendición, vida y posición en la campaña', () {
     final sim = Simulation(seed: 95, difficulty: 'Aprendiz')..day = 11;

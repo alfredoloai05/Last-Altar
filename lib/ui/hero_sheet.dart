@@ -9,6 +9,7 @@ import 'hud_kit.dart';
 import 'relics.dart';
 
 part 'skill_tree.dart';
+part 'hero_showcase.dart';
 
 enum HeroTab { attributes, equipment, forge, skills }
 
@@ -164,7 +165,7 @@ class _HeroSheetState extends State<HeroSheet> {
                             Expanded(flex: 71, child: _attributes(short)),
                           ],
                         ),
-                        1 => _equipment(short, box.maxWidth >= 765),
+                        1 => _equipment(short),
                         2 => _forge(short),
                         _ => _SkillTree(sim),
                       };
@@ -199,103 +200,81 @@ class _HeroSheetState extends State<HeroSheet> {
         : affinity > 0
         ? 'Divinidad'
         : 'Corrupción';
-    final side = short ? 83.0 : 145.0;
-    return _column([
-      _fit(
-        Text(
-          '${sim.extra['name'] ?? 'Guardián'} · Nv. ${sim.level}',
-          style: hudTitle(21),
-        ),
-      ),
-      SizedBox(
-        height: side,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              colors: [color.withAlpha(80), color.withAlpha(0)],
-            ),
-          ),
-          child: Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              Image.asset(
-                'assets/hero_dais.webp',
-                width: side * .95,
-                height: side * .27,
-                cacheWidth: 520,
-              ),
-              Positioned.fill(
-                bottom: side * .075,
-                child: HeroPortrait(appearance: sim.extra, affinity: affinity),
-              ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 4),
-      HudMeter(sim.xp, sim.xpNext, hudTwilight, height: 6),
-      const SizedBox(height: 3),
-      _fit(
-        Text('Exp. ${sim.xp} / ${sim.xpNext}', style: hudLetter(12, hudMuted)),
-      ),
-      SizedBox(height: short ? 6 : 12),
-      Tooltip(
-        message: 'Al 100 % tu destino se vuelve irreversible.',
-        triggerMode: TooltipTriggerMode.tap,
-        child: _fit(
-          Row(
-            children: [
-              if (affinity.abs() == 100)
-                Icon(Icons.lock_outline, size: 15, color: color),
-              Text(
-                '$path  ${affinity.abs()} %',
-                style: hudLetter(14, color, true),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SizedBox(
-        height: 14,
-        child: Stack(
-          alignment: Alignment.center,
+    return _FittingRoom(
+      sim,
+      null,
+      [for (int i = 0; i < types.length; i++) _worn(i, short)],
+      status: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              height: 4,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [hudTwilight, hudMuted, hudGold],
+            HudMeter(sim.xp, sim.xpNext, hudTwilight, height: 6),
+            const SizedBox(height: 3),
+            _fit(
+              Text(
+                'Exp. ${sim.xp} / ${sim.xpNext}',
+                style: hudLetter(12, hudMuted),
+              ),
+            ),
+            SizedBox(height: short ? 6 : 12),
+            Tooltip(
+              message: 'Al 100 % tu destino se vuelve irreversible.',
+              triggerMode: TooltipTriggerMode.tap,
+              child: _fit(
+                Row(
+                  children: [
+                    if (affinity.abs() == 100)
+                      Icon(Icons.lock_outline, size: 15, color: color),
+                    Text(
+                      '$path  ${affinity.abs()} %',
+                      style: hudLetter(14, color, true),
+                    ),
+                  ],
                 ),
               ),
             ),
-            Align(
-              alignment: Alignment(affinity / 100, 0),
-              child: Icon(
-                Icons.diamond,
-                color: color,
-                size: 14,
-                shadows: const [Shadow(color: Colors.black, blurRadius: 5)],
+            SizedBox(
+              height: 14,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    height: 4,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [hudTwilight, hudMuted, hudGold],
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment(affinity / 100, 0),
+                    child: Icon(
+                      Icons.diamond,
+                      color: color,
+                      size: 14,
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 5),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (!short || affinity.abs() == 100)
+              _fit(
+                Text(
+                  affinity.abs() == 100
+                      ? 'Destino irreversible'
+                      : 'Al 100 % tu destino se vuelve irreversible.',
+                  style: hudLetter(12, hudMuted),
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
         ),
       ),
-      if (!short || affinity.abs() == 100)
-        Text(
-          affinity.abs() == 100
-              ? 'Destino irreversible'
-              : 'Al 100 % tu destino se vuelve irreversible.',
-          style: hudLetter(12, hudMuted),
-          textAlign: TextAlign.center,
-        ),
-      const SizedBox(height: 7),
-      Row(
-        children: [
-          for (int i = 0; i < types.length; i++)
-            Expanded(child: _worn(i, short)),
-        ],
-      ),
-    ]);
+    );
   }
 
   Widget _worn(int index, bool short) {
@@ -439,81 +418,25 @@ class _HeroSheetState extends State<HeroSheet> {
     );
   }
 
-  Widget _equipment(bool short, bool wide) {
+  Widget _equipment(bool short) {
     final bag = w.bag;
     final index = bag.isEmpty ? -1 : selected.clamp(0, bag.length - 1);
+    final item = index < 0 ? null : bag[index];
     return Row(
       children: [
-        if (wide) ...[Expanded(flex: 23, child: _profile(short)), _divide],
         Expanded(
-          flex: 38,
+          flex: 31,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _fit(
                 Text(
                   'Mochila   ${bag.length} / ${w.space}',
-                  style: hudTitle(21),
+                  style: hudTitle(short ? 19 : 21),
                 ),
               ),
               const SizedBox(height: 5),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final columns = (box.maxWidth / (short ? 56 : 87))
-                        .round()
-                        .clamp(3, !short && w.space <= 6 ? 3 : 6);
-                    final aspect = short ? 1.1 : 1.0;
-                    if (_revealSelection && index >= 0) {
-                      _revealSelection = false;
-                      // A find or a broken weapon can be several pages down.
-                      // Only reveal it on selection. Never reset manual scrolling.
-                      final rowHeight =
-                          (box.maxWidth / columns - 2) / aspect + 2;
-                      final top = (index ~/ columns) * rowHeight;
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (!mounted || !_bagScroll.hasClients) return;
-                        final pos = _bagScroll.position;
-                        if (top < pos.pixels ||
-                            top + rowHeight >
-                                pos.pixels + pos.viewportDimension) {
-                          _bagScroll.jumpTo(top.clamp(0, pos.maxScrollExtent));
-                        }
-                      });
-                    }
-                    return GridView.builder(
-                      controller: _bagScroll,
-                      padding: const EdgeInsets.all(1),
-                      itemCount: w.space,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        childAspectRatio: aspect,
-                        mainAxisSpacing: 2,
-                        crossAxisSpacing: 2,
-                      ),
-                      itemBuilder: (_, i) {
-                        if (i >= bag.length) return _socket(null, hudMuted);
-                        final item = bag[i];
-                        final int id = item['id'], rank = item['rank'];
-                        final bool worn = item['equipped'];
-                        return _Selectable(
-                          label:
-                              '${classes[id]} · ${ranks[rank]} · +${item['power']}${worn ? ' · En uso' : ''}',
-                          selected: i == index,
-                          action: () => _open(1, item: i),
-                          child: _socket(
-                            ItemArt(id, size: short ? 38 : 71),
-                            _tones[rank],
-                            selected: i == index,
-                            worn: worn,
-                            broken: item['life'] == 0,
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
+              Expanded(child: _inventory(bag, index)),
               const SizedBox(height: 5),
               HudAction(
                 'Ampliar mochila +3',
@@ -524,10 +447,17 @@ class _HeroSheetState extends State<HeroSheet> {
             ],
           ),
         ),
-        _divide,
+        const SizedBox(width: 8),
         Expanded(
-          flex: 39,
-          child: index < 0
+          flex: 27,
+          child: _FittingRoom(sim, item, [
+            for (int i = 0; i < types.length; i++) _worn(i, short),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 42,
+          child: item == null
               ? _column([
                   const Center(child: Sigil('bag', size: 76)),
                   Text(
@@ -543,11 +473,79 @@ class _HeroSheetState extends State<HeroSheet> {
                     emphasis: true,
                   ),
                 ])
-              : _piece(bag[index], short),
+              : _piece(item, short),
         ),
       ],
     );
   }
+
+  Widget _inventory(List<Data> bag, int index) => LayoutBuilder(
+    builder: (_, box) {
+      final columns = w.space <= 9
+          ? 3
+          : (box.maxWidth / 60).floor().clamp(3, 5);
+      final cell = (box.maxWidth - (columns - 1) * 2 - 2) / columns;
+      final rows = (w.space / columns).ceil();
+      final height = math.max(
+        46.0,
+        math.min(cell * 1.12, (box.maxHeight - 2 * rows) / rows),
+      );
+      if (_revealSelection && index >= 0) {
+        _revealSelection = false;
+        // Reveal a broken piece even if it is on the last row. Manual
+        // scrolling stays intact when stats or the action pane rebuild.
+        final top = (index ~/ columns) * (height + 2);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_bagScroll.hasClients) return;
+          final pos = _bagScroll.position;
+          if (top < pos.pixels ||
+              top + height + 2 > pos.pixels + pos.viewportDimension) {
+            _bagScroll.jumpTo(top.clamp(0, pos.maxScrollExtent));
+          }
+        });
+      }
+      return Scrollbar(
+        controller: _bagScroll,
+        child: GridView.builder(
+          controller: _bagScroll,
+          padding: EdgeInsets.symmetric(
+            horizontal: 1,
+            vertical: math.max(
+              1.0,
+              (box.maxHeight - rows * (height + 2) + 2) / 2,
+            ),
+          ),
+          itemCount: w.space,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisExtent: height,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+          ),
+          itemBuilder: (_, i) {
+            if (i >= bag.length) return _socket(null, hudMuted);
+            final item = bag[i];
+            final int id = item['id'], rank = item['rank'];
+            final bool worn = item['equipped'];
+            return _Selectable(
+              label:
+                  '${classes[id]} · ${ranks[rank]} · +${item['power']}${worn ? ' · En uso' : ''}',
+              selected: i == index,
+              action: () => _open(1, item: i),
+              child: _socket(
+                ItemArt(id, size: math.min(cell, height) * .76),
+                _tones[rank],
+                selected: i == index,
+                worn: worn,
+                broken: item['life'] == 0,
+                power: item['power'],
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
 
   Widget _socket(
     Widget? art,
@@ -556,6 +554,7 @@ class _HeroSheetState extends State<HeroSheet> {
     bool worn = false,
     bool broken = false,
     bool faded = false,
+    int? power,
   }) => Padding(
     padding: const EdgeInsets.all(2),
     child: DecoratedBox(
@@ -569,12 +568,15 @@ class _HeroSheetState extends State<HeroSheet> {
           ),
           borderRadius: BorderRadius.circular(6),
         ),
+        shadows: [
+          if (selected) BoxShadow(color: tone.withAlpha(80), blurRadius: 6),
+        ],
         color: art == null ? _inset : null,
         gradient: art == null
             ? null
             : RadialGradient(
                 colors: [
-                  tone.withAlpha(selected ? 130 : 58),
+                  tone.withAlpha(selected ? 145 : 80),
                   const Color(0xFF091529),
                 ],
                 radius: .8,
@@ -597,6 +599,16 @@ class _HeroSheetState extends State<HeroSheet> {
               size: 12,
               color: Color(0x34466D89),
             ),
+          if (power != null)
+            Positioned(
+              bottom: 2,
+              left: 3,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                color: const Color(0xd9050a1a),
+                child: Text('+$power', style: hudLetter(11, tone, true)),
+              ),
+            ),
           if (worn || broken)
             Align(
               alignment: Alignment.topRight,
@@ -604,7 +616,7 @@ class _HeroSheetState extends State<HeroSheet> {
                 margin: const EdgeInsets.all(2),
                 color: _inset,
                 child: Icon(
-                  broken ? Icons.build : Icons.check,
+                  broken ? Icons.build : Icons.check_circle,
                   color: broken ? hudRose : hudCyan,
                   size: 15,
                 ),
@@ -621,7 +633,7 @@ class _HeroSheetState extends State<HeroSheet> {
     final shade = _tones[rank];
     final slot = w.slot(id);
     final current = w.equipped(types.indexOf(slot));
-    final delta = item['power'] - (current?['power'] ?? 0);
+    final int delta = item['power'] - (current?['power'] ?? 0);
     final dedication = w.dedication(item);
     return _column([
       _description(
@@ -629,16 +641,14 @@ class _HeroSheetState extends State<HeroSheet> {
         short,
         shade,
         '$slot · ${ranks[rank]}',
+        rank: rank,
         trailing: Text(
           'Potencia +${item['power']}${equipped ? '   ·   En uso' : ''}',
           style: hudLetter(13, hudGold, true),
         ),
       ),
       if (!equipped && current != null)
-        Text(
-          '${delta >= 0 ? '+' : ''}$delta de potencia frente a ${classes[current['id']]}',
-          style: hudLetter(12, delta < 0 ? hudRose : hudCyan),
-        ),
+        _Comparison(current: current, delta: delta),
       if (dedication != null)
         Text(
           '${dedication.title} · ${w.setCount(dedication)}/3 en uso\n2 · ${dedication.pair}    3 · ${dedication.full}',
@@ -647,7 +657,7 @@ class _HeroSheetState extends State<HeroSheet> {
       if (id < 10) ...[
         if (item['sigil'] != null)
           Text('Runa · ${item['sigil']}', style: hudLetter(13, hudCyan, true)),
-        const SizedBox(height: 6),
+        SizedBox(height: short ? 2 : 6),
         Text(
           'Durabilidad $life / 100',
           style: hudLetter(12, life == 0 ? hudRose : hudCream),
@@ -655,7 +665,7 @@ class _HeroSheetState extends State<HeroSheet> {
         const SizedBox(height: 4),
         HudMeter(life, 100, life <= 20 ? hudRose : hudCyan, height: 6),
       ],
-      const SizedBox(height: 8),
+      SizedBox(height: short ? 4 : 8),
       HudAction(
         equipped ? 'Quitar' : 'Equipar',
         Icons.shield_outlined,
@@ -679,10 +689,12 @@ class _HeroSheetState extends State<HeroSheet> {
           unlock: w.improveDay(item),
         ),
       if (dedication == null && life > 0) ...[
-        const SizedBox(height: 10),
-        Text(
-          'Conjuntos · Una dedicación por pieza',
-          style: hudLetter(13, hudGold, true),
+        SizedBox(height: short ? 3 : 10),
+        _fit(
+          Text(
+            'Conjuntos · Una dedicación por pieza',
+            style: hudLetter(13, hudGold, true),
+          ),
         ),
         if (sim.day < 3)
           Text(
@@ -738,6 +750,7 @@ class _HeroSheetState extends State<HeroSheet> {
     bool short,
     Color tone,
     String kind, {
+    required int rank,
     Widget? trailing,
   }) {
     final size = short ? 56.0 : 84.0;
@@ -746,14 +759,9 @@ class _HeroSheetState extends State<HeroSheet> {
       children: [
         Row(
           children: [
-            Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  colors: [tone.withAlpha(95), tone.withAlpha(0)],
-                ),
-              ),
+            _Reveal(
+              key: ValueKey((id, rank, selected)),
+              tone: tone,
               child: ItemArt(id, size: size),
             ),
             const SizedBox(width: 8),
@@ -762,14 +770,19 @@ class _HeroSheetState extends State<HeroSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _fit(Text(kind, style: hudLetter(12, tone, true))),
-                  Text(classes[id], style: hudTitle(short ? 20 : 23, hudCream)),
-                  if (trailing != null) trailing,
+                  _fit(
+                    Text(
+                      classes[id],
+                      style: hudTitle(short ? 22 : 25, hudCream),
+                    ),
+                  ),
+                  if (trailing != null) _fit(trailing),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 5),
+        SizedBox(height: short ? 3 : 5),
         Text(_effects[id], style: hudLetter(13, hudMuted)),
       ],
     );
@@ -832,7 +845,7 @@ class _HeroSheetState extends State<HeroSheet> {
   Widget _forge(bool short) => Row(
     children: [
       Expanded(
-        flex: 52,
+        flex: 36,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -840,17 +853,20 @@ class _HeroSheetState extends State<HeroSheet> {
             const SizedBox(height: 6),
             Expanded(
               child: LayoutBuilder(
-                builder: (context, box) {
-                  final columns = short && box.maxWidth >= 380 ? 6 : 4;
+                builder: (_, box) {
+                  const columns = 4;
                   final cell = (box.maxWidth - 4 * (columns - 1)) / columns;
                   final height = math.max(
-                    49.0,
-                    math.min(
-                      cell * 1.12,
-                      (box.maxHeight - 8) / (columns == 4 ? 3 : 2),
-                    ),
+                    46.0,
+                    math.min(cell * 1.2, (box.maxHeight - 8) / 3),
                   );
                   return GridView.count(
+                    padding: EdgeInsets.symmetric(
+                      vertical: math.max(
+                        0.0,
+                        (box.maxHeight - height * 3 - 8) / 2,
+                      ),
+                    ),
                     crossAxisCount: columns,
                     mainAxisSpacing: 4,
                     crossAxisSpacing: 4,
@@ -865,17 +881,7 @@ class _HeroSheetState extends State<HeroSheet> {
                             message = '';
                           }),
                           child: _socket(
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ItemArt(i, size: short ? 48 : 78),
-                                if (height >= 90)
-                                  Text(
-                                    classes[i],
-                                    style: hudLetter(13, hudCream, true),
-                                  ),
-                              ],
-                            ),
+                            ItemArt(i, size: math.min(cell, height) * .8),
                             hudGold,
                             selected: recipe == i,
                           ),
@@ -885,31 +891,37 @@ class _HeroSheetState extends State<HeroSheet> {
                 },
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 7),
             _fit(
               Text(
                 'Mochila   ${w.bag.length} / ${w.space}',
-                style: hudLetter(13, hudMuted),
+                style: hudLetter(
+                  13,
+                  w.bag.length >= w.space ? hudRose : hudMuted,
+                ),
               ),
             ),
           ],
         ),
       ),
-      _divide,
+      const SizedBox(width: 8),
       Expanded(
-        flex: 48,
+        flex: 27,
+        child: _ForgeAnvil(recipe, w.value('created'), w.slot(recipe)),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        flex: 37,
         child: _column([
-          _description(
-            recipe,
-            short,
-            hudGold,
-            '${w.slot(recipe)} · ${ranks.first}',
-          ),
-          if (short) const SizedBox(height: 7) else _costLabel,
+          _fit(Text('Materiales', style: hudTitle(short ? 19 : 23))),
+          const SizedBox(height: 2),
+          _fit(Text(_effects[recipe], style: hudLetter(13, hudCream))),
+          if (!short) _costLabel else const SizedBox(height: 6),
           _cost(w.recipe(recipe)),
-          HudAction(
+          const SizedBox(height: 3),
+          HudAction.illustrated(
             'Fabricar',
-            Icons.hardware,
+            ItemArt(recipe, size: 28),
             () => _run(() {
               final count = w.bag.length;
               final result = w.craft(recipe);
@@ -918,7 +930,7 @@ class _HeroSheetState extends State<HeroSheet> {
             }),
             emphasis: true,
           ),
-          Divider(height: short ? 8 : 20, color: _metal),
+          Divider(height: short ? 12 : 20, color: _metal),
           Row(
             children: [
               const Sigil('tools', size: 34),
@@ -942,6 +954,7 @@ class _HeroSheetState extends State<HeroSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 5),
           _trade('Mejorar', Icons.upgrade, const {
             'wood': 25,
             'iron': 6,

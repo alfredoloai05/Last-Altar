@@ -13,7 +13,7 @@ extension CombatPicking on AltarScene {
       }
       final foot = _project(u.x, u.y);
       final dx = (p.dx - foot.dx).abs(), dy = foot.dy - p.dy;
-      final width = u.boss ? 38.0 : 17.0;
+      final width = u.boss ? _Boss.byType[u.type]?.width ?? 40 : 17.0;
       final height = _spriteHeight(u);
       if (dx > width || dy < -4 || dy > height + 3) continue;
       final d = dx * dx + (dy - height * .48).abs() * 6;
@@ -27,7 +27,7 @@ extension CombatPicking on AltarScene {
 }
 
 double _spriteHeight(Unit u) => u.boss
-    ? 87
+    ? _Boss.byType[u.type]?.height ?? 87
     : u.flying
     ? 55
     : _Invader.byType[u.type]?.height ?? 42;
@@ -90,7 +90,7 @@ extension _WeaponMotion on AltarScene {
   // The two inward tips indicate the one enemy a tap would hit. Leave the
   // body and the ground telegraphs clear, including under large bosses.
   void _markTarget(Canvas c, Unit u, Offset foot) {
-    final offset = u.boss ? 33.0 : 15.0;
+    final offset = u.boss ? _Boss.byType[u.type]?.width ?? 40.0 : 15.0;
     final color = sim.attackCooldown == 0 ? 0xffffad35 : 0xff72dbea;
     final x = foot.dx.roundToDouble(), y = foot.dy.roundToDouble() + 1;
     for (final sign in [-1, 1]) {
@@ -118,9 +118,8 @@ extension _WeaponMotion on AltarScene {
     final progress = _swingProgress(hit);
     final frame = (progress * 9).floor();
     if (frame >= 8) return;
-    final thrust = hit.weapon == 'Lanza' || hit.weapon == 'Puños';
+    final edge = _WeaponEdge.of(hit.weapon);
     final heavy = hit.heavy;
-    final violet = hit.type == 'void';
     final reverse = hit.combo == 2;
     final scale = switch (hit.weapon) {
       'Puños' => .55,
@@ -133,14 +132,14 @@ extension _WeaponMotion on AltarScene {
     c.rotate(angle);
     if (reverse) c.scale(1, -1);
     if (heavy && _particles) {
-      _glow(c, const Offset(36, 0), 31, violet ? 0x7da941ff : 0x7df6982c);
+      _glow(c, const Offset(36, 0), 31, 0x75000000 | edge.body);
     }
     void trail(Offset offset, double size, double opacity) {
       _atlas.stamp(
         c,
-        ('swing', thrust, violet, heavy, frame),
+        ('swing', edge, heavy, frame),
         offset,
-        (b) => _bladeTrail(b, frame, thrust, violet, heavy),
+        (b) => _bladeTrail(b, frame, edge, heavy),
         w: 120,
         h: 96,
         foot: 48,
@@ -149,20 +148,28 @@ extension _WeaponMotion on AltarScene {
       );
     }
 
+    if (edge == _WeaponEdge.spear) {
+      final length =
+          (_project(hit.tx, hit.ty) - _project(hit.x, hit.y)).distance;
+      c.scale((length / 52).clamp(1.0, 2.3), 1);
+    }
     trail(Offset.zero, scale, 1);
-    if (hit.weapon == 'Dagas dobles') {
-      trail(const Offset(-7, 6), scale * .9, .8);
+    if (edge == _WeaponEdge.knives) {
+      c.scale(1, -1);
+      c.rotate(.18);
+      trail(const Offset(-4, 1), scale * .92, .85);
     }
     c.restore();
   }
 
   void _impact(Canvas c, HeroStrike hit, Offset point, double t) {
-    if (!hit.landed || t < .18) return;
-    final f = (t - .18) / .82;
+    if (!hit.landed || t < hit.contactFraction) return;
+    final f = (t - hit.contactFraction) / (1 - hit.contactFraction);
     final heavy = hit.heavy;
-    final violet = hit.type == 'void';
-    final tone = violet ? 0xe595ff : 0xffb53d;
-    final glow = violet ? 0x9bce4aff : 0x9bff871f;
+    final edge = _WeaponEdge.of(hit.weapon);
+    final tone = edge.body;
+    final glow = 0x9b000000 | edge.body;
+    if (_particles) _weaponContact(c, edge, point, f, heavy);
     final power = (1 - f) * (heavy ? 1.35 : 1);
     if (hit.charged || hit.combo == 3) {
       final hammer = hit.weapon == 'Martillo';
@@ -225,20 +232,27 @@ extension _CombatEchoes on AltarScene {
     for (final hit in sim.impacts) {
       if (hit.room != sim.room) continue;
       final p = _project(hit.x, hit.y);
-      if (!view.inflate(94).contains(p)) continue;
-      final t = ((sim.elapsed - hit.time) / CombatImpact.lifetime).clamp(
-        0.0,
-        1.0,
-      );
+      if (!view.inflate(hit.boss ? 170 : 94).contains(p)) continue;
+      final age = sim.elapsed - hit.time - hit.delay;
+      final t = (age / (CombatImpact.lifetime - hit.delay)).clamp(0.0, 1.0);
       final corpse = hit.corpse;
       if (corpse != null && t < .7) {
+        final fallen = hit.boss ? _Boss.byType[corpse] : null;
         _layers.add((
           depth: p.dy - .5,
-          paint: () => _dissolve(c, _Invader.byType[corpse], hit, p, t / .7),
+          paint: () => fallen != null
+              ? _bossCollapse(c, fallen, p, hit.mirror, t / .7)
+              : _dissolve(c, _Invader.byType[corpse], hit, p, t / .7),
         ));
       }
-      if (hit.damage == 0) continue;
-      var label = p.translate(hit.hero ? -18 : 0, -49 - 35 * math.sqrt(t));
+      if (hit.damage == 0 || age < 0) continue;
+      if (hit.execution) _labels.add(() => _finisher(c, p, t, hit.mirror));
+      final side = hit.boss
+          ? (p.dx < 0 ? -46.0 : 46.0)
+          : hit.hero
+          ? -18.0
+          : 0.0;
+      var label = p.translate(side, -49 - 35 * math.sqrt(t));
       // Separate simultaneous hits on a single target. Avoid an unreadable
       // tower of numbers in a large crowd.
       bool occupied(Offset point) => labels.any(
@@ -294,18 +308,28 @@ extension _CombatEchoes on AltarScene {
         ? 0xff7971
         : hit.execution
         ? 0xffad50
+        : hit.exposed
+        ? 0xa3fff5
         : hit.critical
         ? 0xffdc57
-        : 0xfff6d1;
+        : switch (hit.element) {
+            'fire' => 0xff9351,
+            'ice' => 0x72edff,
+            'divine' => 0xffea8a,
+            'void' => 0xe4a1ff,
+            'arrow' => 0xaeffba,
+            _ => 0xfff6d1,
+          };
     final marks = [
       if (hit.hero) 10,
       if (hit.execution) 12,
+      if (hit.exposed) 13,
       for (final code in hit.damage.toString().codeUnits) code - 48,
       if (hit.critical) 11,
     ];
     final opacity = ((1 - t) * 3).clamp(0.0, 1.0);
     final size =
-        ((hit.critical || hit.execution ? 1.34 : 1.06) +
+        ((hit.critical || hit.execution || hit.exposed ? 1.34 : 1.06) +
             .22 * (1 - 4 * t).clamp(0.0, 1.0)) /
         math.sqrt(_scale);
     for (int i = 0; i < marks.length; i++) {
@@ -341,6 +365,7 @@ void _paintDigit(_Brush b, int glyph, int tone) {
     [0, 0, 7, 0, 0],
     [2, 2, 2, 0, 2],
     [7, 7, 2, 7, 5],
+    [2, 5, 5, 5, 2],
   ];
   for (final border in [1, 0]) {
     final side = 2 + border * 2;
@@ -361,20 +386,10 @@ void _paintDigit(_Brush b, int glyph, int tone) {
 
 /// Native pixel frames. Each arc widens behind the moving tip, then breaks
 /// into two thin streaks as the sword returns to rest.
-void _bladeTrail(_Brush b, int frame, bool thrust, bool violet, bool heavy) {
-  final rim = violet
-      ? 0x7133d5
-      : heavy
-      ? 0xcb421c
-      : 0xc67528;
-  final body = violet
-      ? 0xc173ff
-      : heavy
-      ? 0xff942c
-      : 0xffcb52;
-  final shine = violet ? 0xf2ccff : 0xfff6b2;
+void _bladeTrail(_Brush b, int frame, _WeaponEdge edge, bool heavy) {
+  final rim = edge.rim, body = edge.body, shine = _mix(body, 0xffffff, .58);
   const core = 0xfffffe;
-  if (thrust) {
+  if (edge == _WeaponEdge.spear || edge == _WeaponEdge.fist) {
     final end = const [20, 32, 46, 54, 54, 55, 56, 57][frame];
     final start = end - const [8, 11, 18, 26, 24, 17, 12, 7][frame];
     b.polygon([start, 0, end - 8, -3, end, 0, end - 8, 3], body);
@@ -408,7 +423,11 @@ void _bladeTrail(_Brush b, int frame, bool thrust, bool violet, bool heavy) {
     b.polygon(points, tone);
   }
 
-  final width = heavy ? 16.0 : 11.0;
+  final width = edge == _WeaponEdge.knives
+      ? 7.0
+      : heavy
+      ? 16.0
+      : 11.0;
   ribbon(radius + 1, width + 4, tail, tip, rim);
   ribbon(radius, width + 1, tail, tip, body);
   ribbon(radius - 1, width * .75, tail, tip, shine);
