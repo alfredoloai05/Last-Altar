@@ -363,7 +363,14 @@ class _RealmState extends State<Realm>
         fit: StackFit.expand,
         children: [
           if (s == null)
-            Horizon(db.slots[latest])
+            Horizon(
+              db.slots[latest],
+              animate:
+                  page == 'title' &&
+                  (config['auto'] != false
+                      ? !conservative
+                      : config['particles'] != false),
+            )
           else
             ExcludeFocus(
               excluding: page != 'play',
