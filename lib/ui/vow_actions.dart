@@ -9,6 +9,9 @@ extension VowActions on Simulation {
       return ('Ver ruta', 'map');
     }
     if (inDungeon) return ('Mapa de la sala', 'map');
+    if (v == hephaestusVow) {
+      return (atLegend(v.id) ? 'Abrir fragua' : 'Ver fragua', 'hephaestus');
+    }
     return switch (v.route) {
       'alchemy' => ('Preparar Néctar', 'nectar'),
       'runes' => ('Runas', 'runes'),

@@ -26,7 +26,7 @@ extension _FirstNightGuide on _GameHudState {
       return _hint(
         key: 'pinned-goal',
         art: Sigil(ready ? 'chest' : pinned.icon, size: 28),
-        title: '${pinned.task}  ·  ${sim.vowCounter(pinned)}',
+        title: sim.vowHeading(pinned),
         detail: ready
             ? '$label · ${sim.vowPrize(pinned)}'
             : '${sim.vowZone(pinned)} · ${sim.vowPrize(pinned)}',

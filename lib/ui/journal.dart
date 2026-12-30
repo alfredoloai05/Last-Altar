@@ -6,6 +6,7 @@ import 'visions.dart';
 import 'bronze.dart';
 import 'field_lessons.dart';
 import 'first_night.dart';
+import 'forge_progress.dart';
 import 'kit.dart' show Rune;
 import 'relics.dart';
 import 'vow_actions.dart';
@@ -297,7 +298,7 @@ class _JournalState extends State<Journal> {
     final pin = s.pinnedVow;
     final v = pin ?? s.suggestedVow;
     final open = widget.open;
-    final paid = vows.where(s.fulfilled).length;
+    final paid = s.objectives.where(s.fulfilled).length;
     if (v == null) {
       return Center(
         child: Text('Completaste los $paid objetivos.', style: _title),
@@ -325,13 +326,17 @@ class _JournalState extends State<Journal> {
               ),
             ),
             const SizedBox(width: 8),
-            Text(s.vowCounter(v), style: _title),
+            if (s.vowCounter(v).isNotEmpty)
+              Text(s.vowCounter(v), style: _title),
           ],
         ),
         const Divider(color: _line, height: 15),
-        Text(v.task, style: _prose.copyWith(fontWeight: FontWeight.bold)),
+        Text(s.vowTask(v), style: _prose.copyWith(fontWeight: FontWeight.bold)),
+        if (v == hephaestusVow) ForgeProgress(s),
         Text(
-          '${s.vowZone(v)}  ·  Recompensa ${s.vowPrize(v)}',
+          v == hephaestusVow
+              ? 'Sello de Hefesto  ·  Plano de Yunque  ·  +1 Brasa'
+              : '${s.vowZone(v)}  ·  Recompensa ${s.vowPrize(v)}',
           style: _prose.copyWith(color: _gold, fontSize: 14),
         ),
         const SizedBox(height: 10),
@@ -372,7 +377,7 @@ class _JournalState extends State<Journal> {
         Text(v.hint, style: _prose),
         const SizedBox(height: 8),
         Text(
-          '$paid de ${vows.length} cobrados. Cambiar de objetivo conserva tu avance.',
+          '$paid de ${s.objectives.length} resueltos. Cambiar de objetivo conserva tu avance.',
           style: _small,
         ),
       ],

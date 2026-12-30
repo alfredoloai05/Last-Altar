@@ -9,6 +9,7 @@ import 'package:last_altar/game/world.dart' show hashCell;
 import 'package:last_altar/render/scene.dart' show petPortrait, paintWaysidePin;
 
 import 'companion_care.dart';
+import 'forge_progress.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 import 'visions.dart';
@@ -24,12 +25,14 @@ class ExplorePanel extends StatefulWidget {
     required this.sim,
     required this.pets,
     this.discoveries = false,
+    this.initialLegend,
     this.open,
     required this.close,
   });
 
   final Simulation sim;
   final bool pets, discoveries;
+  final String? initialLegend;
   final ValueChanged<String>? open;
   final VoidCallback close;
   @override
@@ -39,7 +42,7 @@ class ExplorePanel extends StatefulWidget {
 class _ExplorePanelState extends State<ExplorePanel> {
   late bool pets = widget.pets;
   late bool discoveries = widget.discoveries && !widget.sim.inDungeon;
-  String? selectedLegend;
+  late String? selectedLegend = widget.initialLegend;
 
   void _openGoalPanel(String route) {
     // The app may already be on the 'pets' page with the map tab selected.
@@ -49,6 +52,8 @@ class _ExplorePanelState extends State<ExplorePanel> {
         pets = true;
         discoveries = false;
       });
+    } else if (route == 'hephaestus') {
+      showLegends(route);
     } else if (route == 'discovery') {
       showLegends();
     } else {
@@ -139,6 +144,7 @@ class _ExplorePanelState extends State<ExplorePanel> {
                           selectedLegend,
                           widget.close,
                           () => setState(() {}),
+                          widget.open,
                         )
                       : _WorldMap(
                           widget.sim,
@@ -425,15 +431,26 @@ class _WorldMapState extends State<_WorldMap> {
             children: [
               Sigil(v.icon, size: 24),
               const SizedBox(width: 6),
-              Expanded(child: Text(v.task, style: hudLetter(13, hudGold, true))),
+              Expanded(
+                child: Text(
+                  sim.vowTask(v),
+                  style: hudLetter(13, hudGold, true),
+                ),
+              ),
               const SizedBox(width: 4),
-              Text(sim.vowCounter(v), style: hudLetter(13, hudCream, true)),
+              if (sim.vowCounter(v).isNotEmpty)
+                Text(sim.vowCounter(v), style: hudLetter(13, hudCream, true)),
             ],
           ),
           const SizedBox(height: 4),
           Text(where, style: hudLetter(12, hudCyan, true)),
           const SizedBox(height: 4),
-          Text('Recompensa ${sim.vowPrize(v)}', style: hudLetter(12)),
+          Text(
+            v == hephaestusVow
+                ? 'Premio · ${sim.vowPrize(v)}'
+                : 'Recompensa ${sim.vowPrize(v)}',
+            style: hudLetter(12),
+          ),
           const SizedBox(height: 5),
           if (plan != null && plan.vow == v)
             _trailAction(plan)

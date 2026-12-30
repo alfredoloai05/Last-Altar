@@ -19,6 +19,12 @@ extension VowTracking on Simulation {
       return room == 3 ? 'chest' : 'rift';
     }
     switch (v.id) {
+      case 'hephaestus':
+        final offer = legends[v.id]!.offer;
+        if (ashIron < vowTotal(v)) return 'ashIron';
+        if (stock('iron') < offer['iron']!) return 'iron';
+        if (stock('crystal') < offer['crystal']!) return 'crystal';
+        return atLegend(v.id) ? null : 'forge';
       case 'salve':
         return canMake(brews[nectarSlot]) ? null : 'herb';
       case 'rune':
@@ -53,6 +59,7 @@ extension VowTracking on Simulation {
   String vowZone(Vow v) {
     if (inDungeon && v.id == 'ruins') return 'Sala $room de 3';
     return switch (vowTarget(v)) {
+      'ashIron' || 'forge' => 'Fragua de Hefesto',
       'herb' => 'Flores rojas · Rocío',
       'iron' => 'Vetas de hierro',
       'crystal' => 'Cristales',
@@ -60,6 +67,7 @@ extension VowTracking on Simulation {
       'village' => 'Aldea',
       'altar' => 'Altar',
       _ => switch (v.id) {
+        'hephaestus' => inDungeon ? 'Regresa al exterior' : 'Fragua de Hefesto',
         'outpost' => 'Fortaleza',
         'salve' => 'Alquimia',
         'fire' => 'Altar · Noche',
@@ -76,8 +84,36 @@ extension VowTracking on Simulation {
     };
   }
 
-  String vowCounter(Vow v) => '${vowProgress(v)}/${vowTotal(v)}';
-  String vowPrize(Vow v) => '+1 ${ingredientName(v.reward)}';
+  String vowTask(Vow v) {
+    if (v != hephaestusVow) return v.task;
+    if (fulfilled(v)) return 'Sello de Hefesto';
+    return switch (vowTarget(v)) {
+      'iron' => 'Repón el hierro',
+      'crystal' => 'Busca un cristal',
+      'forge' => legendKnown(v.id) ? 'Ve a la fragua' : 'Localiza la fragua',
+      null when !inDungeon => 'Entrega la ofrenda',
+      _ => v.task,
+    };
+  }
+
+  String vowCounter(Vow v) {
+    if (v == hephaestusVow && !fulfilled(v)) {
+      final target = vowTarget(v);
+      if (target == 'iron' || target == 'crystal') {
+        return '${stock(target!)}/${legends[v.id]!.offer[target]}';
+      }
+      if (!inDungeon && target != 'ashIron') return '';
+    }
+    return '${vowProgress(v)}/${vowTotal(v)}';
+  }
+
+  String vowHeading(Vow v) {
+    final count = vowCounter(v);
+    return count.isEmpty ? vowTask(v) : '${vowTask(v)}  ·  $count';
+  }
+
+  String vowPrize(Vow v) =>
+      v == hephaestusVow ? 'Plano de Yunque' : '+1 ${ingredientName(v.reward)}';
 
   VowTrail? planVowTrail() {
     final v = pinnedVow;
@@ -87,9 +123,7 @@ extension VowTracking on Simulation {
 
     final from = (x.round(), y.round());
     bool passable(Cell c) =>
-        revealed(c.$1, c.$2) &&
-        dist2(x, y, c.$1, c.$2) <= 6400 &&
-        !_blocked(c);
+        revealed(c.$1, c.$2) && dist2(x, y, c.$1, c.$2) <= 6400 && !_blocked(c);
 
     if (!revealed(from.$1, from.$2)) return null;
     // The altar itself blocks movement. A* reaches a free approach even
@@ -114,6 +148,8 @@ extension VowTracking on Simulation {
     bool match(Cell c) {
       final (tx, ty) = c;
       final tag = feature(tx, ty);
+      if (kind == 'ashIron') return tag == 'iron' && terrain(tx, ty) == 'ash';
+      if (kind == 'forge') return tag == 'legend' && c == legendSite(v.id);
       if (kind == 'dungeon') return tag == 'dungeon' || tag == 'rift';
       if (tag != kind) return false;
       if (kind == 'village') {
@@ -131,6 +167,26 @@ extension VowTracking on Simulation {
     // Use the same clue as the Legends panel. An unknown site only guides
     // the choice of frontier. Its cell and name stay out of the preview.
     Cell? bearing;
+    if (kind == 'ashIron' || kind == 'forge') {
+      // Use the guaranteed destinations only to choose a direction. A closer
+      // natural vein in explored Ceniza is just as good as a starter seam.
+      final sites = kind == 'forge'
+          ? [if (legendSite(v.id) case final p?) p]
+          : _world.ashVeins;
+      var nearest = double.infinity;
+      for (final p in sites) {
+        if ((_used[p] ?? 0) > day || _buildings.containsKey(p)) continue;
+        if (passable(p) && match(p)) {
+          final known = findPath(from, p, (c) => !passable(c));
+          if (known.isNotEmpty) return VowTrail._(v, known, false);
+        }
+        final score = dist2(x, y, p.$1, p.$2);
+        if (score < nearest) {
+          bearing = p;
+          nearest = score;
+        }
+      }
+    }
     if (kind == 'legend') {
       var nearest = double.infinity;
       for (final site in legends.values) {

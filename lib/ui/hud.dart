@@ -1044,6 +1044,10 @@ class _GameHudState extends State<GameHud> {
     final action = sim.noticeAction;
     if (action != null) {
       final target = action.target;
+      final atForge =
+          action == NoticeAction.discovery &&
+          sim.latestLegend?.id == hephaestusVow.id &&
+          sim.atLegend(hephaestusVow.id);
       return Center(
         child: HudTablet(
           highlight: true,
@@ -1061,8 +1065,8 @@ class _GameHudState extends State<GameHud> {
               ),
               const SizedBox(width: 8),
               HudAction.illustrated(
-                target.label,
-                Sigil(target.glyph, size: 25),
+                atForge ? 'Abrir fragua' : target.label,
+                Sigil(atForge ? hephaestusVow.icon : target.glyph, size: 25),
                 () => _panel(target.route),
                 emphasis: true,
               ),

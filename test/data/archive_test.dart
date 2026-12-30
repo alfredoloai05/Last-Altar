@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:last_altar/data/archive.dart';
 import 'package:last_altar/domain/workshop.dart';
 import 'package:last_altar/game/simulation.dart';
+import 'package:last_altar/game/world.dart';
 
 Simulation campaign(int n) => Simulation(seed: n, difficulty: 'Héroe');
 
@@ -25,6 +26,30 @@ void main() {
     archive = Archive(dir);
     await archive.open();
   }
+
+  test(
+    'Hefesto conserva el 2/4, la veta agotada y el siguiente destino en disco',
+    () async {
+      final s = campaign(240425)..pinVow(hephaestusVow);
+      final (x, y) = World(s.seed).ashVeins.first;
+      s.target(x.toDouble(), y.toDouble());
+      for (int i = 0; i < 100 && s.moving; i++) {
+        s.step(.25);
+      }
+      expect(s.ashIron, 2);
+      final next = s.planVowTrail()!.end;
+      expect(next, isNot((x, y)));
+      await archive.save(1, s);
+      await archive.save(2, campaign(s.seed));
+      await reopen();
+      final saved = await archive.load(1);
+      expect(saved.pinnedVow, same(hephaestusVow));
+      expect(saved.ashIron, 2);
+      expect(saved.feature(x, y), isEmpty);
+      expect(saved.planVowTrail()!.end, next);
+      expect((await archive.load(2)).ashIron, 0);
+    },
+  );
 
   test(
     'El taller, las mejoras, la llama y los vínculos se conservan en disco solo durante la campaña',

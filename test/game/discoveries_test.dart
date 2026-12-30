@@ -103,6 +103,9 @@ void main() {
       expect(s.invokeLegend('hephaestus'), isFalse);
       expect(s.resources, before);
       s.gain('iron', 2);
+      expect(s.invokeLegend('hephaestus'), isFalse);
+      expect(s.stock('iron'), 4);
+      s.extra['ashIron'] = 4;
       expect(s.invokeLegend('hephaestus'), isTrue);
       expect(s.stock('crystal'), 0);
       expect(s.stock('iron'), 0);

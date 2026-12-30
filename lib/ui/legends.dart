@@ -12,10 +12,11 @@ const _portraits = {
 
 /// The same screen is the map's field guide and the local interaction.
 class _Legends extends StatefulWidget {
-  const _Legends(this.sim, this.selected, this.close, this.onSeal);
+  const _Legends(this.sim, this.selected, this.close, this.onSeal, this.open);
   final Simulation sim;
   final String? selected;
   final VoidCallback close, onSeal;
+  final ValueChanged<String>? open;
 
   @override
   State<_Legends> createState() => _LegendsState();
@@ -43,6 +44,7 @@ class _LegendsState extends State<_Legends> {
       final portrait = _portraits[id]!.$1;
       final local = sim.atLegend(id);
       final solved = sim.legendSolved(id);
+      final forge = id == hephaestusVow.id && sim.hasAshQuest;
       final known = sim.legendKnown(id);
       final barrier = sim.legendBarrier(site);
       final fight = sim.fightingLegend(id);
@@ -177,7 +179,13 @@ class _LegendsState extends State<_Legends> {
                             ],
                           ),
                           const SizedBox(height: 7),
-                          if (!local || solved || !compact)
+                          if (forge && !solved) ForgeProgress(sim),
+                          if (forge && solved)
+                            Text(
+                              'Has recuperado el sello. Ya puedes grabar Yunque en un arma con los materiales de la receta.',
+                              style: hudLetter(14, hudCream),
+                            )
+                          else if (!forge && (!local || solved || !compact))
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
                               child: Text(
@@ -185,7 +193,14 @@ class _LegendsState extends State<_Legends> {
                                 style: hudLetter(compact ? 13 : 15, hudMuted),
                               ),
                             ),
-                          if (!solved)
+                          if (forge && !solved)
+                            Text(
+                              local
+                                  ? 'Ofrenda · ${site.payment}'
+                                  : hephaestusVow.hint,
+                              style: hudLetter(14, hudCream),
+                            )
+                          else if (!solved)
                             Text(
                               !local
                                   ? known
@@ -246,7 +261,10 @@ class _LegendsState extends State<_Legends> {
                                 ],
                               ),
                             ),
-                          if (local && !solved && site.offer.isNotEmpty)
+                          if (local &&
+                              !solved &&
+                              !forge &&
+                              site.offer.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 7),
                               child: Text(
@@ -268,11 +286,33 @@ class _LegendsState extends State<_Legends> {
                       ),
                     ),
                   const SizedBox(height: 5),
-                  if (solved || fight)
+                  if (forge && solved && widget.open != null)
+                    HudAction(
+                      'Ver Yunque',
+                      Icons.auto_awesome,
+                      () => widget.open!('anvil'),
+                      emphasis: true,
+                    )
+                  else if (solved || fight)
                     HudAction(
                       fight ? 'Volver al combate' : 'Continuar',
                       Icons.check,
                       widget.close,
+                      emphasis: true,
+                    )
+                  else if (forge &&
+                      local &&
+                      barrier != null &&
+                      sim.pinnedVow != hephaestusVow)
+                    HudAction(
+                      sim.pinnedVow == null
+                          ? 'Fijar encargo'
+                          : 'Fijar este encargo',
+                      Icons.push_pin_outlined,
+                      () {
+                        sim.pinVow(hephaestusVow);
+                        widget.close();
+                      },
                       emphasis: true,
                     )
                   else if (!local)

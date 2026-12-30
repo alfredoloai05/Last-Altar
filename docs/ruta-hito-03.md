@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 2 de 13 · Paso 4 de 39 en revisión**
+**Ruta de hito/03 · Etapa 2 de 13 · Paso 5 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -14,15 +14,15 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 - **Una ayuda a la vez.** Las lecciones se activan al poder practicar. Se pueden omitir, repetir desde el diario o completar por adelantado. La guía reconoce lo hecho y abre con un toque el panel o la acción que hace falta. No interrumpe un combate.
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
-## Para revisar · 02.1 · Un objetivo fijado
+## Para revisar · 02.2 · El encargo de Hefesto
 
-El seguimiento usa los iconos, el trazo y el marco actuales del mapa. La elección del marcador definitivo y del borde de la niebla queda pendiente de la comparación visual.
+Las campañas nuevas añaden esta expedición a los doce objetivos. La guía reutiliza los iconos y el trazo del mapa actual. Sigue pendiente elegir juntos el marcador definitivo y el borde de la niebla.
 
-1. Abre **Menú → Objetivos** y fija **El primer remedio**. Comprueba que la pista muestra la tarea, el avance, la zona y el premio. Las otras once tareas siguen avanzando por su cuenta.
-2. Si falta rocío, pulsa **Ver ruta**. Revisa el mapa antes de moverte. Prueba **Centrar** y **Volver al objetivo**. Pulsa **Seguir ruta** para ir a las flores. Mueve la palanca para interrumpir la caminata.
-3. Con los ingredientes reunidos, abre **Diario → Objetivos** y pulsa **Preparar Néctar**. Verifica que solo gastas al confirmar la receta y que la recompensa se puede cobrar una sola vez.
-4. Fija **Los siete sellos**. Cambia a otro objetivo y vuelve después de guardar. Comprueba que conserva los sellos. La X del objetivo quita solo el seguimiento y respeta la configuración de las pistas.
-5. Cuando no se vea el destino, comprueba que la propuesta de exploración acaba en una casilla vacía y conocida junto a la niebla. Si no hay un camino válido, el mapa debe indicarlo. Una ruta propuesta nunca se inicia al abrir el mapa.
+1. Empieza una partida nueva en **Héroe** y fija **El encargo de Hefesto** en **Menú → Objetivos**. Toca la pista y pulsa **Explorar el borde** si el destino está oculto. Al llegar, vuelve a consultar el mapa y pulsa **Seguir ruta** para llegar a la primera veta.
+2. Abre **Diario → Objetivos**. En la partida de prueba (semilla 240425) se ven **2/4** extraídos en Ceniza y **4** de hierro en el almacén, incluidos los dos iniciales. El juego elige la semilla al azar. Guarda y vuelve a entrar. La veta usada sigue agotada y el mapa dirige a la siguiente.
+3. Prueba a gastar hierro después de extraer las cuatro unidades. Si falta hierro o un cristal, la pista te ayuda a reponerlos. Siempre puedes ir a la fragua por tu cuenta. Llegar antes de tiempo permite consultar la ofrenda y fijar el encargo.
+4. En la fragua, pulsa **Abrir fragua → Entregar ofrenda**. Comprueba el descuento de cuatro unidades de hierro y un cristal, el sello y la brasa. **Ver Yunque** abre la receta. Grabar la runa requiere otra confirmación y sus propios materiales.
+5. En una campaña anterior al generador 3, comprueba que el mapa y la ofrenda siguen como estaban. Un sello recuperado conserva su efecto y nunca se vuelve a cobrar.
 
 ## Índice de entregas
 
@@ -62,7 +62,7 @@ Que alguien abra el juego sin explicaciones y sepa qué defender, qué tocar y p
 
 Pasar de «recoge materiales» a «sé dónde buscar, qué me falta y para qué sirve».
 
-- [ ] **02.1 · Un objetivo fijado.** Conectar los doce objetivos existentes, el diario y el mapa. Mostrar verbo, progreso, zona, recompensa y una acción útil. Permitir cambiar de encargo o quitarlo sin penalización.
+- [x] **02.1 · Un objetivo fijado.** Conectar los doce objetivos existentes, el diario y el mapa. Mostrar verbo, progreso, zona, recompensa y una acción útil. Permitir cambiar de encargo o quitarlo sin penalización.
 - [ ] **02.2 · El encargo de Hefesto.** Extraer cuatro unidades de hierro en Ceniza, conseguir un cristal y localizar la Fragua de Hefesto. Entregar el coste una sola vez para obtener su sello y habilitar la receta Yunque.
 - [ ] **02.3 · Una pieza irrepetible.** Buscar el Ojo de Mármol en una cantera del bioma de Mármol y llevarlo al altar para revelar vetas cercanas. El nombre y el efecto son propuestas. Comprobar la ruta en distintas semillas antes de ofrecerla.
 

@@ -26,7 +26,7 @@ const specialties = <String, RegionYield>{
 
 class World {
   static const side = 32;
-  static const latest = 2;
+  static const latest = 3;
   final int seed;
   final int revision;
   final _chunks = LinkedHashMap<Cell, List<Tile>>();
@@ -52,6 +52,28 @@ class World {
   }
 
   Tile tile(int x, int y) {
+    final base = _baseTile(x, y);
+    if (revision < 3) return base;
+    final ring = math.max(x.abs(), y.abs());
+    if (ring < 15 || ring > 19) return base;
+    if (ashVeins.contains((x, y))) return (land: 'ash', feature: 'iron');
+    if (base.feature.isNotEmpty ||
+        !specialties.containsKey(base.land) ||
+        _sites.containsKey((x, y)))
+      return base;
+    // The irregular edge of the outcrop stops at roads, cliffs and landmarks.
+    for (final vein in ashVeins) {
+      final d = dist2(x, y, vein.$1, vein.$2);
+      if (d <= 2 + hashCell(x, y, seed + 477) % 4) {
+        return (land: 'ash', feature: '');
+      }
+    }
+    return base;
+  }
+
+  // Myths and the seam read only this base layer. Their placement therefore
+  // does not depend on chunk load order or re-enter tile() during generation.
+  Tile _baseTile(int x, int y) {
     final k = _key(x, y);
     var chunk = _chunks[k];
     if (chunk == null) {
@@ -66,6 +88,61 @@ class World {
     return chunk[(y % side) * side + x % side];
   }
 
+  late final List<Cell> ashVeins = revision < 3
+      ? const []
+      : List<Cell>.unmodifiable(_ashSeam());
+
+  List<Cell> _ashSeam() {
+    final forge = _sites.entries.firstWhere((e) => e.value == 'hephaestus').key;
+    final options = <Cell>[];
+    final outcrops = <Cell>[];
+    // The inner square (radius 14) is always walkable. Keep it intact.
+    // For the next two rings check the short approach from that square.
+    bool clearApproach(int x, int y, int r) {
+      for (var j = 15; j < r; j++) {
+        final t = _baseTile(
+          x.abs() == r ? x.sign * j : x,
+          y.abs() == r ? y.sign * j : y,
+        );
+        if (t.land == 'rock' || t.land == 'water') return false;
+      }
+      return true;
+    }
+
+    for (final r in [15, 16, 17]) {
+      final width = math.sqrt(400 - r * r).floor();
+      for (var i = -width; i <= width; i++) {
+        for (final p in [(r, i), (-r, i), (i, r), (i, -r)]) {
+          final (x, y) = p;
+          final t = _baseTile(x, y);
+          if (_sites.containsKey(p) ||
+              t.land == 'road' ||
+              t.feature.isNotEmpty && t.feature != 'iron')
+            continue;
+          if (t.land == 'water' || t.land == 'rock') {
+            if (r == 15) outcrops.add(p);
+            continue;
+          }
+          // Keep memorials and the banks of potential fords clear.
+          if (t.feature.isEmpty &&
+              (hashCell(x, y, seed + 817) % 163 == 0 ||
+                  _baseTile(x - 1, y).land == 'water' ||
+                  _baseTile(x + 1, y).land == 'water'))
+            continue;
+          if (clearApproach(x, y, r)) options.add(p);
+        }
+      }
+      if (options.length >= 2) break;
+    }
+    // On an isolated start, form a volcanic outcrop on the shore itself.
+    if (options.length < 2) options.addAll(outcrops);
+    // Stable tie-breaker so all platforms place the same two deposits.
+    double score(Cell p) =>
+        dist2(p.$1, p.$2, forge.$1, forge.$2) * 2048 + p.$1 * 40 + p.$2;
+    options.sort((a, b) => score(a).compareTo(score(b)));
+    return options.take(2).toList();
+  }
+
   // The seven sites are an overlay on empty, reachable cells. No terrain,
   // deposits or existing paths change when loading an older campaign.
   // A seed rotates the six distant sites. The garden always lies at the
@@ -74,6 +151,7 @@ class World {
   late final Map<Cell, String> myths = UnmodifiableMapView(_sites);
   void shiftMyth(String id, Cell destination) {
     if (!_sites.containsValue(id) || _sites.containsKey(destination)) return;
+    if (ashVeins.contains(destination)) return;
     final t = tile(destination.$1, destination.$2);
     if (t.feature.isNotEmpty || t.land == 'water' || t.land == 'rock') return;
     _sites.removeWhere((_, v) => v == id);
@@ -83,14 +161,14 @@ class World {
   Map<Cell, String> _myths() {
     final sites = <Cell, String>{};
     bool blocked(Cell c) {
-      final land = tile(c.$1, c.$2).land;
+      final land = _baseTile(c.$1, c.$2).land;
       return land == 'rock' || land == 'water' || c == (0, 0);
     }
 
     bool available(Cell c) =>
         !blocked(c) &&
         !sites.containsKey(c) &&
-        tile(c.$1, c.$2).feature.isEmpty;
+        _baseTile(c.$1, c.$2).feature.isEmpty;
     final garden = [
       for (int x = -10; x <= 10; x++)
         for (int y = -10; y <= 10; y++)

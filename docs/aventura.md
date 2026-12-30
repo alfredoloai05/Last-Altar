@@ -28,6 +28,16 @@ Toca la pista para ver una ruta o abrir el panel que necesitas. Para **El primer
 
 En **Diario → Objetivos** puedes consultar la tarea, cambiarla o revisar el premio. El mapa permite mirar otro lugar y **Volver al objetivo**. Si no hay un destino visible y accesible, **Explorar el borde** propone avanzar solo hasta terreno conocido junto a la niebla.
 
+### El encargo de Hefesto
+
+En una campaña nueva, busca las vetas de hierro del bioma **Ceniza**. Las dos vetas cercanas proporcionan dos unidades cada una con herramientas básicas. También sirven las vetas naturales de hierro de ese bioma. La extracción cuenta aunque tengas otro objetivo fijado. Las compras, la producción de las minas y el hierro de otras zonas solo aumentan tus existencias.
+
+El diario distingue cuánto has extraído, cuánto tienes en el almacén y si has localizado la fragua. Si gastas el hierro, conservas el avance. Una vez extraídas las cuatro unidades, puedes completar las existencias con hierro de cualquier procedencia y conseguir un cristal.
+
+En la **Fragua de Hefesto**, entrega cuatro unidades de hierro y un cristal para obtener el sello, una brasa y el plano de **Yunque**. La ofrenda se paga una sola vez. Si quieres grabar la runa, reserva tres brasas, diez de oro y cuatro de hierro adicionales. Al golpear a un enemigo helado o envenenado, Yunque consume el efecto para infligir un 70 % más de daño.
+
+Las campañas anteriores conservan su terreno, los sellos y la ofrenda original. Puedes seguir jugando en ellas sin tener que buscar las nuevas vetas.
+
 ## Combate con dos pulgares
 
 - Mueve al héroe con el joystick izquierdo o toca el terreno. Toca a un rival para dar prioridad a ese blanco mientras esté a tu alcance. Una pulsación en **Atacar** da un golpe. El tercer golpe seguido es más potente.

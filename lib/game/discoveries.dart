@@ -338,6 +338,11 @@ extension Discoveries on Simulation {
     if (_locked || showingBoss) return 'Espera a recuperar el control.';
     if (!atLegend(site.id)) return 'Acércate al lugar.';
     if (legendSolved(site.id)) return 'Sello recuperado.';
+    if (site.id == hephaestusVow.id &&
+        hasAshQuest &&
+        ashIron < vowTotal(hephaestusVow)) {
+      return 'Extrae hierro en Ceniza · ${vowCounter(hephaestusVow)}';
+    }
     if (sealsFound < site.seals) return 'Necesitas ${site.seals} sellos.';
     if (site.guardian != null &&
         (night || bossAlive || units.any((u) => u.guardian && u.hp > 0))) {
@@ -413,6 +418,9 @@ extension Discoveries on Simulation {
   void _sealLegend(Legend site) {
     if (legendSolved(site.id)) return;
     extra['seal:${site.id}'] = true;
+    if (site.id == hephaestusVow.id && extra['pinnedVow'] == site.id) {
+      pinVow(null);
+    }
     if (extra['lead'] == site.id) extra.remove('lead');
     gainIngredient(site.ingredient, 1);
     if (site.id == 'olympus') gain('divine', 1);

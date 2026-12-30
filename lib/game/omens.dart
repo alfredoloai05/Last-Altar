@@ -14,6 +14,20 @@ class Vow {
   final String? route;
 }
 
+const hephaestusVow = Vow(
+  'hephaestus',
+  'El encargo de Hefesto',
+  'Hierro de Ceniza',
+  'Extrae 4 de hierro de las vetas de Ceniza. Puedes gastarlo sin perder el avance. Lleva 4 de hierro y 1 cristal a la Fragua de Hefesto.',
+  'tools',
+  'ember',
+  route: 'discovery',
+);
+
+// The offering is made in person at the forge. Its seal is the receipt,
+// including after restoring a save.
+const _expeditions = [...vows, hephaestusVow];
+
 const vows = [
   Vow(
     'outpost',
@@ -164,13 +178,18 @@ extension Omens on Simulation {
     extra.remove('flameDay');
   }
 
-  bool fulfilled(Vow v) => extra['vow:${v.id}'] == true;
+  // Older terrain has no guaranteed ash seam. Preserve its original offer.
+  bool get hasAshQuest => _worldRevision >= 3 && _world.ashVeins.length == 2;
+  List<Vow> get objectives => hasAshQuest ? _expeditions : vows;
+  int get ashIron => _count('ashIron').clamp(0, vowTotal(hephaestusVow));
+  bool fulfilled(Vow v) =>
+      v == hephaestusVow ? legendSolved(v.id) : extra['vow:${v.id}'] == true;
   // Only the id is saved. Looking at another task must never start a new
   // counter, grant an item or discard any of the player's achievements.
   Vow? get pinnedVow {
     final id = extra['pinnedVow'];
     if (id is! String) return null;
-    for (final v in vows) {
+    for (final v in objectives) {
       if (v.id == id) return fulfilled(v) ? null : v;
     }
     return null;
@@ -180,13 +199,14 @@ extension Omens on Simulation {
     if (v == null) {
       extra.remove('pinnedVow');
     } else {
-      if (!vows.contains(v) || fulfilled(v)) return false;
+      if (!objectives.contains(v) || fulfilled(v)) return false;
       extra['pinnedVow'] = v.id;
     }
     return true;
   }
 
   int vowTotal(Vow v) => switch (v.id) {
+    'hephaestus' => legends['hephaestus']!.offer['iron']!,
     'olympus' => legends.length,
     'pact' => 2,
     'ruins' => 3,
@@ -197,6 +217,8 @@ extension Omens on Simulation {
     final total = vowTotal(v);
     if (fulfilled(v)) return total;
     switch (v.id) {
+      case 'hephaestus':
+        return ashIron;
       case 'olympus':
         return sealsFound;
       case 'pact':
@@ -228,10 +250,11 @@ extension Omens on Simulation {
     return done ? 1 : 0;
   }
 
-  bool earned(Vow v) => vowProgress(v) == vowTotal(v);
+  bool earned(Vow v) =>
+      v == hephaestusVow ? fulfilled(v) : vowProgress(v) == vowTotal(v);
 
   Vow? get suggestedVow {
-    final open = vows.where((v) => !fulfilled(v));
+    final open = objectives.where((v) => !fulfilled(v));
     return open.where(earned).firstOrNull ?? open.firstOrNull;
   }
 

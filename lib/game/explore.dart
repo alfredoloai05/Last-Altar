@@ -465,7 +465,12 @@ extension Exploration on Simulation {
         'Pesadilla' => .85,
         _ => 1.0,
       };
-      final amount = (_yields[kind]! * yieldMod * supply).round();
+      // The two starter seams are small but always provide enough iron
+      // together, including on Pesadilla. Deeper veins keep normal yields.
+      final seam = kind == 'iron' && _world.ashVeins.contains(c);
+      final amount = seam
+          ? 2 + math.min<int>(2, _mod('tools') ~/ 3)
+          : (_yields[kind]! * yieldMod * supply).round();
       gain(kind, amount);
       final ingredient = _gatherReagent(kind);
       final bonus = _roll(100) < 5 + math.min(25, _mod('luck'));
@@ -475,6 +480,14 @@ extension Exploration on Simulation {
         if (bonus) 'Cristal +1',
         if (ingredient != null) ingredient,
       ];
+      if (kind == 'iron' &&
+          terrain(c.$1, c.$2) == 'ash' &&
+          hasAshQuest &&
+          !fulfilled(hephaestusVow) &&
+          ashIron < vowTotal(hephaestusVow)) {
+        extra['ashIron'] = math.min(vowTotal(hephaestusVow), ashIron + amount);
+        gifts.add('Ceniza · $ashIron/${vowTotal(hephaestusVow)}');
+      }
       if (kind == 'wood' && _count('gather:wood') == 1) {
         extra['outingWood'] = amount;
         gifts.add('Almacén central');

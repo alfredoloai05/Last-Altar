@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import '../domain/workshop.dart';
 import '../game/simulation.dart';
 import 'bronze.dart';
+import 'forge_progress.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 import 'venue.dart';
@@ -39,14 +40,29 @@ class Sanctum extends StatefulWidget {
 class _SanctumState extends State<Sanctum> {
   Simulation get s => widget.sim;
   // The guide previews the Néctar recipe without replacing the equipped flask.
-  late String tab = widget.start == 'nectar' ? 'alchemy' : widget.start;
-  late int index = widget.start == 'nectar' ? nectarSlot : _initial();
+  late String tab = switch (widget.start) {
+    'nectar' => 'alchemy',
+    'anvil' => 'runes',
+    _ => widget.start,
+  };
+  late int index = switch (widget.start) {
+    'nectar' => nectarSlot,
+    'anvil' => _anvilSlot,
+    _ => _initial(),
+  };
+  int get _anvilSlot =>
+      inscriptions.indexWhere((f) => f.seal == hephaestusVow.id);
   String? success;
   int? confirmed;
   late List<Vow> goals = _sortGoals();
   List<Vow> _sortGoals() {
     final pinned = s.pinnedVow;
-    final rest = vows.where((v) => v != pinned);
+    final rest = s.objectives.toList();
+    // Keep the first expedition beside the introductory crafting task.
+    if (rest.remove(hephaestusVow)) {
+      rest.insert(rest.indexWhere((v) => v.id == 'salve') + 1, hephaestusVow);
+    }
+    rest.remove(pinned);
     return [
       if (pinned != null) pinned,
       ...rest.where((v) => !s.fulfilled(v) && s.earned(v)),
@@ -269,7 +285,7 @@ class _SanctumState extends State<Sanctum> {
         fit: BoxFit.scaleDown,
         child: Text(switch (tab) {
           'goals' =>
-            '${vows.where(s.fulfilled).length} de ${vows.length} cobrados',
+            '${s.objectives.where(s.fulfilled).length} de ${s.objectives.length} resueltos',
           'flame' => 'Activa · ${flameNames[s.flameLevel - 1]}',
           'spells' =>
             '${grimoire.where(s.knows).length} de ${grimoire.length} aprendidos',
@@ -643,16 +659,28 @@ class _SanctumState extends State<Sanctum> {
           : pinned
           ? 'Objetivo fijado'
           : 'Objetivo opcional',
-      body: '${v.task}  ·  ${s.vowCounter(v)}',
+      body: v == hephaestusVow && done
+          ? 'Plano de Yunque desbloqueado'
+          : s.vowHeading(v),
       details: [
-        _note('${s.vowZone(v)}  ·  ${s.vowPrize(v)}', hudGold),
-        if (s.vowTotal(v) > 1)
+        if (v == hephaestusVow && !done)
+          ForgeProgress(s)
+        else
+          _note('${s.vowZone(v)}  ·  ${s.vowPrize(v)}', hudGold),
+        if (s.vowTotal(v) > 1 && v != hephaestusVow)
           HudMeter(
             s.vowProgress(v).toDouble(),
             s.vowTotal(v).toDouble(),
             hudCyan,
           ),
-        _note(v.hint, hudCream),
+        _note(
+          v == hephaestusVow
+              ? done
+                    ? 'Ya tienes el sello. Grabar la runa en tu arma requiere sus propios materiales.'
+                    : 'Extrae 4 de hierro en Ceniza. Entrega 4 de hierro y 1 cristal en la fragua para obtener el plano de Yunque.'
+              : v.hint,
+          hudCream,
+        ),
       ],
       actions: [
         if (!done)
@@ -669,7 +697,12 @@ class _SanctumState extends State<Sanctum> {
             }),
             selected: pinned,
           ),
-        if (done || ready)
+        if (done && v == hephaestusVow)
+          HudAction('Ver Yunque', Icons.auto_awesome, () {
+            _travel('runes');
+            _select(_anvilSlot);
+          }, emphasis: true)
+        else if (done || ready)
           HudAction.illustrated(
             done ? 'Cobrado' : 'Cobrar recompensa',
             const Sigil('chest', size: 26),

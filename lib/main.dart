@@ -471,10 +471,11 @@ class _RealmState extends State<Realm>
               footer: Rune('Volver al menú', _exit, lit: true),
               width: 510,
             ),
-            'map' || 'discovery' || 'pets' => ExplorePanel(
+            'map' || 'discovery' || 'hephaestus' || 'pets' => ExplorePanel(
               sim: s!,
               pets: page == 'pets',
-              discoveries: page == 'discovery',
+              discoveries: page == 'discovery' || page == 'hephaestus',
+              initialLegend: page == 'hephaestus' ? page : null,
               open: _show,
               close: _back,
             ),
@@ -489,6 +490,7 @@ class _RealmState extends State<Realm>
             ),
             'alchemy' ||
             'nectar' ||
+            'anvil' ||
             'spells' ||
             'runes' ||
             'flame' ||
