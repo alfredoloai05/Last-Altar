@@ -853,6 +853,20 @@ class _Choices extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(sim.choiceTitle, style: hudTitle(26, hudCream)),
             ),
+            if (sim.choosingDawn &&
+                sim.day == 2 &&
+                !sim.outingHidden &&
+                sim.dawnTrip != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Primera expedición · ${sim.dawnTrip!.title}',
+                    style: hudLetter(14, hudCyan, true),
+                  ),
+                ),
+              ),
             const SizedBox(height: 15),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

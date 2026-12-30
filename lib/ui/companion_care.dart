@@ -64,13 +64,14 @@ extension CompanionCare on Simulation {
       if (inDungeon) return false;
       pet.active = false;
       pet.order = 'Defender';
-      return true;
+    } else {
+      if (!const {'Atacar', 'Seguir', 'Defender', 'Permanecer'}.contains(order))
+        return false;
+      if (!pet.active && pets.where((p) => p.active).length >= 3) return false;
+      pet.active = true;
+      pet.order = order;
     }
-    if (!const {'Atacar', 'Seguir', 'Defender', 'Permanecer'}.contains(order))
-      return false;
-    if (!pet.active && pets.where((p) => p.active).length >= 3) return false;
-    pet.active = true;
-    pet.order = order;
+    extra['lesson:orders'] = true;
     return true;
   }
 }

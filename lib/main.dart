@@ -498,7 +498,7 @@ class _RealmState extends State<Realm>
               open: _show,
               onSuccess: widget.audio ? () => sound.play('gain') : null,
             ),
-            'journal' => Journal(sim: s!, close: _back),
+            'journal' => Journal(sim: s!, close: _back, open: _show),
             'hero' ||
             'equipment' ||
             'found' ||

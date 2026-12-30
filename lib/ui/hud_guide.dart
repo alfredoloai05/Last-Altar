@@ -1,6 +1,57 @@
 part of 'hud.dart';
 
 extension _FirstNightGuide on _GameHudState {
+  Widget _campaignGuide(bool threatened) {
+    const empty = SizedBox.shrink();
+    if (sim.outingHidden || sim.message.isNotEmpty || sim.gathering)
+      return empty;
+    if (threatened) {
+      final lesson = sim.combatLesson;
+      if (lesson == null) return empty;
+      final learned = CombatLesson.values.where(sim.practiced).length;
+      return _hint(
+        key: 'combat-guide',
+        art: lesson.illustration(sim),
+        title:
+            '${lesson.title}  ·  ${learned + 1}/${CombatLesson.values.length}',
+        detail: lesson.prompt(sim),
+      );
+    }
+
+    // The first dawn stands on its own even if the day was cut short.
+    final trip = sim.dawnTrip;
+    if (trip != null && sim.day == 2 && !sim.tripComplete) {
+      if (!sim.canStartTrip) return empty;
+      return _hint(
+        key: 'dawn-trip',
+        art: Sigil(trip.icon, size: 28),
+        title: trip.title,
+        detail: trip.detail,
+        action: _beginTrip,
+      );
+    }
+    if (sim.showOuting) return _outingHint();
+    if (sim.showPreparation) return _preparationHint();
+    if (sim.moving) return empty;
+    // Opening a lesson silences its hint. The action is still available in
+    // the journal until the player actually performs it.
+    for (final lesson in sim.fieldLessons) {
+      final key = 'guideOpened:${lesson.id}';
+      if (sim.extra[key] == true) continue;
+      return _hint(
+        key: 'lesson-${lesson.id}',
+        art: Sigil(lesson.icon, size: 28),
+        title: lesson.title,
+        detail: lesson.detail,
+        action: () {
+          sim.extra[key] = true;
+          _panel(lesson.route, resident: lesson.resident);
+        },
+      );
+    }
+    return empty;
+  }
+
   Widget _outingHint() {
     final walk = sim.outingStep == OutingStep.walk;
     return _hint(

@@ -42,9 +42,60 @@ void main() {
     sim.gainIngredient('dew', 1);
     expect(sim.brew(nectarSlot), isTrue);
     await openGuide();
+    expect(find.text('Ocultar pistas'), findsOneWidget);
+    expect(find.text('Gestos · 0/5'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('5/5'),
+      130,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('5/5'), findsOneWidget);
-    expect(find.text('Guía completada'), findsOneWidget);
-    expect(find.text('Ocultar pistas'), findsNothing);
+    expect(find.text('Preparación completada'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets(
+    'El diario mantiene los accesos opcionales con las pistas ocultas',
+    (t) async {
+      t.view.physicalSize = const Size(568, 320);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final sim = Simulation(seed: 405, difficulty: 'Héroe')
+        ..setOutingHidden(true)
+        ..night = true
+        ..step(1 / 30)
+        ..choose(0)
+        ..step(4);
+      sim.gain('iron', 6);
+      bool closed = false;
+      String? opened;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Journal(
+            sim: sim,
+            close: () {
+              closed = true;
+            },
+            open: (route, {resident}) {
+              opened = route;
+            },
+          ),
+        ),
+      );
+      await t.tap(find.bySemanticsLabel('Guía'));
+      await t.pump();
+      final stock = {...sim.resources};
+      await t.tap(find.text('Forja una espada'));
+      expect(opened, 'forge');
+      expect(sim.resources, stock);
+      expect(sim.extra['lesson:forge'], isNull);
+      expect(sim.moving, isFalse);
+      await t.tap(find.text('Ir al santuario'));
+      expect(closed, isTrue);
+      expect(sim.moving, isTrue);
+      sim.step(5);
+      expect(sim.tripComplete, isTrue);
+      expect(sim.outingHidden, isTrue);
+    },
+  );
 }

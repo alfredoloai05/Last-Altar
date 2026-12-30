@@ -2,7 +2,7 @@
 
 ## Una primera noche
 
-La campaña solo termina cuando cae el altar. Mientras siga en pie puedes resucitar. Para empezar, toca el suelo o mueve la palanca para explorar. Luego toca un árbol. El héroe se acerca, tala y envía la madera al almacén. Si ya lo hiciste, el juego reconoce el paso. Durante el combate se retiran las pistas. Puedes ocultarlas y recuperarlas en **Menú → Diario → Guía**, donde queda anotado el resultado de la primera tala.
+La campaña solo termina cuando cae el altar. Mientras siga en pie puedes resucitar. Para empezar, toca el suelo o mueve la palanca para explorar. Luego toca un árbol. El héroe se acerca, tala y envía la madera al almacén. Si ya lo hiciste, el juego reconoce el paso. Durante el combate se retiran las pistas de exploración y preparación. Puedes ocultarlas y recuperarlas en **Menú → Diario → Guía**, donde queda anotado el resultado de la primera tala.
 
 Toca una roca para extraer piedra. La guía propone una defensa según lo que tengas. **Abrir plano** centra la cámara en el altar. Arrastra el mapa, toca una casilla libre y explorada y pulsa **Colocar**. También puedes confirmar tocando dos veces la misma casilla. **Volver al héroe** cierra los planos y devuelve la cámara al personaje.
 
@@ -13,6 +13,12 @@ Desde el segundo día puedes cruzarte con una patrulla al salir del refugio. Los
 Guarda un cristal para aprender Escarcha. Si encuentras hierro, extráelo para conseguir brasa. Cada tres rocas obtienes otra brasa. Con dos brasas y cinco de oro puedes aprender Pira. Intenta usarla justo después de Escarcha. El calor consume el frío y duplica el daño del fuego. Si tu compañero es un lobo, su aullido también puede iniciar la combinación.
 
 Antes de forzar la noche, comprueba el pronóstico al tocar el altar. Si prefieres practicar, elige **Rescoldo** y confirma. Los objetivos son opcionales. Puedes completar varios antes de cobrar y no tienen límite de tiempo.
+
+Con el primer enemigo cercano, la guía te enseña un gesto a la vez. Puedes marcar, atacar, cargar, bloquear y esquivar en cualquier orden. Para que cuenten los golpes, acierta a un rival. Para el bloqueo basta con levantar el escudo. **Menú → Diario → Guía** conserva los gestos practicados, incluso con las pistas ocultas.
+
+Al primer amanecer, elige una recompensa. Cuando estés a salvo, toca **Ir al santuario** para desbloquear la montura al llegar. Si ya fuiste o el camino estaba cerrado al amanecer, el juego puede proponerte una aldea por un camino explorado. Para interrumpir el viaje, mueve la palanca. Puedes retomarlo desde la guía del diario.
+
+El diario también ofrece accesos a la forja, el cuidado de criaturas, las órdenes, los oficios y la guardia del cuartel cuando puedes practicarlos. Abrir una pista deja la decisión en tus manos.
 
 ## Combate con dos pulgares
 

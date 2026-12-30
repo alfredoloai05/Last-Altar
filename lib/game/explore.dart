@@ -27,6 +27,10 @@ enum OutingStep { walk, wood, done }
 
 enum PrepStep { stone, defense, herbs, nectar, done }
 
+/// A suggestion for the first morning. Its destination is fixed at dawn, so
+/// visiting it never makes the guide silently swap in a second expedition.
+enum DawnTrip { shrine, village }
+
 /// Progress belongs to the campaign even when a hint is hidden. A sawmill,
 /// purchase or gift can add wood but only chopping a tree counts here.
 extension FirstOuting on Simulation {
@@ -57,6 +61,46 @@ extension FirstOuting on Simulation {
       outingStep == OutingStep.done &&
       prepStep != PrepStep.done &&
       _canShowGuide;
+
+  void _planDawnTrip() {
+    // Pathfinding runs once at dawn and once when the player chooses to go.
+    // The settlement may have changed in between, or the hero may have moved.
+    for (final trip in DawnTrip.values) {
+      if (!_visited(trip) && canVisit(trip.name)) {
+        extra['dawnTrip'] = trip.name;
+        return;
+      }
+    }
+  }
+
+  bool _visited(DawnTrip trip) => switch (trip) {
+    DawnTrip.shrine => canRide,
+    DawnTrip.village => _count('village') > 0,
+  };
+
+  DawnTrip? get dawnTrip => switch (extra['dawnTrip']) {
+    'shrine' => DawnTrip.shrine,
+    'village' => DawnTrip.village,
+    _ => null,
+  };
+
+  bool get tripComplete => dawnTrip != null && _visited(dawnTrip!);
+
+  bool get canStartTrip =>
+      dawnTrip != null &&
+      !tripComplete &&
+      !_locked &&
+      !threatened &&
+      !showingBoss &&
+      !gathering &&
+      !moving;
+
+  bool startTrip() {
+    if (!canStartTrip) return false;
+    if (visit(dawnTrip!.name)) return true;
+    message = 'Sin ruta libre. Explora el mapa o abre un paso.';
+    return false;
+  }
 
   bool get prepStone => _count('gather:stone') > 0;
   bool get prepDefense => extra['prepDefense'] == true;

@@ -292,6 +292,7 @@ class Simulation {
         hp = maxHp / 2;
         _invulnerable = 4;
         _placeAtBase();
+        if (day == 2 && !night && dawnTrip == null) _planDawnTrip();
         message = 'La llama te devuelve a la vida.';
       }
     } else {

@@ -48,6 +48,21 @@ void main() {
       expect(frames, hasLength(5));
       sim.step(.5);
       expect(await frame(), idle);
+
+      // At (0, 3) the skeleton is behind the tree at (1, 4), outside
+      // melee range. Only the first targeting hint fades the canopy here.
+      final foe = Unit('skeleton', 0, 3, 100);
+      sim.units.add(foe);
+      expect(sim.combatLesson, CombatLesson.mark);
+      expect(sim.attackTarget, isNull);
+      final visible = await frame();
+      sim.setOutingHidden(true);
+      expect(await frame(), isNot(visible));
+      sim.setOutingHidden(false);
+      expect(await frame(), visible);
+      expect(game.enemyAt(game.worldToScreen(const Offset(0, 3))), same(foe));
+      sim.units.clear();
+      expect(await frame(), idle);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flame/flame.dart' show Flame;
 import 'package:flame/game.dart' show FlameGame, Vector2;
 import 'package:flutter/widgets.dart' hide Simulation;
+import 'package:last_altar/game/navigation.dart' show dist2;
 import 'package:last_altar/game/simulation.dart';
 
 part 'pigments.dart';
@@ -138,6 +139,7 @@ class AltarScene extends FlameGame {
   final _strides = Expando<_Gait>();
   _Gait? _rideGait;
   final _presentPets = <Offset>[];
+  Offset? _combatFocus;
   bool get _particles => !reduceMotion && sim.extra['particles'] != false;
   bool get _shadows => sim.extra['shadows'] != false;
   int get _frame => (_t * 9).floor() % 8;
@@ -290,11 +292,32 @@ class AltarScene extends FlameGame {
     }
     final target = preview == null ? sim.attackTarget : null;
     final marked = preview == null ? sim.markedEnemy : null;
+    // Foreground props are painted after this pass. Reuse the visible units
+    // to keep one target readable, including the first tap before marking.
+    _combatFocus = null;
+    final focus = marked ?? target;
+    final picking =
+        focus == null &&
+        preview == null &&
+        !sim.outingHidden &&
+        !sim.practiced(CombatLesson.mark) &&
+        !sim.inDungeon &&
+        sim.message.isEmpty;
+    double closest = 36;
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
       if (u.hp > 0 &&
           view.inflate(u.boss ? 170 : 80).contains(p) &&
           (u.friendly || sim.revealed(u.x.round(), u.y.round()))) {
+        if (u == focus) {
+          _combatFocus = p;
+        } else if (picking && !u.friendly && view.contains(p)) {
+          final d = dist2(sim.x, sim.y, u.x, u.y);
+          if (d <= closest) {
+            closest = d;
+            _combatFocus = p;
+          }
+        }
         if (u == target) _markTarget(canvas, u, p);
         if (u == marked) _showMark(canvas, u, p);
         _actor(canvas, u, p);
@@ -500,11 +523,20 @@ class AltarScene extends FlameGame {
     _layers.add((
       depth: p.dy,
       paint: () {
-        final fade =
-            p.dx.abs() < math.min(38, width * .46 + 7) &&
-            p.dy > 0 &&
-            p.dy < height + 2;
-        final alpha = fade ? 0.40 : 1.0;
+        final threshold = math.min(38.0, width * .46 + 7);
+        final fade = p.dx.abs() < threshold && p.dy > 0 && p.dy < height + 2;
+        final focus = _combatFocus;
+        final coversRival =
+            focus != null &&
+            height > 24 &&
+            (p.dx - focus.dx).abs() < threshold &&
+            p.dy > focus.dy &&
+            p.dy - focus.dy < height + 2;
+        final alpha = coversRival
+            ? .24
+            : fade
+            ? .40
+            : 1.0;
         if (prop != _Prop.masonry) _shadow(c, p, width * .90);
         if (prop == _Prop.rift || prop == _Prop.exit) {
           _glow(

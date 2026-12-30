@@ -165,8 +165,15 @@ extension Settlement on Simulation {
             !sheltered(who) ||
             !nourished(who)))
       return false;
-    workplace(who)?.worker = null;
+    final previous = workplace(who);
+    previous?.worker = null;
     post?.worker = who.name;
+    // A legacy assignment still counts when its holder changes jobs.
+    for (final worked in [previous, post]) {
+      if (worked == null) continue;
+      extra[worked.type == 'barracks' ? 'lesson:barracks' : 'lesson:job'] =
+          true;
+    }
     return true;
   }
 

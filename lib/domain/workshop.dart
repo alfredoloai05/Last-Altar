@@ -109,6 +109,8 @@ class Workshop {
       .where((e) => e['equipped'] == true && slot(e['id']) == types[k])
       .firstOrNull;
   int get space => 6 + value('bagUp') * 3 + value('Fuerza') ~/ 3;
+  // Reading a hint must not initialize the bag in a new campaign.
+  bool get bagFull => ((d['bag'] as List?)?.length ?? 0) >= space;
   int get points =>
       3 * (s.level - 1) - attributes.fold<int>(0, (sum, k) => sum + value(k));
   Regalia? dedication(Data entry) =>
@@ -310,9 +312,11 @@ class Workshop {
   };
   String craft(int id) {
     if (id <= 0 || id >= 12) return 'Plano desconocido';
-    if (bag.length >= space) return 'Amplía tu mochila o vende una pieza';
+    if (bagFull) return 'Amplía tu mochila o vende una pieza';
     if (!pay(recipe(id))) return 'Te faltan materiales';
     create(id, 0);
+    // create() also handles loot and the starter sword.
+    d['lesson:forge'] = true;
     s.gainXp(6);
     if (equipped(types.indexOf(slot(id))) == null) equip(bag.last);
     return 'Has forjado ${classes[id]}';

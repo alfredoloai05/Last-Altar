@@ -178,4 +178,54 @@ void main() {
       expect(b.sim.markedEnemy, isNull);
     }
   });
+
+  testWidgets('Cada gesto guía al siguiente sin bloquear los controles', (
+    t,
+  ) async {
+    final b = _Battle();
+    final s = b.sim;
+    final foe = Unit('skeleton', 2.25, 1, 750)..cd = 60;
+    s.units.add(foe);
+    await b.mount(t);
+    final guide = find.byKey(const ValueKey('combat-guide'));
+    expect(find.textContaining('Marca un rival'), findsOneWidget);
+    for (final f in [
+      attack,
+      charger,
+      shield,
+      find.byKey(const ValueKey('movement-stick')),
+      find.byKey(const ValueKey('minimap')),
+    ]) {
+      expect(t.getRect(guide).overlaps(t.getRect(f)), isFalse);
+    }
+    await t.tapAt(
+      b.scene.worldToScreen(Offset(foe.x, foe.y)).translate(0, -13),
+    );
+    await t.pump();
+    expect(s.markedEnemy, same(foe));
+    expect(b.swings, 0);
+    expect(find.textContaining('Ataque manual'), findsOneWidget);
+    await t.tap(attack);
+    await b.advance(t, .05);
+    expect(find.textContaining('Golpe cargado'), findsOneWidget);
+    final finger = await t.startGesture(t.getCenter(charger));
+    await b.advance(t, .22);
+    expect(find.text('Mantén hasta que brille.'), findsOneWidget);
+    await b.advance(t, .5);
+    expect(find.text('¡Suelta ahora!'), findsOneWidget);
+    await finger.up();
+    await b.advance(t, .08);
+    expect(find.textContaining('Bloquea el golpe'), findsOneWidget);
+    await t.tap(shield);
+    await b.advance(t, .1);
+    expect(guide, findsNothing);
+    await b.advance(t, 2.3);
+    expect(find.textContaining('Desliza desde el escudo'), findsOneWidget);
+    await t.drag(shield, const Offset(40, 1));
+    await b.advance(t, .08);
+    expect(s.dodging, isTrue);
+    expect(CombatLesson.values.every(s.practiced), isTrue);
+    expect(guide, findsNothing);
+    expect(b.swings, 2);
+  });
 }

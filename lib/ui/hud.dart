@@ -10,6 +10,8 @@ import 'package:last_altar/domain/workshop.dart';
 import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart';
 
+import 'field_lessons.dart';
+import 'first_night.dart';
 import 'hud_kit.dart';
 import 'minimap.dart';
 import 'relics.dart';
@@ -71,6 +73,12 @@ class _GameHudState extends State<GameHud> {
   void _togglePlans() => setState(() => _paletteOpen = !_paletteOpen);
   void _hideGuide() =>
       setState(() => sim.setOutingHidden(true, announce: true));
+  void _beginTrip() {
+    _stop();
+    sim.startTrip();
+    setState(() {});
+  }
+
   int _category = 0;
   final Set<LogicalKeyboardKey> _held = {};
   final _keys = FocusNode(
@@ -565,10 +573,7 @@ class _GameHudState extends State<GameHud> {
               children: [
                 _fieldGuide(w),
                 if (!_shortcutsOpen && _sheet == null)
-                  if (sim.showOuting)
-                    _outingHint()
-                  else if (sim.showPreparation)
-                    _preparationHint(),
+                  _campaignGuide(threatened),
               ],
             ),
           ),

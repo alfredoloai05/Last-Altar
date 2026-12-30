@@ -4,6 +4,8 @@ import '../game/simulation.dart';
 import '../render/scene.dart';
 import 'visions.dart';
 import 'bronze.dart';
+import 'field_lessons.dart';
+import 'first_night.dart';
 import 'kit.dart' show Rune;
 import 'relics.dart';
 
@@ -53,7 +55,8 @@ class _AltarRule extends StatelessWidget {
 class Journal extends StatefulWidget {
   final Simulation sim;
   final VoidCallback close;
-  const Journal({super.key, required this.sim, required this.close});
+  final void Function(String route, {Settler? resident})? open;
+  const Journal({super.key, required this.sim, required this.close, this.open});
   @override
   State<Journal> createState() => _JournalState();
 }
@@ -286,6 +289,98 @@ class _JournalState extends State<Journal> {
     );
   }
 
+  Widget _guideAction(
+    String icon,
+    String title,
+    String detail,
+    VoidCallback go,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Sigil(icon, size: 26),
+          const SizedBox(width: 8),
+          Expanded(child: Text(detail, style: _prose.copyWith(fontSize: 14))),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Rune(title, go, icon: Icons.chevron_right, lit: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _checklist(
+    String title,
+    List<(bool, Widget, String)> tasks, {
+    bool combat = false,
+  }) {
+    final active = tasks.indexWhere((task) => !task.$1);
+    final count = tasks.where((task) => task.$1).length;
+    return Column(
+      children: [
+        const Divider(color: _line, height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: Text(title, style: _title.copyWith(fontSize: 19)),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '${combat ? 'Gestos · ' : ''}$count/${tasks.length}',
+              style: _prose.copyWith(color: _gold),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        for (final (i, (complete, art, text)) in tasks.indexed)
+          Container(
+            color: i == active ? const Color(0x292a8ddd) : null,
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+            child: Row(
+              children: [
+                art,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: _prose.copyWith(
+                      fontSize: 14,
+                      color: i == active
+                          ? _gold
+                          : complete
+                          ? _muted
+                          : _ivory,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  complete
+                      ? Icons.check_circle
+                      : i == active
+                      ? Icons.play_arrow
+                      : Icons.circle_outlined,
+                  color: complete || i == active ? _gold : _muted,
+                  semanticLabel: complete
+                      ? 'Completado'
+                      : i == active
+                      ? 'Paso actual'
+                      : 'Pendiente',
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _outing() {
     final sim = widget.sim;
     final step = sim.outingStep;
@@ -340,9 +435,15 @@ class _JournalState extends State<Journal> {
             : 'En Alquimia, elige Néctar y pulsa Preparar y equipar. Necesitas ${nectar['herb']} hierbas y ${nectar['dew']} rocío sagrado.',
       ),
     ];
-    final active = tasks.indexWhere((task) => !task.$1);
-    final count = tasks.where((task) => task.$1).length;
-    final done = active < 0;
+    final ready = tasks.every((t) => t.$1);
+    final battle = [
+      for (final lesson in CombatLesson.values)
+        (sim.practiced(lesson), lesson.illustration(sim), lesson.instruction),
+    ];
+    final combatFirst = sim.threatened || ready || sim.day > 1;
+    final trip = sim.dawnTrip;
+    final lessons = sim.fieldLessons;
+    final practice = _checklist('Resistir hasta el alba', battle, combat: true);
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
@@ -352,83 +453,51 @@ class _JournalState extends State<Journal> {
               child: FittedBox(
                 alignment: Alignment.centerLeft,
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  done
-                      ? 'Guía completada'
-                      : wood
-                      ? 'Preparar la defensa'
-                      : 'La primera salida',
-                  style: _title,
-                ),
+                child: Text('Guía del guardián', style: _title),
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              '$count/${tasks.length}',
-              style: _prose.copyWith(color: _gold),
+            const SizedBox(width: 10),
+            Rune(
+              sim.outingHidden ? 'Mostrar pistas' : 'Ocultar pistas',
+              () => setState(() => sim.setOutingHidden(!sim.outingHidden)),
+              icon: sim.outingHidden ? Icons.visibility : Icons.visibility_off,
             ),
-            if (!done) ...[
-              const SizedBox(width: 10),
-              Rune(
-                sim.outingHidden ? 'Mostrar pistas' : 'Ocultar pistas',
-                () => setState(() => sim.setOutingHidden(!sim.outingHidden)),
-                icon: sim.outingHidden
-                    ? Icons.visibility
-                    : Icons.visibility_off,
-              ),
-            ],
           ],
         ),
-        const SizedBox(height: 5),
-        if (!wood)
+        if (!wood && !combatFirst)
           const Text(
             'Si caes, la llama te devuelve la vida. Tu partida solo termina si destruyen el altar.',
             style: _prose,
           ),
-        for (final (i, (complete, art, text)) in tasks.indexed)
-          Container(
-            color: i == active ? const Color(0x292a8ddd) : null,
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-            child: Row(
-              children: [
-                art,
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: _prose.copyWith(
-                      fontSize: 14,
-                      color: i == active
-                          ? _gold
-                          : complete
-                          ? _muted
-                          : _ivory,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  complete
-                      ? Icons.check_circle
-                      : i == active
-                      ? Icons.play_arrow
-                      : Icons.circle_outlined,
-                  color: complete || i == active ? _gold : _muted,
-                  semanticLabel: complete
-                      ? 'Completado'
-                      : i == active
-                      ? 'Paso actual'
-                      : 'Pendiente',
-                  size: 18,
-                ),
-              ],
+        if (trip != null)
+          if (sim.tripComplete)
+            Text(trip.arrival, style: _small)
+          else if (sim.canStartTrip)
+            _guideAction(trip.icon, trip.title, trip.detail, () {
+              sim.startTrip();
+              _close();
+            })
+          else
+            Text(
+              'Expedición pendiente · ${trip.title}. Detente de día en un lugar seguro.',
+              style: _small,
             ),
-          ),
-        if (!done && !sim.outingHidden && sim.threatened)
-          const Text(
-            'Las pistas volverán cuando estés a salvo de día.',
-            style: _small,
-          ),
+        if (widget.open != null)
+          for (final lesson in lessons)
+            _guideAction(lesson.icon, lesson.title, lesson.detail, () {
+              sim.extra['guideOpened:${lesson.id}'] = true;
+              widget.open!(lesson.route, resident: lesson.resident);
+            }),
+        if (combatFirst) practice,
+        _checklist(
+          ready
+              ? 'Preparación completada'
+              : wood
+              ? 'Preparar la defensa'
+              : 'La primera salida',
+          tasks,
+        ),
+        if (!combatFirst) practice,
       ],
     );
   }

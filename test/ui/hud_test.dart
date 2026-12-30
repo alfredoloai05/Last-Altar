@@ -855,4 +855,85 @@ void main() {
     expect(s.resources, before);
     expect(s.prepStep, PrepStep.defense);
   });
+
+  testWidgets(
+    'La invitación espera la recompensa, deja andar y abre Compañeros',
+    (t) async {
+      final game = _Campaign();
+      final s = game.sim
+        ..night = true
+        ..step(1 / 30);
+      await game.mount(t, size: const Size(568, 320));
+      final trip = find.byKey(const ValueKey('dawn-trip'));
+      expect(find.text('Primera expedición · Ir al santuario'), findsOneWidget);
+      expect(trip, findsNothing);
+      await _tap(t, find.text(s.choices.first.split(' · ').first));
+      expect(s.moving, isFalse);
+      expect(trip, findsNothing);
+      s.step(4);
+      await game.repaint(t);
+      expect(trip, findsOneWidget);
+      await _tap(t, trip);
+      expect(s.moving, isTrue);
+      expect(trip, findsNothing);
+      s.step(6);
+      await game.repaint(t);
+      expect(s.canRide, isTrue);
+      expect(trip, findsNothing);
+      expect(s.noticeAction, NoticeAction.companions);
+      await _tap(t, find.text('Compañeros').first);
+      expect(game.panels.single, 'pets');
+    },
+  );
+
+  testWidgets('Una guía oculta no reaparece en combate ni en la recompensa', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final s = game.sim..setOutingHidden(true);
+    s.units.add(Unit('skeleton', 2, 1, 90));
+    await game.mount(t);
+    expect(find.byKey(const ValueKey('combat-guide')), findsNothing);
+    s.units.clear();
+    s
+      ..night = true
+      ..step(1 / 30);
+    await game.repaint(t);
+    expect(find.textContaining('Primera expedición'), findsNothing);
+    s
+      ..choose(0)
+      ..step(4);
+    await game.repaint(t);
+    expect(find.byKey(const ValueKey('dawn-trip')), findsNothing);
+    expect(s.moving, isFalse);
+    s.setOutingHidden(false);
+    await game.repaint(t);
+    expect(find.byKey(const ValueKey('dawn-trip')), findsOneWidget);
+  });
+
+  testWidgets('El acceso a la forja no fabrica ni insiste al volver', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final s = game.sim;
+    s
+      ..target(1, 4)
+      ..step(10)
+      ..target(3, -3)
+      ..step(10);
+    expect(s.build('wall', 2, 0), isTrue);
+    s.gainIngredient('dew', 1);
+    expect(s.brew(nectarSlot), isTrue);
+    s
+      ..gain('iron', 6)
+      ..dismissNotice();
+    await game.mount(t);
+    final stock = {...s.resources};
+    await _tap(t, find.text('Forja una espada'));
+    expect(game.panels.single, 'forge');
+    await game.repaint(t);
+    expect(find.text('Forja una espada'), findsNothing);
+    expect(s.resources, stock);
+    expect(s.extra['lesson:forge'], isNull);
+  });
 }

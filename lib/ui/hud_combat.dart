@@ -264,8 +264,7 @@ class _WeaponButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final index = classes.indexOf(sim.extra['weapon'] ?? 'Puños');
-    final weapon = index >= 0 && index < 10 ? index : 0;
+    final weapon = weaponArtIndex(sim);
     final progress = sim.attackProgress;
     final ready = sim.attackCooldown == 0;
     final target = ready ? sim.attackTarget : null;

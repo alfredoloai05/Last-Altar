@@ -60,6 +60,7 @@ extension Campaign on Simulation {
 
   Map<String, String> get skillsMetadata => _branches;
   bool get choosingSkill => _prompt == 'skill';
+  bool get choosingDawn => _prompt == 'dawn';
   int skillRank(String name) => _power(name);
   List<String> get _skills => (extra['learned'] as List).cast<String>();
   int _power(String name) => _skills.where((n) => n == name).length;
@@ -222,9 +223,7 @@ extension Campaign on Simulation {
     _spawnDuration = phaseLeft * .82;
     _bossPending = day % 5 == 0;
     _portals();
-    message = day == 1
-        ? 'Acércate y pulsa Atacar para dar cada golpe.'
-        : nightEvent.isEmpty
+    message = nightEvent.isEmpty
         ? 'La noche cae. ¡Defiende el altar!'
         : 'Noche especial · $nightEvent';
   }
@@ -319,6 +318,7 @@ extension Campaign on Simulation {
     _flameDawn();
     day++;
     _villageDawn();
+    if (day == 2) _planDawnTrip();
     if (mastered('Domador')) {
       for (final p in pets) {
         p.hp = math.min(p.maxHp, p.hp + p.maxHp * .12);

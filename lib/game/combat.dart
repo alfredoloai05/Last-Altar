@@ -1,6 +1,54 @@
 part of 'simulation.dart';
 
+enum CombatLesson { mark, strike, charge, block, dodge }
+
 extension Combat on Simulation {
+  bool practiced(CombatLesson lesson) => extra['combat:${lesson.name}'] == true;
+
+  // Count successful inputs even if the player hid hints or skipped the day.
+  // Only the lesson persists. A save never recreates a held button or a mark.
+  void _practice(CombatLesson lesson) {
+    extra['combat:${lesson.name}'] = true;
+  }
+
+  CombatLesson? get combatLesson {
+    if (outingHidden ||
+        !_canFight ||
+        inDungeon ||
+        gathering ||
+        dodging ||
+        message.isNotEmpty) {
+      return null;
+    }
+    final lesson = _nextCombatLesson;
+    if (lesson == null || bossAlive) return null;
+    // Night alone is not enough. Wait for a nearby foe on explored ground.
+    for (final u in units) {
+      if (!u.friendly &&
+          u.hp > 0 &&
+          dist2(x, y, u.x, u.y) <= 36 &&
+          revealed(u.x.round(), u.y.round())) {
+        return lesson;
+      }
+    }
+    return null;
+  }
+
+  CombatLesson? get _nextCombatLesson {
+    final canTeachCharge =
+        energy >= chargeCost && !practiced(CombatLesson.charge);
+    if (charging) return canTeachCharge ? CombatLesson.charge : null;
+    if (!practiced(CombatLesson.mark)) return CombatLesson.mark;
+    if (!practiced(CombatLesson.strike)) {
+      return attackCooldown == 0 ? CombatLesson.strike : null;
+    }
+    if (canTeachCharge) return CombatLesson.charge;
+    if (blockCooldown > 0) return null;
+    if (!practiced(CombatLesson.block)) return CombatLesson.block;
+    if (!practiced(CombatLesson.dodge)) return CombatLesson.dodge;
+    return null;
+  }
+
   Unit? _nearest(
     double cx,
     double cy,
@@ -184,6 +232,7 @@ extension Combat on Simulation {
         !revealed(u.x.round(), u.y.round()))
       return false;
     _markedEnemy = _markedEnemy == u ? null : u;
+    if (_markedEnemy != null) _practice(CombatLesson.mark);
     return true;
   }
 
@@ -306,6 +355,7 @@ extension Combat on Simulation {
     );
     shots.add(swing);
     if (u == null) return true;
+    _practice(charged ? CombatLesson.charge : CombatLesson.strike);
     if (charged) energy -= chargeCost;
     final overload = charged
         ? (weapon == 'Hoja corrupta' ? 2.4 : 1.9) *
@@ -447,6 +497,7 @@ extension Combat on Simulation {
     _dodgeLeft = _dodgeDuration;
     _guardCooldown = 2.2;
     _invulnerable = math.max(_invulnerable, .30);
+    _practice(CombatLesson.dodge);
     return true;
   }
 
@@ -569,6 +620,7 @@ extension Combat on Simulation {
     cancelCharge();
     guard = 1.3;
     _guardCooldown = 2.2;
+    _practice(CombatLesson.block);
   }
 
   void _harmHero(Unit? u, double amount) {
