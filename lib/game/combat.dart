@@ -147,7 +147,7 @@ extension Combat on Simulation {
           ? 36
           : personal
           ? 5
-          : 2,
+          : 1,
     );
     _legendVictory(u);
   }

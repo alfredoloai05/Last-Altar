@@ -23,6 +23,36 @@ const _renew = {
   'rift': 2,
 };
 
+enum OutingStep { walk, wood, done }
+
+/// Progress belongs to the campaign even when a hint is hidden. A sawmill,
+/// purchase or gift can add wood but only chopping a tree counts here.
+extension FirstOuting on Simulation {
+  OutingStep get outingStep {
+    if (_count('gather:wood') > 0) return OutingStep.done;
+    return extra['outingWalked'] == true ? OutingStep.wood : OutingStep.walk;
+  }
+
+  // Pre-guide saves keep their HUD clear until the player opts in.
+  bool get outingHidden => extra['outingHidden'] != false;
+  static const _hiddenNotice = 'Pistas ocultas · Menú → Diario → Guía';
+  void setOutingHidden(bool hidden, {bool announce = false}) {
+    extra['outingHidden'] = hidden;
+    if (hidden && announce && message.isEmpty) message = _hiddenNotice;
+    if (!hidden && message == _hiddenNotice) dismissNotice();
+  }
+
+  int get outingWood => _count('outingWood');
+  bool get showOuting =>
+      !outingHidden &&
+      outingStep != OutingStep.done &&
+      !_locked &&
+      !showingBoss &&
+      !gathering &&
+      message.isEmpty &&
+      !threatened;
+}
+
 extension Exploration on Simulation {
   String terrain(int tx, int ty) {
     if (inDungeon) {
@@ -56,11 +86,16 @@ extension Exploration on Simulation {
     final cx = x.round(), cy = y.round();
     if (_lastSeen == (cx, cy)) return;
     _lastSeen = (cx, cy);
+    final before = _known.length;
     final radius = 11 + scoutBonus;
     for (var i = -radius; i <= radius; i++) {
       for (var j = -radius; j <= radius; j++) {
         if (i * i + j * j <= radius * radius) _known.add((cx + i, cy + j));
       }
+    }
+    // Ignore the initial reveal and a restored view of the same tile.
+    if (before > 0 && _known.length > before && outingStep == OutingStep.walk) {
+      extra['outingWalked'] = true;
     }
     if (_path.isNotEmpty) {
       final lookAhead = _path[math.min(11, _path.length - 1)];
@@ -353,6 +388,10 @@ extension Exploration on Simulation {
         if (bonus) 'Cristal +1',
         if (ingredient != null) ingredient,
       ];
+      if (kind == 'wood' && _count('gather:wood') == 1) {
+        extra['outingWood'] = amount;
+        gifts.add('Almacén central');
+      }
       if (kind == 'herb' && weather.wet) {
         gain('herb', 1);
         gifts.add('Lluvia · hierbas +1');

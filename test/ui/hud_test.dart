@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart';
 import 'package:last_altar/ui/hud.dart';
+import 'package:last_altar/ui/journal.dart';
 
 class _Campaign {
   final sim = Simulation(seed: 473, difficulty: 'Héroe');
@@ -54,6 +55,60 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets('Las pistas se pueden ocultar y retomar desde el diario', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final sim = game.sim;
+    await game.mount(t, size: const Size(568, 320));
+    final guide = find.byKey(const ValueKey('outing-guide'));
+    expect(guide, findsOneWidget);
+    final hint = t.getRect(guide);
+    for (final other in ['minimap', 'movement-stick', 'basic-attack']) {
+      expect(hint.overlaps(t.getRect(find.byKey(ValueKey(other)))), isFalse);
+    }
+    await _tap(t, find.byTooltip('Ocultar pistas'));
+    expect(guide, findsNothing);
+    expect(sim.outingHidden, isTrue);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Journal(sim: sim, close: () {}),
+      ),
+    );
+    await _tap(t, find.bySemanticsLabel('Guía'));
+    expect(find.text('Mostrar pistas').hitTestable(), findsOneWidget);
+    await _tap(t, find.text('Mostrar pistas'));
+    expect(sim.showOuting, isTrue);
+    expect(find.text('Ocultar pistas'), findsOneWidget);
+  });
+
+  testWidgets('La guía cede el control al construir, al combatir y al talar', (
+    t,
+  ) async {
+    final game = _Campaign();
+    await game.mount(t);
+    final guide = find.byKey(const ValueKey('outing-guide'));
+    expect(guide, findsOneWidget);
+    await _tap(t, find.text('Construir'));
+    expect(guide, findsNothing);
+    await _tap(t, find.byTooltip('Cerrar construcción'));
+    expect(guide, findsOneWidget);
+    final sim = game.sim;
+    sim.units.add(Unit('skeleton', 2, 2, 15));
+    await game.repaint(t);
+    expect(guide, findsNothing);
+    sim.units.clear();
+    sim.target(1, 4);
+    sim.step(.4);
+    await game.repaint(t);
+    expect(guide, findsOneWidget);
+    expect(sim.outingStep, OutingStep.wood);
+    sim.step(2);
+    await game.repaint(t);
+    expect(guide, findsNothing);
+    expect(find.textContaining('Almacén central'), findsOneWidget);
+  });
+
   testWidgets(
     'Los toques quedan dentro del área segura de un móvil horizontal',
     (t) async {

@@ -110,9 +110,8 @@ const legends = <String, Legend>{
 };
 
 extension Discoveries on Simulation {
-  double get _dayLength => day == 1 ? 150 : math.min(600, 150.0 + day * 6);
-  double get dayProgress =>
-      night ? 1 : (1 - phaseLeft / _dayLength).clamp(0, 1);
+  double get _dayElapsed => (dayLength - phaseLeft).clamp(0.0, dayLength);
+  double get dayProgress => night ? 1 : _dayElapsed / dayLength;
 
   // Phase time, unlike elapsed, stops outdoors when entering a dungeon.
   // Never consume the encounter RNG to produce weather or wildlife.
@@ -120,7 +119,7 @@ extension Discoveries on Simulation {
     if (inDungeon) return Weather.clear;
     if (night && nightEvent == 'Eclipse') return Weather.eclipse;
     if (night && nightEvent == 'Niebla') return Weather.fog;
-    final period = night ? -1 : (_dayLength * dayProgress / 42).floor();
+    final period = night ? -1 : (_dayElapsed / 42).floor();
     if (day == 1 && period == 0) return Weather.breeze;
     return switch (hashCell(day, period, seed + 129) % 10) {
       0 => Weather.storm,

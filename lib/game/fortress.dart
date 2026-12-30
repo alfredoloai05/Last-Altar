@@ -351,6 +351,9 @@ extension Fortress on Simulation {
     final bonus = _power('Bastión') * .12 + _mod('engineering') * .008;
     final power = 1 + bonus / (1 + bonus / 1.6);
     final capacity = extra['folk'] == null ? 0 : beds;
+    // Keep the daily work budget on the old curve. Extra daylight is for
+    // expeditions and planning, not a free multiplier on automated income.
+    final workTime = dt * (_workdaySeconds / dayLength);
     for (final s in structures) {
       if (s == _altar || s.hp <= 0) continue;
       if (s.type == 'barracks') {
@@ -360,7 +363,7 @@ extension Fortress on Simulation {
       if (s.factory) {
         if (night || s.wear >= 1) continue;
         final speed = 1 + _outputBonus(s, shift(s, capacity: capacity)) / 100;
-        s.cd -= dt * speed * flameProduction;
+        s.cd -= workTime * speed * flameProduction;
         if (s.cd <= 0) {
           s.cd = _productionPeriod(s);
           if (s.type == 'farm') {

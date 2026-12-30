@@ -28,6 +28,7 @@ extension Snapshot on Simulation {
     'deaths': deaths,
     'built': built,
     'xp': xp,
+    'xpNext': xpNext,
     'affinity': affinity,
     'x': x,
     'y': y,
@@ -37,6 +38,7 @@ extension Snapshot on Simulation {
     'maxEnergy': maxEnergy,
     'ultimate': ultimate,
     'phaseLeft': phaseLeft,
+    'dayLength': dayLength,
     'respawn': respawn,
     'elapsed': elapsed,
     'guard': guard,
@@ -205,6 +207,16 @@ Simulation _restore(Data j) {
     .._introTime = j['introTime']
     ..announcement = j['announcement']
     ..announcedBoss = j['announcedBoss'];
+  // Preserve the fraction earned when a campaign predates these curves.
+  // A night already in progress keeps its own wave schedule, even in a dungeon.
+  final oldGoal = j['xpNext'] as int? ?? 55 + 25 * s.level;
+  if (oldGoal > 0 && oldGoal != s.xpNext) {
+    s.xp = (s.xp * s.xpNext / oldGoal).round().clamp(0, s.xpNext - 1);
+  }
+  final oldDay = j['dayLength'] as num? ?? s._workdaySeconds;
+  if (!s.night && oldDay > 0 && oldDay != s.dayLength) {
+    s.phaseLeft = (s.phaseLeft / oldDay).clamp(0.0, 1.0) * s.dayLength;
+  }
   if (s._worldRevision < 1 || s._worldRevision > World.latest) {
     throw const FormatException('Generador de mundo incompatible.');
   }

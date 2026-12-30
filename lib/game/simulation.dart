@@ -7,6 +7,7 @@ import 'world.dart';
 export 'entities.dart';
 
 part 'campaign.dart';
+part 'patrol.dart';
 part 'arcana.dart';
 part 'recipes.dart';
 part 'discoveries.dart';
@@ -47,7 +48,7 @@ class Simulation {
       built = 0,
       xp = 0,
       affinity = 0;
-  int get xpNext => 55 + level * 25;
+  int get xpNext => 80 + level * 30;
   double x = 1,
       y = 1,
       hp = 120,
@@ -55,13 +56,13 @@ class Simulation {
       energy = 100,
       maxEnergy = 100,
       ultimate = 0;
-  double phaseLeft = 150, respawn = 0, elapsed = 0, guard = 0;
+  double phaseLeft = _firstDaySeconds, respawn = 0, elapsed = 0, guard = 0;
   bool night = false,
       over = false,
       inDungeon = false,
       mounted = false,
       canRide = false;
-  String _message = 'Toca un árbol para recoger madera y prepara tu defensa.';
+  String _message = '';
   String get message => _message;
   NoticeAction? _noticeAction;
   NoticeAction? get noticeAction => _noticeAction;
@@ -84,8 +85,9 @@ class Simulation {
     _noticeAction = null;
   }
 
-  double _messageTime = 6;
+  double _messageTime = 0;
   Data extra = {
+    'outingHidden': false,
     'bestiary': <String>[],
     'learned': <String>[],
     'hits': 0,
@@ -113,6 +115,15 @@ class Simulation {
   List<Cell> portals = [];
   List<Unit> get pets => units.where((u) => u.friendly && u.hp > 0).toList();
   bool get bossAlive => units.any((u) => u.boss && u.hp > 0);
+  bool get threatened =>
+      night ||
+      inDungeon ||
+      units.any(
+        (u) =>
+            !u.friendly &&
+            u.hp > 0 &&
+            (u.boss || (u.x - x).abs() < 9 && (u.y - y).abs() < 9),
+      );
   Structure get _altar => structures.first;
   double get altarHp => _altar.hp;
   set altarHp(double h) => _altar.hp = h;

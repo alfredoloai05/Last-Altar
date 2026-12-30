@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · 0 de 13 etapas nuevas revisadas · Próximo paso 01.1**
+**Ruta de hito/03 · Etapa 1 de 13 · En revisión el paso 01.1 de 39**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -15,6 +15,8 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
 ## Primer punto para revisar · 01.1
+
+La primera salida está en pruebas. El [ritmo B](equilibrio.md) se ha incorporado junto con el ajuste de experiencia y los encuentros ocasionales de día. Falta validar las pistas visuales antes de continuar con la preparación de la defensa.
 
 > La única condición de derrota definitiva es que destruyan tu altar. Mientras siga en pie, puedes resucitar.
 

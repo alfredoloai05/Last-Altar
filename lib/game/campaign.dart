@@ -1,5 +1,7 @@
 part of 'simulation.dart';
 
+const double _firstDaySeconds = 150;
+
 const _branches = <String, String>{
   'Furia': 'Guerrero · +3 al daño directo',
   'Égida': 'Guerrero · reduce daño y mejora el bloqueo',
@@ -179,6 +181,27 @@ extension Campaign on Simulation {
     _sunset();
   }
 
+  // Campaign days, not hero levels. Leveling up cannot move the sunset.
+  double get dayLength => switch (day) {
+    <= 5 => _workdaySeconds,
+    <= 25 => 180.0 + ((day - 1) ~/ 5) * 60,
+    < 125 => 420.0 + ((math.min(day, 105) - 25) ~/ 15) * 30,
+    _ => 600,
+  };
+
+  // Before the longer preparation phase, these seconds also set the clock.
+  double get _workdaySeconds =>
+      day == 1 ? _firstDaySeconds : math.min(600.0, _firstDaySeconds + 6 * day);
+
+  // Preview the ordinary invasion without rolling tonight's special event.
+  int invasionSize({bool bloodMoon = false}) {
+    final invasion = 10 + day * 3 + (day > 1 ? 4 : 0);
+    return math.max(
+      6,
+      (invasion * _danger * flamePressure * (bloodMoon ? 1.38 : 1)).round(),
+    );
+  }
+
   void _sunset() {
     night = true;
     _nightKills = 0;
@@ -190,18 +213,10 @@ extension Campaign on Simulation {
         : (difficulty == 'Caos' || day % 4 == 0)
         ? const ['Luna de sangre', 'Niebla', 'Frenesí', 'Fractura'][_roll(4)]
         : '';
-    phaseLeft = math.min(380, 50.0 + day * 3);
+    phaseLeft = day <= 5 ? 50.0 + day * 3 : dayLength / 3;
     if (nightEvent == 'Eclipse') phaseLeft *= 1.6;
-    // Night one teaches single attacks. From night two the attackers
-    // advance in squads, so a single archer has to choose which flank to save.
-    final invasion = 10 + day * 3 + (day > 1 ? 4 : 0);
-    _remaining = _totalWave = math.max(
-      6,
-      (invasion *
-              _danger *
-              flamePressure *
-              (nightEvent == 'Luna de sangre' ? 1.38 : 1))
-          .round(),
+    _remaining = _totalWave = invasionSize(
+      bloodMoon: nightEvent == 'Luna de sangre',
     );
     _spawnIn = .6;
     _spawnDuration = phaseLeft * .82;
@@ -233,7 +248,11 @@ extension Campaign on Simulation {
   void _advanceClock(double dt) {
     phaseLeft = math.max(0, phaseLeft - dt);
     if (!night) {
-      if (phaseLeft <= 0) _sunset();
+      if (phaseLeft <= 0) {
+        _sunset();
+      } else {
+        _dayPatrol(dt);
+      }
       return;
     }
     if (_bossPending && _remaining <= _totalWave ~/ 3) {
@@ -307,7 +326,7 @@ extension Campaign on Simulation {
     }
     nightEvent = '';
     portals = [];
-    phaseLeft = math.min(600, 150.0 + day * 6);
+    phaseLeft = dayLength;
     if (respawn <= 0) hp = math.min(maxHp, hp + maxHp * .25);
     final restored = difficulty == 'Aprendiz' ? .10 : .06;
     altarHp = math.min(altarMax, altarHp + altarMax * restored);

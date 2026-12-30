@@ -65,8 +65,9 @@ void main() {
   );
 
   test('se reparten tres puntos por nivel, sin modificar la afinidad', () {
-    final s = campaign()
-      ..gainXp(80)
+    final s = campaign();
+    s
+      ..gainXp(s.xpNext)
       ..choose(0);
     final w = Workshop(s);
     expect(w.points, 3);

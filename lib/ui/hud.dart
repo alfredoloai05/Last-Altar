@@ -536,17 +536,7 @@ class _GameHudState extends State<GameHud> {
         .where((u) => u.boss && !u.friendly && u.hp > 0)
         .firstOrNull;
     final down = sim.respawn > 0;
-    final threatened =
-        sim.night ||
-        sim.inDungeon ||
-        boss != null ||
-        sim.units.any(
-          (u) =>
-              !u.friendly &&
-              u.hp > 0 &&
-              (u.x - sim.x).abs() < 9 &&
-              (u.y - sim.y).abs() < 9,
-        );
+    final threatened = sim.threatened;
     final lowNotice =
         boss != null && sim.noticeAction == null && !building && !inspect;
     return Stack(
@@ -554,7 +544,18 @@ class _GameHudState extends State<GameHud> {
       children: [
         Positioned(left: 9, top: 7, child: _vitals()),
         if (!building && !inspect && !down && !sim.showingBoss)
-          Positioned(left: 9, top: 81, child: _fieldGuide(w)),
+          Positioned(
+            left: 9,
+            top: 79,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _fieldGuide(w),
+                if (!_shortcutsOpen && _sheet == null && sim.showOuting)
+                  _outingHint(),
+              ],
+            ),
+          ),
         // Keep the speed target full size even with a long room or event name.
         Positioned(
           top: 7,
@@ -1078,12 +1079,61 @@ class _GameHudState extends State<GameHud> {
     );
   }
 
+  Widget _outingHint() {
+    final walk = sim.outingStep == OutingStep.walk;
+    return Stack(
+      key: const ValueKey('outing-guide'),
+      alignment: Alignment.centerRight,
+      children: [
+        IgnorePointer(
+          child: HudTablet(
+            padding: const EdgeInsets.fromLTRB(9, 6, 43, 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (walk)
+                  const Sigil('map', size: 28)
+                else
+                  const ResourceArt('wood', size: 28),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      walk
+                          ? 'Explora los alrededores'
+                          : 'Recoge madera  ·  0/1',
+                      style: hudLetter(13, hudGold, true),
+                    ),
+                    Text(
+                      walk
+                          ? 'Toca el suelo y disipa la niebla.'
+                          : 'Toca un árbol para talarlo.',
+                      style: hudLetter(12),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Ocultar pistas',
+          icon: const Icon(Icons.close, size: 18, color: hudMuted),
+          onPressed: () =>
+              setState(() => sim.setOutingHidden(true, announce: true)),
+        ),
+      ],
+    );
+  }
+
   Widget _fieldGuide(double width) {
     final buffs = sim.effects;
     final current = sim.suggestedVow;
     final reward = current != null && sim.earned(current);
-    return SizedBox(
-      width: width * .19 - 12,
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width * .19 - 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

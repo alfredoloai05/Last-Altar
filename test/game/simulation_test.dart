@@ -339,7 +339,8 @@ void main() {
     test(
       'sacrificar una habilidad evita morir, la alternativa permite renacer',
       () {
-        final s = game()..gainXp(80);
+        final s = game();
+        s.gainXp(s.xpNext);
         expect(s.choices.toSet(), hasLength(3));
         s.choose(0);
         s.hp = 1;
@@ -356,7 +357,7 @@ void main() {
       },
     );
     test('subidas pendientes, pausa de elección y afinidad irreversible', () {
-      final s = game()..gainXp(185);
+      final s = game()..gainXp(110 + 140);
       expect(s.level, 3);
       s.step(20);
       expect(s.elapsed, 0);

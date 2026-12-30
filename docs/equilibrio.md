@@ -10,7 +10,51 @@ La primera mejora de una torre y la primera fusión de dos torres iguales se hab
 | Fusiones secretas y legendarias | 6 y 11 |
 | Mejoras de equipo desde el segundo rango hasta el mítico | 3, 6, 11, 21 y 31 |
 
-## Al terminar la segunda noche
+## Primera salida · Ritmo B
+
+El reloj usa el día de campaña. Subir de nivel no adelanta el anochecer. Los primeros cinco ciclos conservan sus tiempos. A partir del sexto, cada minuto de luz corresponde a veinte segundos de noche ordinaria. Los eclipses duran un 60 % más. Las cifras de noche describen la ventana de invasión. El amanecer llega al agotar las apariciones y eliminar a los invasores, incluso si quedan segundos o el reloj llegó a cero.
+
+| Días | Luz a 1× | Noche ordinaria a 1× |
+|---|---|---|
+| 1 a 5 | De 2:30 a 3:00 | De 0:53 a 1:05 |
+| 6 a 10 | 4:00 | 1:20 |
+| 11 a 15 | 5:00 | 1:40 |
+| 16 a 20 | 6:00 | 2:00 |
+| 21 a 39 | 7:00 | 2:20 |
+| 40 a 54 | 7:30 | 2:30 |
+| 55 a 69 | 8:00 | 2:40 |
+| 70 a 84 | 8:30 | 2:50 |
+| 85 a 99 | 9:00 | 3:00 |
+| 100 a 124 | 9:30 | 3:10 |
+| 125 en adelante | 10:00 | 3:20 |
+
+La ampliación después del día 25 aplica treinta segundos cada quince días completos hasta el 105. Veinte días después llega el último aumento. El día 100, por ejemplo, el eclipse extiende los 190 segundos nocturnos a 304. Una partida anterior mantiene aproximadamente el porcentaje de experiencia y de luz al reanudar. Si ya era de noche mantiene su contador y su oleada.
+
+Desde el día 2, las patrullas tienen un presupuesto aproximado del 5 % de los enemigos de una noche ordinaria, redondeado al entero más cercano y limitado a tres oportunidades por minuto de luz. En Héroe con llama en Equilibrio hay una oportunidad el día 2 y cinco el día 25. Solo aparecen fuera de las ocho casillas que rodean el altar por eje. No se acumulan mientras recoges, luchas o estás en casa. El exterior se congela al entrar en una mazmorra. La producción automática se reparte a lo largo del nuevo día con el mismo tiempo de trabajo total de la curva anterior. Se conservan los bonos de la llama, los trabajadores y la tecnología.
+
+Para subir de nivel hacen falta 80 + 30 × nivel de experiencia. Una baja personal da 5, una indirecta da 1 y un jefe da 36. Se mantienen las recompensas por explorar, recolectar, construir y fabricar.
+
+### Comparación con la versión anterior al paso 01.1
+
+Cinco semillas en Héroe con estrategia activa y llama en Equilibrio. La referencia es `9af6ac0`. Ambas versiones superaron diez noches en las cinco partidas. En la nueva curva, el nivel al completar la noche diez fue 7 en cuatro partidas y 8 en una. El ritmo de las noches avanzadas y los controles táctiles quedan pendientes de probar en el teléfono.
+
+| Noches superadas | Nivel anterior | Nivel con ritmo B |
+|---|---|---|
+| 1 | 2 | 1 |
+| 2 | 3 | 2 |
+| 10 | 9 | 7 a 8 |
+
+```bash
+for seed in 240425 144 473 78 9; do
+  for nights in 1 2 10; do
+    dart tool/survival.dart "$seed" "$nights" Héroe active
+  done
+done
+```
+
+## Comparaciones históricas previas al paso 01.1
+
+### Al terminar la segunda noche
 
 Promedio de cinco semillas con defensa activa. La referencia es la revisión `81d8618`. La producción en reposo solo cuenta recursos recibidos de día, sin movimiento ni enemigos. La vida mínima es la media del valor más bajo registrado en cada partida.
 

@@ -183,6 +183,7 @@ class _JournalState extends State<Journal> {
                                     _index(0, 'flame', 'Presente', narrow),
                                     _index(1, 'scroll', 'Crónicas', narrow),
                                     _index(2, 'paw', 'Bestiario', narrow),
+                                    _index(3, 'map', 'Guía', narrow),
                                     if (!narrow) ...[
                                       const Divider(
                                         indent: 12,
@@ -217,6 +218,7 @@ class _JournalState extends State<Journal> {
                                   child: switch (tab) {
                                     1 => _history(),
                                     2 => Bestiary(seen: seen),
+                                    3 => _outing(),
                                     _ => _present(current),
                                   },
                                 ),
@@ -281,6 +283,79 @@ class _JournalState extends State<Journal> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _outing() {
+    final sim = widget.sim;
+    final step = sim.outingStep;
+    final done = step == OutingStep.done;
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: 5,
+          children: [
+            Text('La primera salida', style: _title),
+            if (!done)
+              Rune(
+                sim.outingHidden ? 'Mostrar pistas' : 'Ocultar pistas',
+                () => setState(() => sim.setOutingHidden(!sim.outingHidden)),
+                icon: sim.outingHidden
+                    ? Icons.visibility
+                    : Icons.visibility_off,
+              ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        const Text(
+          'Si caes, la llama te devuelve la vida. Tu partida solo termina si destruyen el altar.',
+          style: _prose,
+        ),
+        const SizedBox(height: 12),
+        for (final (complete, art, text) in [
+          (
+            step != OutingStep.walk,
+            const Sigil('map', size: 28),
+            'Toca el suelo o mueve la palanca. Al caminar despejas la niebla.',
+          ),
+          (
+            done,
+            const ResourceArt('wood', size: 28),
+            done && sim.outingWood > 0
+                ? 'Primer árbol · +${sim.outingWood} de madera en el almacén central.'
+                : 'Toca un árbol para acercarte y talarlo. La madera va al almacén central.',
+          ),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                art,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(text, style: _prose.copyWith(fontSize: 14)),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  complete ? Icons.check_circle : Icons.circle_outlined,
+                  color: complete ? _gold : _muted,
+                  semanticLabel: complete ? 'Completado' : 'Pendiente',
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        if (done)
+          Text('Guía completada', style: _prose.copyWith(color: _gold))
+        else if (!sim.outingHidden && sim.threatened)
+          const Text(
+            'Las pistas volverán cuando estés a salvo de día.',
+            style: _small,
+          ),
+      ],
     );
   }
 
