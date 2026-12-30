@@ -106,6 +106,9 @@ class AltarScene extends FlameGame {
       _survey = null;
     } else if (_preview == null) {
       _playZoom = zoom;
+      // A tap-to-walk route can continue while the blueprints are open.
+      // Pin the ground even before the first camera drag.
+      _survey = Offset(sim.x, sim.y);
     }
     _preview = value;
   }
@@ -118,7 +121,7 @@ class AltarScene extends FlameGame {
   Offset get viewFocus => _survey ?? Offset(sim.x, sim.y);
   void focusBuild(Offset? point) {
     if (preview == null || sim.inDungeon || point?.isFinite == false) return;
-    _survey = point;
+    _survey = point ?? Offset(sim.x, sim.y);
   }
 
   /// Keep the same point under the finger during both pinch and pan.

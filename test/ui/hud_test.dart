@@ -498,6 +498,37 @@ void main() {
   );
 
   testWidgets(
+    'Abrir los planos durante una caminata mantiene el suelo inmóvil',
+    (t) async {
+      final game = _Campaign();
+      await game.mount(t, size: const Size(800, 400));
+      final hero = game.sim;
+      const tile = Offset(2, 0);
+      hero.target(0, 2);
+      final before = Offset(hero.x, hero.y);
+      final screen = game.scene.worldToScreen(tile);
+      await _tap(t, find.text('Construir'));
+      hero.step(.16);
+      await game.repaint(t);
+      expect(Offset(hero.x, hero.y), isNot(before));
+      expect(game.scene.viewFocus, before);
+      expect(
+        (game.scene.worldToScreen(tile) - screen).distance,
+        lessThan(1e-6),
+      );
+      await _tap(t, find.byTooltip('Centrar en el héroe'));
+      final center = Offset(hero.x, hero.y);
+      expect(game.scene.viewFocus, center);
+      hero.step(.16);
+      await game.repaint(t);
+      expect(game.scene.viewFocus, center);
+      await _tap(t, find.byTooltip('Cerrar construcción'));
+      expect(game.scene.viewFocus, Offset(hero.x, hero.y));
+      expect(game.scene.viewFocus, isNot(center));
+    },
+  );
+
+  testWidgets(
     'Salir del encuadre retira el destino sin gastar ni abandonar el plano',
     (t) async {
       final game = _Campaign();
