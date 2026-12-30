@@ -36,6 +36,21 @@ Cada celda indica cuántas de las cinco fortalezas superaron la noche indicada. 
 
 En Aprendiz, al finalizar la quinta noche, la media de vida mínima del héroe fue del 71 % con defensa activa y del 23,8 % con defensa pasiva. Conviene comprobar en el teléfono si la transición desde Aprendiz a Héroe resulta demasiado brusca.
 
+### Héroe en 50 mundos adicionales
+
+Probamos la revisión `27e8992` con las semillas `109 × n + 7` para n de 1 a 50. En cada mundo repetimos las dos estrategias con dos límites de noches. Fueron 200 ejecuciones en total. Las cifras de vida mínima, caídas y construcciones son promedios por partida.
+
+| Objetivo y estrategia | Altares en pie | Vida mínima del héroe | Salud mínima del altar | Caídas del héroe | Construcciones |
+|---|---:|---:|---:|---:|---:|
+| Noche 2 con defensa activa | 50/50 | 54,18 % | 98,14 % | 0 | 3,20 |
+| Noche 2 con defensa pasiva | 48/50 | 14,90 % | 53,88 % | 1,72 | 3,16 |
+| Noche 5 con defensa activa | 50/50 | 26,56 % | 90,28 % | 0,18 | 8,22 |
+| Noche 5 con defensa pasiva | 21/50 | 1,20 % | 8,76 % | 6,44 | 7,50 |
+
+La primera defensa da margen para aprender. Sin intervención nocturna, 48 de los 50 altares aún resistieron la segunda noche, aunque su salud mínima media cayó al 53,88 %. La diferencia entre las dos estrategias fue mayor en la quinta noche. Ninguna partida con límite de dos noches registró mejoras de torre. La defensa activa usó una media de 19,1 ataques manuales en las dos primeras noches. La pasiva registró cero.
+
+Para contrastarlo en el teléfono, conviene empezar en un espacio nuevo de Héroe, practicar el desplazamiento mientras se golpea y comprobar si se pueden distinguir los ataques de los dos flancos en la segunda noche. Una campaña anterior retiene su equipo y recursos, de modo que su primera hora puede resultar distinta.
+
 ### Pesadilla con objetivo de 100 noches
 
 | Semilla | Noches activas antes | Noches activas ahora | Muertes ahora | Sacrificios de habilidad ahora | Noches pasivas ahora |
