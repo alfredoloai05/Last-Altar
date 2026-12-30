@@ -3,8 +3,7 @@ part of 'hud.dart';
 extension _FirstNightGuide on _GameHudState {
   Widget _campaignGuide(bool threatened) {
     const empty = SizedBox.shrink();
-    if (sim.outingHidden || sim.message.isNotEmpty || sim.gathering)
-      return empty;
+    if (sim.message.isNotEmpty || sim.gathering) return empty;
     if (threatened) {
       final lesson = sim.combatLesson;
       if (lesson == null) return empty;
@@ -17,6 +16,31 @@ extension _FirstNightGuide on _GameHudState {
         detail: lesson.prompt(sim),
       );
     }
+
+    // A manually pinned objective is independent of the tutorial switch.
+    // During a fight, only the existing combat lessons may use this space.
+    final pinned = sim.pinnedVow;
+    if (pinned != null) {
+      final ready = sim.earned(pinned);
+      final (label, route) = sim.vowAction(pinned);
+      return _hint(
+        key: 'pinned-goal',
+        art: Sigil(ready ? 'chest' : pinned.icon, size: 28),
+        title: '${pinned.task}  ·  ${sim.vowCounter(pinned)}',
+        detail: ready
+            ? '$label · ${sim.vowPrize(pinned)}'
+            : '${sim.vowZone(pinned)} · ${sim.vowPrize(pinned)}',
+        action: () {
+          if (route == 'play') {
+            _toolMode(sim.prepPlan, fromGuide: true);
+          } else {
+            _panel(route);
+          }
+        },
+        unpin: _unpinGoal,
+      );
+    }
+    if (sim.outingHidden) return empty;
 
     // The first dawn stands on its own even if the day was cut short.
     final trip = sim.dawnTrip;
@@ -126,6 +150,7 @@ extension _FirstNightGuide on _GameHudState {
     required String title,
     required String detail,
     VoidCallback? action,
+    VoidCallback? unpin,
   }) {
     // Resource hints let taps on the landscape pass through. The dismiss
     // target is separate from the action so closing never opens a panel.
@@ -172,9 +197,9 @@ extension _FirstNightGuide on _GameHudState {
             ),
           ),
         IconButton(
-          tooltip: 'Ocultar pistas',
+          tooltip: unpin == null ? 'Ocultar pistas' : 'Quitar objetivo',
           icon: const Icon(Icons.close, size: 18, color: hudMuted),
-          onPressed: _hideGuide,
+          onPressed: unpin ?? _hideGuide,
         ),
       ],
     );

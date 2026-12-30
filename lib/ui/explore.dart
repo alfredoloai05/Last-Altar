@@ -12,6 +12,7 @@ import 'companion_care.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 import 'visions.dart';
+import 'vow_actions.dart';
 
 part 'companions.dart';
 part 'legends.dart';
@@ -23,11 +24,13 @@ class ExplorePanel extends StatefulWidget {
     required this.sim,
     required this.pets,
     this.discoveries = false,
+    this.open,
     required this.close,
   });
 
   final Simulation sim;
   final bool pets, discoveries;
+  final ValueChanged<String>? open;
   final VoidCallback close;
   @override
   State<ExplorePanel> createState() => _ExplorePanelState();
@@ -37,6 +40,22 @@ class _ExplorePanelState extends State<ExplorePanel> {
   late bool pets = widget.pets;
   late bool discoveries = widget.discoveries && !widget.sim.inDungeon;
   String? selectedLegend;
+
+  void _openGoalPanel(String route) {
+    // The app may already be on the 'pets' page with the map tab selected.
+    // Switch siblings locally instead of pushing the same stateful panel.
+    if (route == 'pets') {
+      setState(() {
+        pets = true;
+        discoveries = false;
+      });
+    } else if (route == 'discovery') {
+      showLegends();
+    } else {
+      widget.open?.call(route);
+    }
+  }
+
   void showLegends([String? id]) => setState(() {
     selectedLegend = id;
     discoveries = true;
@@ -121,7 +140,12 @@ class _ExplorePanelState extends State<ExplorePanel> {
                           widget.close,
                           () => setState(() {}),
                         )
-                      : _WorldMap(widget.sim, widget.close, showLegends),
+                      : _WorldMap(
+                          widget.sim,
+                          widget.close,
+                          showLegends,
+                          widget.open == null ? null : _openGoalPanel,
+                        ),
                 ),
               ],
             ),
@@ -185,7 +209,8 @@ const _outdoors = [
 const _indoors = ['chest', 'rift', 'exit'];
 
 class _WorldMap extends StatefulWidget {
-  const _WorldMap(this.sim, this.close, this.showLegend);
+  const _WorldMap(this.sim, this.close, this.showLegend, this.open);
+  final ValueChanged<String>? open;
   final ValueChanged<String> showLegend;
   final Simulation sim;
   final VoidCallback close;
@@ -212,6 +237,35 @@ class _WorldMapState extends State<_WorldMap> {
         if (s.hp > 0) (s.x, s.y): s,
   };
 
+  // The map pauses the simulation. Reuse its preview during pan and pinch.
+  VowTrail? trail;
+  bool tracking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (sim.pinnedVow != null) _focusGoal();
+  }
+
+  void _focusGoal() {
+    tracking = true;
+    final next = sim.planVowTrail();
+    trail = next;
+    route = next?.steps ?? const [];
+    if (next == null) {
+      center = player;
+      pin = null;
+      return;
+    }
+    final (x, y) = next.end;
+    final destination = Offset(x.toDouble(), y.toDouble());
+    pin = destination;
+    final delta = destination - player;
+    final span = math.max(delta.dx.abs(), delta.dy.abs());
+    zoom = (154 / (span + 2)).clamp(6.0, 15.0);
+    center = span > 24 ? destination : (player + destination) / 2;
+  }
+
   bool _blocked(Cell cell) {
     final (x, y) = cell;
     if (!_known(sim, x, y)) return true;
@@ -225,10 +279,15 @@ class _WorldMapState extends State<_WorldMap> {
   void _select(Offset pos) {
     final x = pos.dx.round(), y = pos.dy.round();
     if (!_known(sim, x, y)) return;
+    if (trail?.end == (x, y)) {
+      setState(_focusGoal);
+      return;
+    }
     final t = Offset(x.toDouble(), y.toDouble());
     // Preview a route through revealed cells only. The simulation retains
     // responsibility for actual movement when the player confirms.
     setState(() {
+      tracking = false;
       pin = t;
       route = (player - t).distance > 80
           ? const []
@@ -249,6 +308,7 @@ class _WorldMapState extends State<_WorldMap> {
           'Ver el altar',
           const Sigil('altar', size: 26),
           () => setState(() {
+            tracking = false;
             center = Offset.zero;
             pin = Offset.zero;
             route = const [];
@@ -271,6 +331,7 @@ class _WorldMapState extends State<_WorldMap> {
                           'Centrar',
                           Icons.my_location,
                           () => setState(() {
+                            tracking = false;
                             center = player;
                             pin = null;
                             route = const [];
@@ -337,7 +398,98 @@ class _WorldMapState extends State<_WorldMap> {
     },
   );
 
+  Widget _trackedGoal(Vow v) {
+    final plan = trail;
+    final (label, routeName) = sim.vowAction(v);
+    final zone = sim.vowZone(v);
+    final open = widget.open;
+    String where = zone;
+    if (plan != null) {
+      final (x, y) = plan.end;
+      final site = sim.inDungeon ? null : sim.legendAt(x, y);
+      final kind = sim.feature(x, y);
+      final location = plan.frontier
+          ? 'Borde de la niebla'
+          : site?.title ?? _pins[kind]?.$1 ?? zone;
+      final steps = plan.steps.length;
+      where = sim.x.round() == x && sim.y.round() == y
+          ? '$location · Aquí'
+          : '$location · $steps ${steps == 1 ? 'paso' : 'pasos'}';
+    }
+    return HudTablet(
+      padding: const EdgeInsets.fromLTRB(8, 7, 8, 4),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Sigil(v.icon, size: 24),
+              const SizedBox(width: 6),
+              Expanded(child: Text(v.task, style: hudLetter(13, hudGold, true))),
+              const SizedBox(width: 4),
+              Text(sim.vowCounter(v), style: hudLetter(13, hudCream, true)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(where, style: hudLetter(12, hudCyan, true)),
+          const SizedBox(height: 4),
+          Text('Recompensa ${sim.vowPrize(v)}', style: hudLetter(12)),
+          const SizedBox(height: 5),
+          if (plan != null && plan.vow == v)
+            _trailAction(plan)
+          else if (sim.vowTarget(v) != null)
+            Text(
+              'Sin paso conocido. Explora o abre un camino.',
+              style: hudLetter(12, hudRose),
+            )
+          else if (sim.inDungeon && !sim.earned(v))
+            Text(
+              v.id == 'ruins'
+                  ? 'Derrota a los guardianes de la sala.'
+                  : 'Retoma este objetivo al salir.',
+              style: hudLetter(12, hudMuted),
+            )
+          else if (open != null)
+            HudAction(
+              routeName == 'pets' ? 'Cuidar criatura' : label,
+              Icons.chevron_right,
+              routeName == 'play' ? widget.close : () => open(routeName),
+              emphasis: true,
+            ),
+          if (open != null && routeName != 'goals')
+            HudAction('Ver objetivos', Icons.push_pin, () => open('goals')),
+        ],
+      ),
+    );
+  }
+
+  Widget _trailAction(VowTrail plan) {
+    final (x, y) = plan.end;
+    final site = sim.inDungeon ? null : sim.legendAt(x, y);
+    if (site != null && sim.atLegend(site.id)) {
+      return HudAction(
+        'Leer inscripción',
+        Icons.menu_book,
+        () => widget.showLegend(site.id),
+        emphasis: true,
+      );
+    }
+    return HudAction(
+      plan.frontier ? 'Explorar el borde' : 'Seguir ruta',
+      Icons.near_me_outlined,
+      () {
+        if (sim.followVowTrail(plan)) {
+          widget.close();
+        } else {
+          setState(_focusGoal);
+        }
+      },
+      emphasis: true,
+    );
+  }
+
   Widget _legend(List<ui.Image>? art, bool compact) {
+    final goal = sim.pinnedVow;
     final selected = pin;
     final x = selected?.dx.round() ?? sim.x.round();
     final y = selected?.dy.round() ?? sim.y.round();
@@ -360,83 +512,93 @@ class _WorldMapState extends State<_WorldMap> {
       child: CustomPaint(painter: _Landmark(art, id)),
     );
     return SingleChildScrollView(
-      key: ValueKey(selected),
+      key: ValueKey((selected, tracking)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          HudTablet(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    if (_pins.containsKey(tag)) ...[
-                      icon(tag, 34),
-                      const SizedBox(width: 6),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              '$label  ·  $x, $y',
-                              style: hudLetter(14, hudGold, true),
+          if (goal != null && tracking)
+            _trackedGoal(goal)
+          else ...[
+            if (goal != null)
+              HudAction(
+                'Volver al objetivo',
+                Icons.push_pin,
+                () => setState(_focusGoal),
+              ),
+            HudTablet(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (_pins.containsKey(tag)) ...[
+                        icon(tag, 34),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '$label  ·  $x, $y',
+                                style: hudLetter(14, hudGold, true),
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            selected == null
-                                ? 'Tu posición'
-                                : [
-                                    _pins.containsKey(tag) ? biome : null,
-                                    if (route.isNotEmpty)
-                                      route.length == 1
-                                          ? '1 paso'
-                                          : '${route.length} pasos',
-                                    if (route.isEmpty &&
-                                        !_pins.containsKey(tag))
-                                      'Casilla explorada',
-                                  ].nonNulls.join(' · '),
-                            style: hudLetter(12, hudCyan),
-                          ),
-                        ],
+                            const SizedBox(height: 3),
+                            Text(
+                              selected == null
+                                  ? 'Tu posición'
+                                  : [
+                                      _pins.containsKey(tag) ? biome : null,
+                                      if (route.isNotEmpty)
+                                        route.length == 1
+                                            ? '1 paso'
+                                            : '${route.length} pasos',
+                                      if (route.isEmpty &&
+                                          !_pins.containsKey(tag))
+                                        'Casilla explorada',
+                                    ].nonNulls.join(' · '),
+                              style: hudLetter(12, hudCyan),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                if (site != null)
-                  HudAction(
-                    'Ver leyenda',
-                    Icons.menu_book,
-                    () => widget.showLegend(site.id),
-                    emphasis: true,
-                  )
-                else if (selected == null)
-                  Text(
-                    'Desliza el mapa y elige una casilla explorada.',
-                    style: hudLetter(12, hudMuted),
-                  )
-                else if (far || blocked)
-                  Text(
-                    far
-                        ? 'Destino a más de 80 pasos.'
-                        : blocked && structure == null
-                        ? 'Terreno infranqueable.'
-                        : 'Casilla ocupada.',
-                    style: hudLetter(13, hudRose),
-                  )
-                else
-                  HudAction('Ir hasta aquí', Icons.near_me_outlined, () {
-                    sim.target(selected.dx, selected.dy);
-                    widget.close();
-                  }, emphasis: true),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  if (site != null)
+                    HudAction(
+                      'Ver leyenda',
+                      Icons.menu_book,
+                      () => widget.showLegend(site.id),
+                      emphasis: true,
+                    )
+                  else if (selected == null)
+                    Text(
+                      'Desliza el mapa y elige una casilla explorada.',
+                      style: hudLetter(12, hudMuted),
+                    )
+                  else if (far || blocked)
+                    Text(
+                      far
+                          ? 'Destino a más de 80 pasos.'
+                          : blocked && structure == null
+                          ? 'Terreno infranqueable.'
+                          : 'Casilla ocupada.',
+                      style: hudLetter(13, hudRose),
+                    )
+                  else
+                    HudAction('Ir hasta aquí', Icons.near_me_outlined, () {
+                      sim.target(selected.dx, selected.dy);
+                      widget.close();
+                    }, emphasis: true),
+                ],
+              ),
             ),
-          ),
+          ],
           if (!sim.inDungeon) ...[
             SizedBox(height: compact ? 4 : 8),
             Text(

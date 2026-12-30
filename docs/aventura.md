@@ -20,6 +20,14 @@ Al primer amanecer, elige una recompensa. Cuando estés a salvo, toca **Ir al sa
 
 El diario también ofrece accesos a la forja, el cuidado de criaturas, las órdenes, los oficios y la guardia del cuartel cuando puedes practicarlos. Abrir una pista deja la decisión en tus manos.
 
+## Seguir un objetivo
+
+En **Menú → Objetivos** elige una tarea y pulsa **Fijar objetivo**. Si ya sigues una, **Fijar este** la sustituye. El juego recuerda tu elección al guardar. Quitar el seguimiento con la X conserva tus logros y la configuración de la guía. Durante el combate la pista se aparta.
+
+Toca la pista para ver una ruta o abrir el panel que necesitas. Para **El primer remedio**, si te falta rocío, el mapa busca flores rojas. **Seguir ruta** inicia el viaje. Puedes cancelarlo con la palanca. Cuando ya tienes dos hierbas y un rocío, la misma pista abre la receta de Néctar. Preparar la poción y cobrar el premio son dos acciones distintas.
+
+En **Diario → Objetivos** puedes consultar la tarea, cambiarla o revisar el premio. El mapa permite mirar otro lugar y **Volver al objetivo**. Si no hay un destino visible y accesible, **Explorar el borde** propone avanzar solo hasta terreno conocido junto a la niebla.
+
 ## Combate con dos pulgares
 
 - Mueve al héroe con el joystick izquierdo o toca el terreno. Toca a un rival para dar prioridad a ese blanco mientras esté a tu alcance. Una pulsación en **Atacar** da un golpe. El tercer golpe seguido es más potente.

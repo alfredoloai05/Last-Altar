@@ -475,6 +475,7 @@ class _RealmState extends State<Realm>
               sim: s!,
               pets: page == 'pets',
               discoveries: page == 'discovery',
+              open: _show,
               close: _back,
             ),
             'settlement' => SettlementPanel(

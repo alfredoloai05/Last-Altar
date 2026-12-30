@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 1 de 13 · Paso 3 de 39 en revisión**
+**Ruta de hito/03 · Etapa 2 de 13 · Paso 4 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -14,17 +14,15 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 - **Una ayuda a la vez.** Las lecciones se activan al poder practicar. Se pueden omitir, repetir desde el diario o completar por adelantado. La guía reconoce lo hecho y abre con un toque el panel o la acción que hace falta. No interrumpe un combate.
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
-## Para revisar · 01.3 · Resistir hasta el alba
+## Para revisar · 02.1 · Un objetivo fijado
 
-Se mantiene el [ritmo B](equilibrio.md). La guía sigue usando la opción A, la misión breve, mientras elegimos el formato definitivo.
+El seguimiento usa los iconos, el trazo y el marco actuales del mapa. La elección del marcador definitivo y del borde de la niebla queda pendiente de la comparación visual.
 
-> La única condición de derrota definitiva es que destruyan tu altar. Mientras siga en pie, puedes resucitar.
-
-1. En cuanto se acerque un enemigo, tócalo para marcarlo. Acércate y pulsa **Atacar**. Mantén **Cargar** y suelta al brillar. Los dos ataques cuentan cuando aciertas.
-2. Toca el escudo y, cuando termine su recarga, desliza desde él para esquivar. Puedes practicar los cinco gestos en otro orden. Guarda a mitad del aprendizaje y comprueba el avance en **Menú → Diario → Guía**.
-3. Sobrevive hasta el primer amanecer y elige tu recompensa. Comprueba que el héroe espera a que toques **Ir al santuario**. Mueve la palanca para interrumpir el viaje y vuelve a iniciarlo desde el diario.
-4. Repite con el santuario ya visitado o rodeado de muros. Si hay camino conocido a una aldea sin visitar, la guía la propone. Si no hay un destino válido, puedes explorar por tu cuenta.
-5. Al llegar al santuario, abre **Compañeros** desde el aviso. Comprueba que las pistas de criaturas, forja, oficios y guardia del cuartel aparecen cuando tienes los requisitos y que abrirlas no te cobra ni asigna un habitante. Oculta las pistas y comprueba que el diario conserva el avance.
+1. Abre **Menú → Objetivos** y fija **El primer remedio**. Comprueba que la pista muestra la tarea, el avance, la zona y el premio. Las otras once tareas siguen avanzando por su cuenta.
+2. Si falta rocío, pulsa **Ver ruta**. Revisa el mapa antes de moverte. Prueba **Centrar** y **Volver al objetivo**. Pulsa **Seguir ruta** para ir a las flores. Mueve la palanca para interrumpir la caminata.
+3. Con los ingredientes reunidos, abre **Diario → Objetivos** y pulsa **Preparar Néctar**. Verifica que solo gastas al confirmar la receta y que la recompensa se puede cobrar una sola vez.
+4. Fija **Los siete sellos**. Cambia a otro objetivo y vuelve después de guardar. Comprueba que conserva los sellos. La X del objetivo quita solo el seguimiento y respeta la configuración de las pistas.
+5. Cuando no se vea el destino, comprueba que la propuesta de exploración acaba en una casilla vacía y conocida junto a la niebla. Si no hay un camino válido, el mapa debe indicarlo. Una ruta propuesta nunca se inicia al abrir el mapa.
 
 ## Índice de entregas
 
@@ -52,7 +50,7 @@ Que alguien abra el juego sin explicaciones y sepa qué defender, qué tocar y p
 
 - [x] **01.1 · La primera salida.** Al despertar, la llama explica que el héroe puede volver y que la caída del altar acaba la campaña. Una pista discreta guía al caminar, despejar la niebla y recoger madera. Se puede ocultar o recuperar desde el diario.
 - [x] **01.2 · Preparar la defensa.** Guía hasta la piedra y una defensa asequible. Enseña a mover la cámara de obra, confirmar, volver al héroe y preparar Néctar con dos hierbas y un rocío. Si faltan materiales se puede seguir jugando.
-- [ ] **01.3 · Resistir hasta el alba.** La primera amenaza enseña a marcar, atacar manualmente, cargar, bloquear y esquivar. Al amanecer propone una expedición. Las lecciones de forja, mascotas, empleos y milicia aparecen cuando se pueden practicar.
+- [x] **01.3 · Resistir hasta el alba.** La primera amenaza enseña a marcar, atacar manualmente, cargar, bloquear y esquivar. Al amanecer propone una expedición. Las lecciones de forja, mascotas, empleos y milicia aparecen cuando se pueden practicar.
 
 **Prueba de aceptación** · Empieza sin ayuda externa. Prueba a recoger antes del aviso, omitir una lección y cerrar a mitad del tutorial. Al volver conserva el paso y deja combatir sin ventanas obligatorias.
 

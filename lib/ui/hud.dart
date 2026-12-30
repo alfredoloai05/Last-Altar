@@ -16,6 +16,7 @@ import 'hud_kit.dart';
 import 'minimap.dart';
 import 'relics.dart';
 import 'venue.dart';
+import 'vow_actions.dart';
 
 part 'hud_combat.dart';
 part 'hud_guide.dart';
@@ -73,6 +74,8 @@ class _GameHudState extends State<GameHud> {
   void _togglePlans() => setState(() => _paletteOpen = !_paletteOpen);
   void _hideGuide() =>
       setState(() => sim.setOutingHidden(true, announce: true));
+  void _unpinGoal() => setState(() => sim.pinVow(null));
+
   void _beginTrip() {
     _stop();
     sim.startTrip();
@@ -1102,7 +1105,7 @@ class _GameHudState extends State<GameHud> {
 
   Widget _fieldGuide(double width) {
     final buffs = sim.effects;
-    final current = sim.suggestedVow;
+    final current = sim.pinnedVow == null ? sim.suggestedVow : null;
     final reward = current != null && sim.earned(current);
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width * .19 - 12),

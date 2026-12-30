@@ -6,6 +6,7 @@ import 'bronze.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 import 'venue.dart';
+import 'vow_actions.dart';
 
 const _tabs = {
   'alchemy': ('Alquimia', 'heart'),
@@ -43,11 +44,17 @@ class _SanctumState extends State<Sanctum> {
   String? success;
   int? confirmed;
   late List<Vow> goals = _sortGoals();
-  List<Vow> _sortGoals() => [
-    ...vows.where((v) => !s.fulfilled(v) && s.earned(v)),
-    ...vows.where((v) => !s.earned(v)),
-    ...vows.where(s.fulfilled),
-  ];
+  List<Vow> _sortGoals() {
+    final pinned = s.pinnedVow;
+    final rest = vows.where((v) => v != pinned);
+    return [
+      if (pinned != null) pinned,
+      ...rest.where((v) => !s.fulfilled(v) && s.earned(v)),
+      ...rest.where((v) => !s.earned(v)),
+      ...rest.where(s.fulfilled),
+    ];
+  }
+
   List<Formula> get recipes => switch (tab) {
     'alchemy' => brews,
     'spells' => grimoire,
@@ -72,7 +79,14 @@ class _SanctumState extends State<Sanctum> {
   }
 
   void _travel(String route) {
-    if (_tabs.containsKey(route)) {
+    if (route == 'nectar') {
+      setState(() {
+        tab = 'alchemy';
+        index = nectarSlot;
+        confirmed = null;
+        success = null;
+      });
+    } else if (_tabs.containsKey(route)) {
       _select(0, section: route);
     } else {
       widget.open(route);
@@ -231,6 +245,8 @@ class _SanctumState extends State<Sanctum> {
                           size: 18,
                           color: hudCyan,
                         )
+                      else if (tab == 'goals' && goals[i] == s.pinnedVow)
+                        const Icon(Icons.push_pin, size: 17, color: hudGold)
                       else if (tab == 'goals' && s.earned(goals[i]))
                         const Sigil('chest', size: 21)
                       else if (tab == 'alchemy')
@@ -617,20 +633,42 @@ class _SanctumState extends State<Sanctum> {
   Widget _goal() {
     final v = goals[index];
     final done = s.fulfilled(v), ready = s.earned(v);
+    final pinned = s.pinnedVow == v;
+    final (label, route) = s.vowAction(v);
     return _card(
       kind: done
           ? 'Completado'
           : ready
           ? 'Recompensa disponible'
+          : pinned
+          ? 'Objetivo fijado'
           : 'Objetivo opcional',
-      body: v.task,
+      body: '${v.task}  ·  ${s.vowCounter(v)}',
       details: [
+        _note('${s.vowZone(v)}  ·  ${s.vowPrize(v)}', hudGold),
+        if (s.vowTotal(v) > 1)
+          HudMeter(
+            s.vowProgress(v).toDouble(),
+            s.vowTotal(v).toDouble(),
+            hudCyan,
+          ),
         _note(v.hint, hudCream),
-        _note('Recompensa · ${s.ingredientName(v.reward)} +1', hudGold),
-        if (v.id == 'olympus')
-          HudMeter(s.sealsFound.toDouble(), legends.length.toDouble(), hudCyan),
       ],
       actions: [
+        if (!done)
+          HudAction(
+            pinned
+                ? 'Quitar'
+                : s.pinnedVow == null
+                ? 'Fijar objetivo'
+                : 'Fijar este',
+            pinned ? Icons.push_pin : Icons.push_pin_outlined,
+            () => setState(() {
+              s.pinVow(pinned ? null : v);
+              success = null;
+            }),
+            selected: pinned,
+          ),
         if (done || ready)
           HudAction.illustrated(
             done ? 'Cobrado' : 'Cobrar recompensa',
@@ -640,26 +678,11 @@ class _SanctumState extends State<Sanctum> {
                 : () => _act(s.claimVow(v), '${s.ingredientName(v.reward)} +1'),
             emphasis: !done,
           )
-        else if (v.route != null)
-          HudAction.illustrated(
-            switch (v.route) {
-              'map' => 'Mapa',
-              'discovery' => 'Leyendas',
-              'pets' => 'Compañeros',
-              'settlement' => 'Refugio',
-              _ => _tabs[v.route]!.$1,
-            },
-            Sigil(v.icon, size: 22),
-            s.inDungeon && v.route == 'discovery'
-                ? null
-                : () => _travel(v.route!),
-            emphasis: true,
-          )
         else
-          HudAction(
-            'Volver al juego',
-            Icons.arrow_forward,
-            widget.close,
+          HudAction.illustrated(
+            label,
+            Sigil(route == 'map' ? 'map' : v.icon, size: 22),
+            route == 'play' ? widget.close : () => _travel(route),
             emphasis: true,
           ),
       ],

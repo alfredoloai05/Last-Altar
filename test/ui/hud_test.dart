@@ -55,6 +55,31 @@ Future<void> _tap(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets('El objetivo fijado se quita sin reactivar las lecciones', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final sim = game.sim;
+    final pact = vows.singleWhere((v) => v.id == 'pact');
+    sim.setOutingHidden(true);
+    sim.pinVow(pact);
+    await game.mount(t, size: const Size(568, 320));
+    final hint = find.byKey(const ValueKey('pinned-goal'));
+    expect(hint, findsOneWidget);
+    expect(find.byKey(const ValueKey('outing-guide')), findsNothing);
+    for (final other in ['minimap', 'movement-stick', 'basic-attack']) {
+      final area = t.getRect(find.byKey(ValueKey(other)));
+      expect(t.getRect(hint).overlaps(area), isFalse);
+    }
+    await _tap(t, find.textContaining(pact.task));
+    expect(game.panels.last, 'map');
+    expect(sim.moving, isFalse);
+    await _tap(t, find.byTooltip('Quitar objetivo'));
+    expect(sim.outingHidden, isTrue);
+    expect(sim.pinnedVow, isNull);
+    expect(hint, findsNothing);
+  });
+
   testWidgets('Las pistas se pueden ocultar y retomar desde el diario', (
     t,
   ) async {

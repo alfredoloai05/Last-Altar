@@ -14,6 +14,7 @@ part 'discoveries.dart';
 part 'settlement.dart';
 part 'bond.dart';
 part 'omens.dart';
+part 'vow_trail.dart';
 part 'combat.dart';
 part 'enemies.dart';
 part 'explore.dart';

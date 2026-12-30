@@ -8,6 +8,7 @@ import 'field_lessons.dart';
 import 'first_night.dart';
 import 'kit.dart' show Rune;
 import 'relics.dart';
+import 'vow_actions.dart';
 
 const _night = Color(0xff101d35);
 const _gold = Color(0xfff4d58a);
@@ -187,6 +188,7 @@ class _JournalState extends State<Journal> {
                                     _index(1, 'scroll', 'Crónicas', narrow),
                                     _index(2, 'paw', 'Bestiario', narrow),
                                     _index(3, 'map', 'Guía', narrow),
+                                    _index(4, 'wreath', 'Objetivos', narrow),
                                     if (!narrow) ...[
                                       const Divider(
                                         indent: 12,
@@ -222,6 +224,7 @@ class _JournalState extends State<Journal> {
                                     1 => _history(),
                                     2 => Bestiary(seen: seen),
                                     3 => _outing(),
+                                    4 => _objectives(),
                                     _ => _present(current),
                                   },
                                 ),
@@ -253,7 +256,7 @@ class _JournalState extends State<Journal> {
         child: InkWell(
           onTap: () => setState(() => tab = index),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minHeight: 46),
             decoration: BoxDecoration(
               border: Border(
                 left: BorderSide(
@@ -286,6 +289,93 @@ class _JournalState extends State<Journal> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _objectives() {
+    final s = widget.sim;
+    final pin = s.pinnedVow;
+    final v = pin ?? s.suggestedVow;
+    final open = widget.open;
+    final paid = vows.where(s.fulfilled).length;
+    if (v == null) {
+      return Center(
+        child: Text('Completaste los $paid objetivos.', style: _title),
+      );
+    }
+    final (label, route) = s.vowAction(v);
+    return ListView(
+      key: const ValueKey('journal-objectives'),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      children: [
+        Row(
+          children: [
+            Sigil(v.icon, size: 46),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pin == null ? 'Sugerencia' : 'Objetivo fijado',
+                    style: _small.copyWith(color: _gold),
+                  ),
+                  Text(v.title, style: _title),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(s.vowCounter(v), style: _title),
+          ],
+        ),
+        const Divider(color: _line, height: 15),
+        Text(v.task, style: _prose.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          '${s.vowZone(v)}  ·  Recompensa ${s.vowPrize(v)}',
+          style: _prose.copyWith(color: _gold, fontSize: 14),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (open != null) ...[
+              Expanded(
+                child: Rune(
+                  'Ver objetivos',
+                  () => open('goals'),
+                  art: const Sigil('wreath', size: 22),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Rune(
+                pin == null ? 'Fijar objetivo' : 'Quitar',
+                () => setState(() => s.pinVow(pin == null ? v : null)),
+                icon: pin == null ? Icons.push_pin_outlined : Icons.push_pin,
+                lit: pin == null,
+              ),
+            ),
+            if (pin != null && open != null) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: Rune(
+                  label,
+                  route == 'play' ? _close : () => open(route),
+                  icon: Icons.chevron_right,
+                  lit: true,
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(v.hint, style: _prose),
+        const SizedBox(height: 8),
+        Text(
+          '$paid de ${vows.length} cobrados. Cambiar de objetivo conserva tu avance.',
+          style: _small,
+        ),
+      ],
     );
   }
 

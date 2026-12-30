@@ -79,8 +79,8 @@ const vows = [
   Vow(
     'pact',
     'Dos contra la noche',
-    'Gana la confianza de una criatura',
-    'Entrena o cuida a tu compañero hasta alcanzar vínculo 2.',
+    'Mejora el vínculo',
+    'Domestica una criatura en un santuario. Aliméntala o entrénala hasta alcanzar vínculo 2 con ella.',
     'paw',
     'dew',
     route: 'pets',
@@ -97,7 +97,7 @@ const vows = [
     'ruins',
     'Hasta el fondo',
     'Completa una mazmorra',
-    'Atraviesa sus tres salas. El tiempo del exterior queda en pausa mientras exploras.',
+    'Supera las tres salas y abre el cofre de la última. El tiempo exterior queda en pausa mientras exploras.',
     'chest',
     'void',
     route: 'map',
@@ -165,23 +165,71 @@ extension Omens on Simulation {
   }
 
   bool fulfilled(Vow v) => extra['vow:${v.id}'] == true;
-  bool earned(Vow v) =>
-      fulfilled(v) ||
-      switch (v.id) {
-        'outpost' => structures.any((s) => s.defensive),
-        'salve' => _count('distilled') > 0,
-        'fire' => day >= 2,
-        'rune' => _count('engraved') > 0,
-        'breaker' => _count('combos') > 0,
-        'seal' => sealsFound > 0,
-        'shelter' => residents.isNotEmpty,
-        'pact' => pets.any((p) => trust(p) >= 2),
-        'hunt' => bosses > 0,
-        'ruins' => _count('relics') > 0,
-        'blaze' => _count('blazingNights') > 0,
-        'olympus' => sealsFound == legends.length,
-        _ => false,
-      };
+  // Only the id is saved. Looking at another task must never start a new
+  // counter, grant an item or discard any of the player's achievements.
+  Vow? get pinnedVow {
+    final id = extra['pinnedVow'];
+    if (id is! String) return null;
+    for (final v in vows) {
+      if (v.id == id) return fulfilled(v) ? null : v;
+    }
+    return null;
+  }
+
+  bool pinVow(Vow? v) {
+    if (v == null) {
+      extra.remove('pinnedVow');
+    } else {
+      if (!vows.contains(v) || fulfilled(v)) return false;
+      extra['pinnedVow'] = v.id;
+    }
+    return true;
+  }
+
+  int vowTotal(Vow v) => switch (v.id) {
+    'olympus' => legends.length,
+    'pact' => 2,
+    'ruins' => 3,
+    _ => 1,
+  };
+
+  int vowProgress(Vow v) {
+    final total = vowTotal(v);
+    if (fulfilled(v)) return total;
+    switch (v.id) {
+      case 'olympus':
+        return sealsFound;
+      case 'pact':
+        // One creature needs bond 2. Two creatures with bond 1 do not count.
+        var best = 0;
+        for (final pet in units) {
+          if (!pet.friendly || pet.hp <= 0) continue;
+          best = math.max(best, trust(pet));
+          if (best >= total) return total;
+        }
+        return best;
+      case 'ruins':
+        // The third room is complete only after taking its relic.
+        if (_count('relics') > 0) return total;
+        return inDungeon ? (room - 1).clamp(0, total - 1) : 0;
+    }
+    final done = switch (v.id) {
+      'outpost' => structures.any((s) => s.defensive),
+      'salve' => _count('distilled') > 0,
+      'fire' => day >= 2,
+      'rune' => _count('engraved') > 0,
+      'breaker' => _count('combos') > 0,
+      'seal' => sealsFound > 0,
+      'shelter' => Settler.values.any(rescued),
+      'hunt' => bosses > 0,
+      'blaze' => _count('blazingNights') > 0,
+      _ => false,
+    };
+    return done ? 1 : 0;
+  }
+
+  bool earned(Vow v) => vowProgress(v) == vowTotal(v);
+
   Vow? get suggestedVow {
     final open = vows.where((v) => !fulfilled(v));
     return open.where(earned).firstOrNull ?? open.firstOrNull;
@@ -191,6 +239,7 @@ extension Omens on Simulation {
     if (_locked || !vows.contains(v) || fulfilled(v) || !earned(v))
       return false;
     extra['vow:${v.id}'] = true;
+    if (extra['pinnedVow'] == v.id) pinVow(null);
     if (ingredientNames.containsKey(v.reward)) {
       gainIngredient(v.reward, 1);
     } else {
