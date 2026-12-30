@@ -52,7 +52,11 @@ Para instalar la versión de prueba con firma de distribución, sigue la [guía 
 | lib/main.dart | Arranque, Riverpod, ciclo de vida, paso fijo y coordinación de pantallas |
 | test | Pruebas de reglas, guardado, presentación, renderizado y simulaciones |
 
-El trabajo se desarrolla en ramas hito/XX y se integra en desarrollo. La rama main se reserva para versiones estables. GitHub Actions ejecuta el análisis, las pruebas, la comprobación del 80 % de cobertura en juego y dominio y las compilaciones móviles. El flujo no publica en tiendas.
+## Próxima versión para TestFlight
+
+Trabajamos en `hito/03` con pruebas locales centradas en cada cambio. Los envíos a esta rama no inician las compilaciones móviles de GitHub Actions. Al cerrar la versión, validamos el conjunto de mejoras y esperamos la aprobación de Alfredo antes de integrarlo en `hito/02`. Alfredo inicia manualmente el build de Codemagic desde `hito/02` para TestFlight interno.
+
+La rama `main` se reserva para versiones estables. El flujo de GitHub Actions incluye análisis, pruebas, comprobación del 80 % de cobertura en juego y dominio y compilaciones móviles. El flujo no publica en tiendas.
 
 - [Estado y validación para lanzamiento](docs/estado.md)
 - [Arte, sonido y personalización](docs/recursos.md)

@@ -1,7 +1,7 @@
 name: LAST ALTAR
 on:
   push:
-    branches: ["hito/**"]
+    branches: ["hito/**", "!hito/03"]
     paths-ignore: ["docs/**", "README.md"]
   pull_request:
     branches: [main]
