@@ -23,3 +23,7 @@ Si aún faltan los perfiles de firma, puedes seleccionar **LAST ALTAR · Comprob
 La opción de exportación `testFlightInternalTestingOnly` limita el paquete a usuarios internos. Los indicadores `submit_to_testflight` y `submit_to_app_store` controlan el envío a revisión. Ambos quedan desactivados. Los pushes al repositorio no inician este flujo manual.
 
 [Configuración de Flutter en Codemagic](https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/) · [Firma iOS](https://docs.codemagic.io/yaml-code-signing/signing-ios/) · [Subida a App Store Connect](https://docs.codemagic.io/yaml-publishing/app-store-connect/) · [Grupos internos de Apple](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+
+## Preparación opcional del perfil
+
+El flujo manual **LAST ALTAR · Registrar identificador y perfil iOS** registra únicamente `club.lastaltar.lastAltar` si falta. Si ya existe un perfil App Store activo para ese identificador, lo conserva. Si falta y hay un único certificado Apple Distribution en la cuenta, crea el perfil con ese certificado. No genera ni revoca certificados. Si hay más de uno, elige el adecuado en Apple Developer y crea el perfil allí. Después, importa el perfil del juego en **Code signing identities** y crea la ficha en App Store Connect antes de ejecutar TestFlight.

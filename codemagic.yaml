@@ -62,3 +62,40 @@ workflows:
           set -eu
           flutter pub get --enforce-lockfile
           flutter build ios --release --no-codesign --no-pub
+
+  ios-registrar:
+    name: LAST ALTAR · Registrar identificador y perfil iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 10
+    inputs: *apple_inputs
+    integrations: *apple_connection
+    scripts:
+      - name: Preparar únicamente la firma de club.lastaltar.lastAltar
+        script: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+
+          bundle = "club.lastaltar.lastAltar"
+
+          def apple(*args):
+              output = subprocess.check_output(["app-store-connect", *args, "--json"])
+              return json.loads(output)
+
+          matches = apple("bundle-ids", "list", "--bundle-id-identifier", bundle, "--strict-match-identifier")
+          if not matches:
+              matches = [apple("bundle-ids", "create", bundle, "--name", "LAST ALTAR", "--platform", "IOS")]
+          if len(matches) != 1 or matches[0]["attributes"]["identifier"] != bundle:
+              raise SystemExit("El identificador recibido no corresponde a LAST ALTAR.")
+          bundle_id = matches[0]["id"]
+          print(f"Identificador confirmado: {bundle}", flush=True)
+          profiles = apple("bundle-ids", "profiles", "--bundle-ids", bundle_id, "--type", "IOS_APP_STORE", "--state", "ACTIVE")
+          if profiles:
+              print("LAST ALTAR ya tiene un perfil App Store activo.")
+          else:
+              certs = apple("certificates", "list", "--type", "DISTRIBUTION")
+              if len(certs) != 1:
+                  raise SystemExit("Selecciona el certificado Apple Distribution en el portal de Apple y crea el perfil manualmente.")
+              apple("profiles", "create", bundle_id, "--type", "IOS_APP_STORE", "--certificate-ids", certs[0]["id"], "--name", "LAST ALTAR App Store")
+              print("Perfil LAST ALTAR App Store creado.")
+          PY
