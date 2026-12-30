@@ -27,3 +27,7 @@ La opción de exportación `testFlightInternalTestingOnly` limita el paquete a u
 ## Preparación opcional del perfil
 
 El flujo manual **LAST ALTAR · Registrar identificador y perfil iOS** registra únicamente `club.lastaltar.lastAltar` si falta. Si ya existe un perfil App Store activo para ese identificador, lo conserva. Si falta y hay un único certificado Apple Distribution en la cuenta, crea el perfil con ese certificado. No genera ni revoca certificados. Si hay más de uno, elige el adecuado en Apple Developer y crea el perfil allí. Después, importa el perfil del juego en **Code signing identities** y crea la ficha en App Store Connect antes de ejecutar TestFlight.
+
+## Consultar una subida
+
+El flujo manual **LAST ALTAR · Consultar TestFlight** usa la misma integración de Apple. Muestra el estado de procesamiento y de pruebas internas de la última compilación iOS. Solo consulta App Store Connect. No compila el juego, sube archivos ni envía invitaciones.

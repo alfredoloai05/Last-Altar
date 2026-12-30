@@ -99,3 +99,47 @@ workflows:
               apple("profiles", "create", bundle_id, "--type", "IOS_APP_STORE", "--certificate-ids", certs[0]["id"], "--name", "LAST ALTAR App Store")
               print("Perfil LAST ALTAR App Store creado.")
           PY
+
+  ios-estado:
+    name: LAST ALTAR · Consultar TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 8
+    inputs: *apple_inputs
+    integrations: *apple_connection
+    scripts:
+      - name: Consultar el estado de la última compilación de iOS
+        script: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          import time
+
+          def apple(*args):
+              return json.loads(subprocess.check_output(["app-store-connect", *args, "--json"]))
+
+          bundle = "club.lastaltar.lastAltar"
+          apps = apple("apps", "list", "--bundle-id-identifier", bundle, "--strict-match-identifier")
+          if len(apps) != 1 or apps[0]["attributes"]["bundleId"] != bundle:
+              raise SystemExit("No se encontró la ficha de LAST ALTAR.")
+          app_id = apps[0]["id"]
+          print(f"LAST ALTAR · Apple ID {app_id}", flush=True)
+          for attempt in range(8):
+              builds = apple("apps", "builds", app_id, "--platform", "IOS")
+              if builds:
+                  build = max(builds, key=lambda b: b["attributes"]["uploadedDate"])
+                  info = build["attributes"]
+                  state = info["processingState"]
+                  print(f"Compilación {info['version']} · Apple {state} · {info.get('buildAudienceType')}", flush=True)
+                  if state == "VALID":
+                      details = apple("builds", "beta-details", build["id"])["attributes"]
+                      internal = details["internalBuildState"]
+                      print(f"TestFlight interno: {internal}", flush=True)
+                      if internal != "PROCESSING":
+                          break
+                  elif state != "PROCESSING":
+                      break
+              if attempt < 7:
+                  time.sleep(12)
+          if not builds:
+              print("Apple aún no devuelve compilaciones de iOS.")
+          PY
