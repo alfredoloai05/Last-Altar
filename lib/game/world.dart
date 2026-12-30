@@ -26,7 +26,7 @@ const specialties = <String, RegionYield>{
 
 class World {
   static const side = 32;
-  static const latest = 3;
+  static const latest = 4;
   final int seed;
   final int revision;
   final _chunks = LinkedHashMap<Cell, List<Tile>>();
@@ -55,6 +55,17 @@ class World {
     final base = _baseTile(x, y);
     if (revision < 3) return base;
     final ring = math.max(x.abs(), y.abs());
+    if (revision >= 4 && ring >= 22 && ring <= 46) {
+      final p = quarry;
+      if (p == (x, y)) return (land: 'marble', feature: 'stone');
+      if (p != null &&
+          dist2(x, y, p.$1, p.$2) <= 4 + hashCell(x, y, seed + 941) % 5 &&
+          base.feature.isEmpty &&
+          specialties.containsKey(base.land) &&
+          !_sites.containsKey((x, y))) {
+        return (land: 'marble', feature: '');
+      }
+    }
     if (ring < 15 || ring > 19) return base;
     if (ashVeins.contains((x, y))) return (land: 'ash', feature: 'iron');
     if (base.feature.isNotEmpty ||
@@ -91,6 +102,69 @@ class World {
   late final List<Cell> ashVeins = revision < 3
       ? const []
       : List<Cell>.unmodifiable(_ashSeam());
+
+  // The quarry is a stone deposit with a unique identity. Only its stone
+  // regrows. Older campaigns never acquire a new obstacle or a new objective.
+  late final Cell? quarry = revision < 4 ? null : _quarry();
+
+  Cell? _quarry() {
+    bool walkable(Cell c) {
+      final t = _baseTile(c.$1, c.$2);
+      return c != (0, 0) && t.land != 'rock' && t.land != 'water';
+    }
+
+    bool available(Cell c) {
+      final (x, y) = c;
+      final ring = math.max(x.abs(), y.abs());
+      if (ring < 24 || ring > 44 || _sites.containsKey(c)) return false;
+      final t = _baseTile(x, y);
+      if (!specialties.containsKey(t.land)) return false;
+      if (t.feature == 'stone') return true;
+      return t.feature.isEmpty &&
+          hashCell(x, y, seed + 817) % 163 != 0 &&
+          _baseTile(x - 1, y).land != 'water' &&
+          _baseTile(x + 1, y).land != 'water';
+    }
+
+    // Prefer a natural outcrop at least three scouting trips from home.
+    // Project into several sectors before trying a shorter expedition.
+    const start = (1, 1);
+    final heading = hashCell(5, 2, seed + 941) % 360;
+    for (final radius in [41, 35, 28]) {
+      for (int i = 0; i < 8; i++) {
+        final a = (heading + i * 135) * math.pi / 180;
+        final x = (math.cos(a) * radius).round();
+        final y = (math.sin(a) * radius).round();
+        Cell? best;
+        int score = -1;
+        for (int dx = -2; dx <= 2; dx++) {
+          for (int dy = -2; dy <= 2; dy++) {
+            final c = (x + dx, y + dy);
+            if (!available(c)) continue;
+            final t = _baseTile(c.$1, c.$2);
+            final priority =
+                (t.land == 'marble' ? 20 : 0) +
+                (t.feature == 'stone' ? 10 : 0) +
+                8 -
+                dx * dx -
+                dy * dy;
+            if (priority > score) {
+              best = c;
+              score = priority;
+            }
+          }
+        }
+        if (best != null &&
+            findPath(start, best, (c) => !walkable(c)).isNotEmpty) {
+          return best;
+        }
+      }
+    }
+    // A narrow island can make the sampled headings miss the only exit.
+    // Search its connected component before deciding whether to offer it.
+    final fallback = nearestPath(start, walkable, available, budget: 4200);
+    return fallback.isEmpty ? null : fallback.last;
+  }
 
   List<Cell> _ashSeam() {
     final forge = _sites.entries.firstWhere((e) => e.value == 'hephaestus').key;

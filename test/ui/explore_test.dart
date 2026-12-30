@@ -153,10 +153,10 @@ void main() {
     saved.recruit('wolf');
     final reserve = saved.pets.last;
     expect(reserve.active, isFalse);
-    expect(saved.assign(reserve, 'Atacar'), isFalse);
-    expect(saved.assign(pet, 'Guarnición'), isTrue);
     expect(saved.assign(reserve, 'Atacar'), isTrue);
-    expect(saved.pets.where((p) => p.active), hasLength(3));
+    expect(pet.active, isFalse);
+    expect(pet.order, 'Defender');
+    expect(saved.pets.where((p) => p.active), hasLength(2));
     final restored = Simulation.fromJson(saved.toJson());
     expect(restored.pets.last.order, 'Atacar');
     expect(restored.pets.first.active, isFalse);

@@ -49,7 +49,7 @@ class Slots extends StatelessWidget {
       ),
     ),
     footer: const Text(
-      'Si cae el altar, tu mundo desaparece. Conservas tus estadísticas y tu bestiario.',
+      'Si cae el altar, tu mundo desaparece. El Legado conserva la crónica, las estadísticas y el bestiario.',
       style: small,
       textAlign: TextAlign.center,
     ),
@@ -358,7 +358,8 @@ class _ForgeHeroState extends State<ForgeHero> {
 }
 
 class Legacy extends StatelessWidget {
-  const Legacy(this.stats, this.close, {super.key});
+  const Legacy(this.stats, this.close, {super.key, this.onChronicles});
+  final VoidCallback? onChronicles;
   final Data stats;
   final VoidCallback close;
   @override
@@ -437,6 +438,14 @@ class Legacy extends StatelessWidget {
           ],
         ),
       ),
+      footer: onChronicles == null
+          ? null
+          : Rune(
+              'Crónicas de campaña',
+              onChronicles,
+              art: const Sigil('scroll', size: 26),
+              lit: true,
+            ),
     );
   }
 }

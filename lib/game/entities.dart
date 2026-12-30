@@ -3,6 +3,8 @@ typedef Data = Map<String, dynamic>;
 /// One bond per individual, including when two companions share a species.
 /// No ledger survives the death of a companion.
 class Bond {
+  // Stable within one campaign, even when two animals have the same name.
+  int id = 0;
   String name = '';
   int trust = 0, lastCare = 0, lastTraining = 0;
   bool armor = false, charm = false;
@@ -11,7 +13,8 @@ class Bond {
   Bond();
 
   Bond.fromJson(Data data)
-    : name = data['name'],
+    : id = data['id'] ?? 0,
+      name = data['name'],
       trust = data['trust'],
       lastCare = data['care'],
       lastTraining = data['trained'],
@@ -20,6 +23,7 @@ class Bond {
       cooldown = (data['cooldown'] as num).toDouble();
 
   Data toJson() => {
+    'id': id,
     'name': name,
     'trust': trust,
     'care': lastCare,
@@ -161,6 +165,8 @@ class Structure {
   String type, blessing = '';
   // Keeping the post on the building releases its worker on destruction.
   String? worker;
+  // Last real delivery, including partial harvests when the pantry fills.
+  ({int amount, int day})? lastBatch;
   final int x, y;
   int level = 1;
   double hp, maxHp, cd = 0, wear = 0;
@@ -189,6 +195,7 @@ class Structure {
     'cd': cd,
     'blessing': blessing,
     if (worker != null) 'worker': worker,
+    if (lastBatch case final batch?) 'batch': [batch.amount, batch.day],
     'wear': wear,
   };
   factory Structure.fromJson(Data j) =>
@@ -198,6 +205,10 @@ class Structure {
         ..cd = j['cd']
         ..blessing = j['blessing']
         ..worker = j['worker']
+        ..lastBatch = switch (j['batch']) {
+          [int amount, int day] => (amount: amount, day: day),
+          _ => null,
+        }
         ..wear = j['wear'];
 }
 

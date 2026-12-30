@@ -43,11 +43,13 @@ class _SanctumState extends State<Sanctum> {
   late String tab = switch (widget.start) {
     'nectar' => 'alchemy',
     'anvil' => 'runes',
+    'marble' => 'goals',
     _ => widget.start,
   };
   late int index = switch (widget.start) {
     'nectar' => nectarSlot,
     'anvil' => _anvilSlot,
+    'marble' => goals.contains(marbleVow) ? goals.indexOf(marbleVow) : 0,
     _ => _initial(),
   };
   int get _anvilSlot =>
@@ -61,6 +63,9 @@ class _SanctumState extends State<Sanctum> {
     // Keep the first expedition beside the introductory crafting task.
     if (rest.remove(hephaestusVow)) {
       rest.insert(rest.indexWhere((v) => v.id == 'salve') + 1, hephaestusVow);
+    }
+    if (rest.remove(marbleVow)) {
+      rest.insert(rest.indexOf(hephaestusVow) + 1, marbleVow);
     }
     rest.remove(pinned);
     return [
@@ -651,6 +656,7 @@ class _SanctumState extends State<Sanctum> {
     final done = s.fulfilled(v), ready = s.earned(v);
     final pinned = s.pinnedVow == v;
     final (label, route) = s.vowAction(v);
+    if (v == marbleVow) return _marbleGoal(done, pinned);
     return _card(
       kind: done
           ? 'Completado'
@@ -718,6 +724,106 @@ class _SanctumState extends State<Sanctum> {
             route == 'play' ? widget.close : () => _travel(route),
             emphasis: true,
           ),
+      ],
+    );
+  }
+
+  Widget _marbleGoal(bool done, bool pinned) {
+    final count = s.marbleVeins.length;
+    final atAltar = s.canOfferMarble;
+    return _card(
+      kind: done
+          ? 'Reliquia entregada'
+          : pinned
+          ? 'Objetivo fijado'
+          : 'Reliquia única',
+      body: done
+          ? (count == 1 ? 'Una veta marcada' : '$count vetas marcadas')
+          : s.vowHeading(marbleVow),
+      details: [
+        for (final (icon, label, completed) in [
+          (
+            'tools',
+            s.marbleCarried || done
+                ? 'Ojo de Mármol recuperado'
+                : s.quarryKnown
+                ? 'Cantera localizada · Extrae la piedra'
+                : 'Localiza la cantera de Mármol',
+            s.marbleCarried || done,
+          ),
+          (
+            'altar',
+            done
+                ? 'El Ojo descansa en el altar'
+                : 'Entrega la reliquia en el altar',
+            done,
+          ),
+        ])
+          Row(
+            children: [
+              Sigil(icon, size: 28),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  label,
+                  style: hudLetter(14, completed ? hudCyan : hudCream, true),
+                ),
+              ),
+              if (completed)
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 17,
+                  color: hudCyan,
+                ),
+            ],
+          ),
+        _note(
+          done
+              ? 'El mapa señala las vetas. Explora la zona para abrirte camino hasta ellas.'
+              : 'El Ojo revela hasta cuatro vetas de hierro o cristal cerca del altar. Solo puedes ofrecerlo una vez.',
+          hudGold,
+        ),
+      ],
+      actions: [
+        if (!done)
+          HudAction(
+            pinned
+                ? 'Quitar'
+                : s.pinnedVow == null
+                ? 'Fijar objetivo'
+                : 'Fijar este',
+            pinned ? Icons.push_pin : Icons.push_pin_outlined,
+            () => setState(() {
+              s.pinVow(pinned ? null : marbleVow);
+              success = null;
+            }),
+            selected: pinned,
+          ),
+        if (done)
+          HudAction(
+            'Ver vetas',
+            Icons.map_outlined,
+            s.inDungeon ? null : () => widget.open('survey'),
+            emphasis: !s.inDungeon,
+          )
+        else if (atAltar)
+          HudAction('Entregar el Ojo', Icons.auto_awesome, () {
+            if (s.offerMarble()) {
+              widget.onSuccess?.call();
+              setState(() => success = null);
+            } else {
+              setState(() => success = s.message);
+            }
+          }, emphasis: true)
+        else if (pinned && !s.inDungeon)
+          HudAction(
+            'Ver ruta',
+            Icons.map_outlined,
+            () => widget.open('map'),
+            emphasis: true,
+          )
+        else
+          HudAction('Volver al juego', Icons.chevron_right, widget.close),
       ],
     );
   }

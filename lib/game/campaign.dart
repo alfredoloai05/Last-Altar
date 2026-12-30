@@ -135,6 +135,7 @@ extension Campaign on Simulation {
               : '$name · rango ${_power(name)}';
       case 'death':
         if (index == 0 && sacrificeSkill()) {
+          extra.remove('heroFall');
           _invulnerable = 2;
           hp = maxHp * .4;
           message = 'Una habilidad por tu vida.';
@@ -317,6 +318,13 @@ extension Campaign on Simulation {
     night = false;
     _flameDawn();
     day++;
+    if (nightsSurvived == 1 || nightsSurvived % 25 == 0) {
+      recordMilestone(
+        nightsSurvived == 1
+            ? 'Sobreviviste a tu primera noche.'
+            : 'Resististe $nightsSurvived noches.',
+      );
+    }
     _villageDawn();
     if (day == 2) _planDawnTrip();
     if (mastered('Domador')) {

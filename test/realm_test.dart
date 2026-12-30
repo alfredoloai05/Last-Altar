@@ -22,6 +22,12 @@ Future<void> pumpUntil(WidgetTester t, Finder findIt) async {
 // Keep widget tests on the Flutter test clock. Database tests exercise the
 // same serialization contract against SQLite and compressed world files.
 class _Memory extends Fake implements Archive {
+  final records = <String, RunChronicle>{};
+  @override
+  Future<List<RunChronicle>> chronicles({
+    int offset = 0,
+    int limit = 20,
+  }) async => records.values.skip(offset).take(limit).toList();
   @override
   final slots = <int, Data>{};
   @override
@@ -31,6 +37,7 @@ class _Memory extends Fake implements Archive {
   @override
   Future<void> save(int slot, Simulation s) async {
     if (s.over) {
+      records[s.extra['runId'] ?? identityHashCode(s).toString()] = s.chronicle;
       slots.remove(slot);
     } else {
       slots[slot] = s.toJson();
@@ -42,6 +49,73 @@ class _Memory extends Fake implements Archive {
 }
 
 void main() {
+  for (final size in [const Size(568, 320), const Size(852, 393)]) {
+    testWidgets('Caída, legado y segunda oportunidad en ${size.width}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      if (size.width > 800) {
+        t.view.padding = const FakeViewPadding(left: 50, right: 50, bottom: 19);
+      }
+      addTearDown(t.view.reset);
+      final a = _Memory();
+      final old = Simulation(seed: 405, difficulty: 'Héroe')
+        ..extra['name'] = 'Nerea'
+        ..day = 5
+        ..kills = 22
+        ..x = 6
+        ..y = 6
+        ..night = true
+        ..altarHp = 1
+        ..units.add(Unit('ram', 1, 0, 200));
+      await a.save(1, old);
+      await a.save(2, Simulation(seed: 311, difficulty: 'Caos'));
+      // Leave the endangered campaign as the latest one.
+      a.slots[1]!['savedAt'] = 900;
+      await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: Realm(a, audio: false))),
+      );
+      Future<void> tap(String label) async {
+        await t.tap(find.text(label).first);
+        await t.pump(const Duration(milliseconds: 60));
+      }
+
+      await tap('Continuar');
+      await pumpUntil(t, find.text('El altar ha caído'));
+      expect(a.slots.keys, [2]);
+      expect(a.records.values.single.lastAttack, 'Demoledor');
+      await tap('Hitos y cifras');
+      expect(find.text('Bajas  22'), findsOneWidget);
+      await tap('Ficha');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.tap(find.byTooltip('Cerrar ficha'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      await tap('Volver al menú');
+      await pumpUntil(t, find.text('Legado'));
+      await tap('Legado');
+      await tap('Crónicas de campaña');
+      await pumpUntil(t, find.textContaining('Semilla 405'));
+      await t.tap(find.textContaining('Semilla 405').first);
+      await t.pump();
+      expect(find.text('Crónica del último altar'), findsOneWidget);
+      await tap('Repetir semilla');
+      await pumpUntil(t, find.byType(Journal));
+      final restarted = t.widget<GameHud>(find.byType(GameHud)).sim;
+      expect(restarted.seed, old.seed);
+      expect(restarted.level, 1);
+      expect(restarted.kills, 0);
+      expect(restarted.day, 1);
+      expect(restarted.extra['name'], 'Nerea');
+      expect(restarted.extra['bag'], hasLength(1));
+      expect(a.records, hasLength(1));
+      expect((await a.load(2)).seed, 311);
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'Del santuario, aldea y menú a la sección correcta sin dar rodeos',
     (t) async {

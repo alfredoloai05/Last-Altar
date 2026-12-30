@@ -322,7 +322,9 @@ extension Exploration on Simulation {
             };
             _harvest = math.max(.12, base / (1 + _mod('tools') * .35));
             shots.add(Shot.fromHero('hit', x, y, x, y, _harvest));
-            message = 'Recogiendo · ${_labels[node]}';
+            message = isQuarry(c.$1, c.$2)
+                ? 'Extrayendo el Ojo de Mármol'
+                : 'Recogiendo · ${_labels[node]}';
           } else {
             _halt();
             _interact(c);
@@ -480,6 +482,10 @@ extension Exploration on Simulation {
         if (bonus) 'Cristal +1',
         if (ingredient != null) ingredient,
       ];
+      if (kind == 'stone' && isQuarry(c.$1, c.$2)) {
+        extra['marbleEye'] = true;
+        gifts.insert(0, 'Ojo de Mármol · Llévalo al altar');
+      }
       if (kind == 'iron' &&
           terrain(c.$1, c.$2) == 'ash' &&
           hasAshQuest &&
@@ -602,7 +608,7 @@ extension Exploration on Simulation {
 
   bool recruit(String type) {
     if (_locked || inDungeon || !companionSpecies.contains(type)) return false;
-    final active = pets.where((p) => p.active).length < 3;
+    final active = escort(CompanionSlot.of(type)) == null;
     final life = switch (type) {
       'lion' => 160,
       'cerberus' => 185,
@@ -618,10 +624,13 @@ extension Exploration on Simulation {
             friendly: true,
           )
           ..active = active
-          ..bond = Bond()
+          ..bond = (Bond()..id = _nextCompanionId())
           ..order = active ? 'Seguir' : 'Defender';
     units.add(pet);
-    message = '${pet.title} se une a tu causa.';
+    recordMilestone('${pet.title} se unió al refugio.');
+    message = active
+        ? '${pet.title} te acompaña · ${pet.slot.label}'
+        : '${pet.title} se une a la guarnición.';
     return true;
   }
 

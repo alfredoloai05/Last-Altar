@@ -14,6 +14,8 @@ class _CompanionsState extends State<_Companions> {
   Unit? selected;
   String note = '';
   bool bonding = false;
+  late bool visiting =
+      sim.shrines > 0 && !sim.inDungeon && sim.extra['companionChange'] == null;
 
   Future<void> _name(Unit pet) async {
     var value = pet.bond?.name ?? '';
@@ -59,7 +61,11 @@ class _CompanionsState extends State<_Companions> {
   Widget build(BuildContext context) {
     final pets = sim.pets;
     final count = pets.where((p) => p.active).length;
-    final pet = pets.contains(selected) ? selected : pets.firstOrNull;
+    final pet = pets.contains(selected)
+        ? selected
+        : pets.where((p) => p.active).firstOrNull ?? pets.firstOrNull;
+    final guards = sim.garrison.toList();
+    final hasGroup = pet != null || guards.isNotEmpty;
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxWidth < 730 || box.maxHeight < 305;
@@ -83,57 +89,16 @@ class _CompanionsState extends State<_Companions> {
               flex: 37,
               child: HudTablet(
                 padding: EdgeInsets.all(compact ? 8 : 13),
-                SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (bonding && pet != null)
-                        ..._gift(pet, compact)
-                      else ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _title(
-                                'temple',
-                                'Santuarios',
-                                '${sim.shrines}',
-                              ),
-                            ),
-                            if (ride != null) ride,
-                          ],
+                bonding && pet != null
+                    ? SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _gift(pet, compact),
                         ),
-                        const SizedBox(height: 4),
-                        if (sim.inDungeon)
-                          Text(
-                            'Regresa al exterior para domesticar o cambiar la guarnición.',
-                            style: hudLetter(14),
-                          )
-                        else if (sim.shrines == 0) ...[
-                          Center(child: Sigil('paw', size: compact ? 40 : 72)),
-                          Text(
-                            _canVisitShrine
-                                ? 'Cada santuario permite un vínculo y se renueva en cuatro días.'
-                                : 'Explora el terreno en busca de huellas. Los santuarios se renuevan en cuatro días.',
-                            style: hudLetter(compact ? 13 : 15, hudMuted),
-                            textAlign: TextAlign.center,
-                          ),
-                          if (_canVisitShrine) ...[
-                            const SizedBox(height: 5),
-                            HudAction(
-                              'Ir al santuario',
-                              Icons.near_me_outlined,
-                              () {
-                                if (sim.visit('shrine')) widget.close();
-                              },
-                              emphasis: true,
-                            ),
-                          ],
-                        ] else
-                          ..._encounter(compact),
-                      ],
-                    ],
-                  ),
-                ),
+                      )
+                    : !hasGroup || visiting
+                    ? _shrine(compact, ride, hasGroup)
+                    : _group(compact, ride, guards, pet),
               ),
             ),
             SizedBox(width: compact ? 9 : 16),
@@ -148,11 +113,7 @@ class _CompanionsState extends State<_Companions> {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: _title(
-                            'paw',
-                            compact ? 'Grupo' : 'Grupo activo',
-                            '$count / 3',
-                          ),
+                          child: _title('paw', 'Contigo', '$count / 2'),
                         ),
                       ),
                       if (pet != null)
@@ -191,7 +152,7 @@ class _CompanionsState extends State<_Companions> {
                     ),
                   const SizedBox(height: 4),
                   Expanded(
-                    child: pet == null ? _empty() : _roster(pets, pet, compact),
+                    child: pet == null ? _empty() : _roster(pet, compact),
                   ),
                 ],
               ),
@@ -232,6 +193,161 @@ class _CompanionsState extends State<_Companions> {
     child: petPortrait(kind, wild ? 0 : sim.affinity),
   );
 
+  Widget _shrine(
+    bool compact,
+    Widget? ride,
+    bool hasGroup,
+  ) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: hasGroup
+                  ? HudAction(
+                      'Ver grupo',
+                      Icons.pets,
+                      () => setState(() {
+                        visiting = false;
+                        note = '';
+                      }),
+                    )
+                  : _title('temple', 'Santuarios', '${sim.shrines}'),
+            ),
+            if (ride != null) ride,
+          ],
+        ),
+        const SizedBox(height: 4),
+        if (sim.inDungeon)
+          Text(
+            'Regresa al exterior para buscar un santuario.',
+            style: hudLetter(14),
+          )
+        else if (sim.shrines > 0)
+          ..._encounter(compact)
+        else ...[
+          Center(child: Sigil('paw', size: compact ? 40 : 72)),
+          Text(
+            _canVisitShrine
+                ? 'Cada santuario permite un vínculo y se renueva en cuatro días.'
+                : 'Busca huellas al explorar. Los santuarios se renuevan en cuatro días.',
+            style: hudLetter(compact ? 13 : 15, hudMuted),
+            textAlign: TextAlign.center,
+          ),
+          if (_canVisitShrine) _visit(),
+        ],
+      ],
+    ),
+  );
+
+  Widget _visit() => HudAction('Ir al santuario', Icons.near_me_outlined, () {
+    if (sim.visit('shrine')) widget.close();
+  }, emphasis: true);
+
+  Widget _group(bool compact, Widget? ride, List<Unit> guards, Unit? pet) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!sim.inDungeon &&
+              (sim.shrines > 0 || _canVisitShrine || ride != null))
+            Row(
+              children: [
+                Expanded(
+                  child: sim.shrines > 0
+                      ? HudAction(
+                          'Santuario · ${sim.shrines}',
+                          Icons.temple_buddhist,
+                          () => setState(() {
+                            visiting = true;
+                            note = '';
+                          }),
+                          emphasis: true,
+                        )
+                      : _canVisitShrine
+                      ? _visit()
+                      : Text('Montura', style: hudLetter(13, hudMuted)),
+                ),
+                if (ride != null) ride,
+              ],
+            ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                for (final slot in CompanionSlot.values)
+                  _member(sim.escort(slot), pet, slot.label, compact),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 5, 0, 2),
+                  child: Text(
+                    'Guarnición · ${guards.length}',
+                    style: hudLetter(13, hudGold, true),
+                  ),
+                ),
+                if (guards.isEmpty || sim.inDungeon)
+                  Text(
+                    sim.inDungeon
+                        ? 'El exterior está en pausa.'
+                        : 'Las reservas defienden el altar.',
+                    style: hudLetter(12, hudMuted),
+                  ),
+                for (final guard in guards)
+                  _member(guard, pet, guard.slot.label, compact),
+              ],
+            ),
+          ),
+        ],
+      );
+
+  Widget _member(Unit? member, Unit? selectedPet, String place, bool compact) {
+    final current = member != null && selectedPet == member;
+    final ready = member != null && (!sim.inDungeon || member.active);
+    return HudAction(
+      '$place · ${member?.title ?? 'Libre'}',
+      Icons.pets,
+      ready
+          ? () => setState(() {
+              selected = member;
+              note = '';
+            })
+          : null,
+      height: compact ? 47 : 57,
+      selected: current,
+      content: Row(
+        children: [
+          if (member != null)
+            _portrait(member.type, compact ? 36 : 43)
+          else
+            SizedBox.square(
+              dimension: compact ? 36 : 43,
+              child: Icon(
+                place == CompanionSlot.air.label ? Icons.air : Icons.pets,
+                color: hudMuted,
+                size: 18,
+              ),
+            ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(place, style: hudLetter(11, current ? hudGold : hudMuted)),
+                Text(
+                  member?.title ?? 'Libre',
+                  style: hudLetter(13, current ? hudGold : hudCream, true),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (member != null && !member.active) const Sigil('shield', size: 19),
+        ],
+      ),
+    );
+  }
+
   Widget _empty() => Center(
     child: SingleChildScrollView(
       child: Column(
@@ -247,13 +363,17 @@ class _CompanionsState extends State<_Companions> {
             ),
           ),
           Text(
-            'Aún no te acompaña ninguna criatura.',
+            sim.inDungeon
+                ? 'Has entrado sin compañía.'
+                : 'Una plaza de tierra y otra de aire.',
             style: hudLetter(15, hudCream, true),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 4),
           Text(
-            'Gana su confianza y ofrece un tributo en el santuario.',
+            sim.inDungeon
+                ? 'Elige tu pareja al volver al exterior.'
+                : 'Rescata o desafía a una criatura. Ofrece el tributo y elige su nombre y sus órdenes.',
             style: hudLetter(13, hudMuted),
             textAlign: TextAlign.center,
           ),
@@ -275,7 +395,7 @@ class _CompanionsState extends State<_Companions> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  Unit.names[kind]!,
+                  '${Unit.names[kind]} · ${CompanionSlot.of(kind).label}',
                   style: hudLetter(compact ? 15 : 18, hudCream, true),
                 ),
                 Text(
@@ -315,9 +435,16 @@ class _CompanionsState extends State<_Companions> {
           () => _act(() {
             if (!sim.tame()) return false;
             selected = sim.pets.last;
+            visiting = false;
             return true;
           }, 'Te faltan materiales para la ofrenda.'),
           emphasis: true,
+        ),
+        Text(
+          sim.escort(CompanionSlot.of(kind)) == null
+              ? 'Al unirse te seguirá. Pulsa Poner nombre para darle un apodo.'
+              : 'Su plaza ya está ocupada. Defenderá el altar hasta que elijas el relevo.',
+          style: hudLetter(12, hudMuted),
         ),
       ] else ...[
         Text(
@@ -338,60 +465,63 @@ class _CompanionsState extends State<_Companions> {
     ];
   }
 
-  Widget _roster(List<Unit> pets, Unit pet, bool compact) {
-    final status = pet.active ? pet.order : 'Guarnición';
-    final orders = {
+  String _orderTip(Unit pet) {
+    final range = sim
+        .companionRange(pet)
+        .toString()
+        .replaceFirst(RegExp(r'\.0$'), '')
+        .replaceAll('.', ',');
+    return switch (pet.order) {
+      'Atacar' =>
+        'Busca rivales a $range casillas. Pulsa Seguir para cancelar.',
+      'Defender' =>
+        sim.inDungeon
+            ? 'Te protege a $range casillas en la sala. Pulsa Seguir para cancelar.'
+            : 'Vigila hasta $range casillas desde su puesto en el altar. Pulsa Seguir para llamarlo.',
+      'Permanecer' =>
+        'Mantiene su posición y ataca a $range casillas. Pulsa Seguir para llamarlo.',
+      _ =>
+        'Te acompaña y busca amenazas a $range casillas. Elige otra orden para cambiar su conducta.',
+    };
+  }
+
+  Widget _roster(Unit pet, bool compact) {
+    final previous = sim.escort(pet.slot);
+    final change = sim.extra['companionChange'] as String?;
+    final named = pet.bond?.name.isNotEmpty == true;
+    const orders = {
       'Seguir': 'paw',
       'Atacar': 'helmet',
       'Defender': 'shield',
       'Permanecer': 'tower',
-      if (!sim.inDungeon) 'Guarnición': 'altar',
     };
+    void order(String value) => _act(() {
+      if (!sim.assign(pet, value)) return false;
+      // Keep the same target even when it was selected by default.
+      selected = pet;
+      return true;
+    }, 'Orden no disponible en este momento.');
     return SingleChildScrollView(
-      key: ValueKey(bonding),
+      key: ValueKey((pet, bonding)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (pets.length > 1)
-            SizedBox(
-              height: compact ? 47 : 68,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: pets.length,
-                itemBuilder: (_, i) {
-                  final member = pets[i];
-                  final side = compact ? 43.0 : 62.0;
-                  final order = member.active ? member.order : 'Guarnición';
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 5, bottom: 4),
-                    child: HudAction.illustrated(
-                      '${member.title} · $order',
-                      Stack(
-                        children: [
-                          SizedBox.square(
-                            dimension: compact ? side : side - 8,
-                            child: petPortrait(member.type, sim.affinity),
-                          ),
-                          if (!member.active)
-                            const Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Sigil('shield', size: 19),
-                            ),
-                        ],
-                      ),
-                      () => setState(() {
-                        selected = member;
-                        note = '';
-                      }),
-                      height: side,
-                      tooltip: compact,
-                      selected: member == pet,
-                      emphasis: member == pet,
-                    ),
-                  );
-                },
-              ),
+          if (change != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(change, style: hudLetter(13, hudGold, true)),
+                ),
+                HudAction(
+                  'Entendido',
+                  Icons.check,
+                  () => setState(() {
+                    sim.extra.remove('companionChange');
+                    if (sim.message == change) sim.dismissNotice();
+                  }),
+                  tooltip: true,
+                ),
+              ],
             ),
           if (bonding)
             ..._training(pet)
@@ -400,7 +530,7 @@ class _CompanionsState extends State<_Companions> {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
               Row(
                 children: [
-                  _portrait(pet.type, compact ? 66 : 136),
+                  _portrait(pet.type, compact ? 68 : 96),
                   const SizedBox(width: 5),
                   Expanded(
                     child: Column(
@@ -412,9 +542,12 @@ class _CompanionsState extends State<_Companions> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        Text(status, style: hudLetter(13, hudGold, true)),
-                        const SizedBox(height: 6),
-                        HudMeter(pet.hp, pet.maxHp, hudCyan, height: 8),
+                        Text(
+                          '${pet.slot.label} · ${pet.active ? pet.order : 'Defiende el altar'}',
+                          style: hudLetter(13, hudGold, true),
+                        ),
+                        const SizedBox(height: 5),
+                        HudMeter(pet.hp, pet.maxHp, hudCyan, height: 7),
                         const SizedBox(height: 3),
                         Text(
                           '${pet.hp.ceil()} / ${pet.maxHp.ceil()} de vida',
@@ -423,50 +556,70 @@ class _CompanionsState extends State<_Companions> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 3),
+                  HudAction(
+                    'Cambiar nombre',
+                    Icons.edit,
+                    () => _name(pet),
+                    tooltip: true,
+                  ),
                   HudAction.illustrated(
                     'Curar · 1 hierba',
-                    const Sigil('heart', size: 26),
+                    const Sigil('heart', size: 24),
                     pet.hp < pet.maxHp
                         ? () =>
                               _act(() => sim.tend(pet), 'Te falta una hierba.')
                         : null,
-                    tooltip: compact,
+                    tooltip: true,
                   ),
                 ],
               ),
             ),
-            SizedBox(height: compact ? 4 : 8),
-            LayoutBuilder(
-              builder: (_, box) {
-                final columns = box.maxWidth >= orders.length * 111
-                    ? orders.length
-                    : 3;
-                return Wrap(
-                  children: [
-                    for (final entry in orders.entries)
-                      SizedBox(
-                        width: box.maxWidth / columns,
-                        child: HudAction.illustrated(
-                          entry.key,
-                          Sigil(entry.value, size: 23),
-                          () => _act(
-                            () => sim.assign(pet, entry.key),
-                            'Envía primero otra criatura a la guarnición.',
-                          ),
-                          selected: entry.key == status,
-                          emphasis: entry.key == status,
-                          height: compact ? 38 : 43,
-                        ),
+            const SizedBox(height: 4),
+            if (pet.active) ...[
+              Row(
+                children: [
+                  for (final entry in orders.entries)
+                    Expanded(
+                      child: HudAction.illustrated(
+                        entry.key,
+                        Sigil(entry.value, size: compact ? 17 : 22),
+                        () => order(entry.key),
+                        selected: entry.key == pet.order,
+                        emphasis: entry.key == pet.order,
+                        height: compact ? 40 : 44,
                       ),
-                  ],
-                );
-              },
-            ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(_orderTip(pet), style: hudLetter(13)),
+              if (!sim.inDungeon)
+                HudAction.illustrated(
+                  'Enviar a la guarnición',
+                  const Sigil('altar', size: 22),
+                  () => order('Guarnición'),
+                ),
+            ] else ...[
+              Text(
+                previous == null
+                    ? 'La plaza de ${pet.slot.label.toLowerCase()} está libre. Puedes llevarte a ${pet.title}.'
+                    : 'Si eliges a ${pet.title}, ${previous.title} regresa a defender el altar.',
+                style: hudLetter(14, hudCream),
+              ),
+              const SizedBox(height: 6),
+              HudAction.illustrated(
+                'Elegir · ${pet.slot.label}',
+                const Sigil('paw', size: 23),
+                () => order('Seguir'),
+                emphasis: true,
+              ),
+            ],
+            if (!named) HudAction('Poner nombre', Icons.edit, () => _name(pet)),
             const SizedBox(height: 4),
             Text(
-              'Cada baja es definitiva. La guarnición permanece defendiendo el altar.',
-              style: hudLetter(13, hudMuted),
+              'Las bajas son definitivas. La montura solo sirve para viajar.',
+              style: hudLetter(12, hudMuted),
             ),
           ],
         ],
@@ -479,6 +632,12 @@ class _CompanionsState extends State<_Companions> {
     final available = sim.callUnavailable(pet);
     final trust = sim.trust(pet);
     final passive = trust >= BondActions.passiveTrust;
+    final damage = switch (sim.companionElement(pet)) {
+      'fire' => 'Fuego',
+      'divine' => 'Divino',
+      'void' => 'Vacío',
+      _ => 'Físico',
+    };
     return [
       Row(
         children: [
@@ -542,6 +701,26 @@ class _CompanionsState extends State<_Companions> {
       ),
       const SizedBox(height: 4),
       Text(gift.passive, style: hudLetter(13)),
+      const SizedBox(height: 7),
+      Text(
+        'Llamada · Vínculo ${BondActions.activeTrust}',
+        style: hudLetter(13, hudGold, true),
+      ),
+      Text(
+        'Llévalo contigo a un máximo de ${BondActions.callRadius} casillas. La llamada se recarga en ${BondActions.callDelay.round()} s.',
+        style: hudLetter(12, hudMuted),
+      ),
+      const SizedBox(height: 7),
+      Text(
+        'Afinidad ${sim.affinity} · $damage',
+        style: hudLetter(13, hudGold, true),
+      ),
+      Text(
+        pet.type == 'phoenix'
+            ? 'Su aspecto cambia con tu afinidad. El fénix siempre ataca con fuego.'
+            : 'Al alcanzar +${BondActions.elementThreshold} o −${BondActions.elementThreshold} cambia de aspecto. Sus golpes pasan a ser divinos o del Vacío, respectivamente.',
+        style: hudLetter(12, hudMuted),
+      ),
     ];
   }
 

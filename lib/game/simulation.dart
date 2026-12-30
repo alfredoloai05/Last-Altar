@@ -7,6 +7,7 @@ import 'world.dart';
 export 'entities.dart';
 
 part 'campaign.dart';
+part 'chronicle.dart';
 part 'patrol.dart';
 part 'arcana.dart';
 part 'recipes.dart';
@@ -15,6 +16,7 @@ part 'settlement.dart';
 part 'bond.dart';
 part 'omens.dart';
 part 'vow_trail.dart';
+part 'marble.dart';
 part 'combat.dart';
 part 'enemies.dart';
 part 'explore.dart';
@@ -290,6 +292,7 @@ class Simulation {
     if (respawn > 0) {
       respawn = math.max(0, respawn - dt);
       if (respawn == 0) {
+        extra.remove('heroFall');
         hp = maxHp / 2;
         _invulnerable = 4;
         _placeAtBase();

@@ -41,6 +41,11 @@ class Archive {
     await db.customStatement(
       'CREATE TABLE IF NOT EXISTS ended (id TEXT PRIMARY KEY)',
     );
+    // Keep the old tombstones intact. Campaigns lost before this release
+    // have totals, but no reliable per-run narrative to reconstruct.
+    await db.customStatement(
+      'CREATE TABLE IF NOT EXISTS chronicles (id TEXT PRIMARY KEY, entry TEXT NOT NULL)',
+    );
     for (final row in await db.customSelect('SELECT * FROM records').get()) {
       final id = row.read<String>('id');
       final data = jsonDecode(row.read<String>('value')) as Data;
@@ -66,6 +71,27 @@ class Archive {
     'INSERT OR REPLACE INTO records VALUES (?,?)',
     [id, jsonEncode(value)],
   );
+
+  /// Read on demand, newest first. A long history never slows down startup.
+  Future<List<RunChronicle>> chronicles({
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    RangeError.checkNotNegative(offset);
+    RangeError.checkValueInInterval(limit, 1, 100);
+    await _queue;
+    final rows = await db
+        .customSelect(
+          'SELECT entry FROM chronicles ORDER BY rowid DESC LIMIT ? OFFSET ?',
+          variables: [Variable.withInt(limit), Variable.withInt(offset)],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        RunChronicle.fromJson(jsonDecode(row.read<String>('entry')) as Data),
+    ];
+  }
+
   Future<void> preferences(Data values) {
     final copy = {...values};
     return _submit(() async {
@@ -97,16 +123,10 @@ class Archive {
     game.extra['runId'] ??=
         '${DateTime.now().microsecondsSinceEpoch}_${game.seed}';
     final snapshot = game.toJson();
+    final record = game.over ? jsonEncode(game.chronicle.toJson()) : null;
     final id = snapshot['extra']['runId'] as String;
     return _submit(() async {
-      final current = slots[slot];
-      if (slots.entries.any(
-        (e) => e.key != slot && e.value['extra']['runId'] == id,
-      )) {
-        throw StateError('La campaña ya ocupa otro espacio');
-      }
-      if (current != null && current['extra']['runId'] != id)
-        throw StateError('Espacio ocupado');
+      // Ignore late writes even after another run reuses the empty slot.
       if (await db
               .customSelect(
                 'SELECT 1 FROM ended WHERE id=?',
@@ -115,10 +135,22 @@ class Archive {
               .getSingleOrNull() !=
           null)
         return;
-      if (snapshot['over'] == true) {
+      final current = slots[slot];
+      if (slots.entries.any(
+        (e) => e.key != slot && e.value['extra']['runId'] == id,
+      )) {
+        throw StateError('La campaña ya ocupa otro espacio');
+      }
+      if (current != null && current['extra']['runId'] != id)
+        throw StateError('Espacio ocupado');
+      if (record != null) {
         final updated = totals(snapshot);
         await db.transaction(() async {
           await db.customStatement('INSERT INTO ended VALUES (?)', [id]);
+          await db.customStatement(
+            'INSERT INTO chronicles (id, entry) VALUES (?, ?)',
+            [id, record],
+          );
           await _put('history', updated);
           await db.customStatement('DELETE FROM records WHERE id=?', ['$slot']);
         });

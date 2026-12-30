@@ -272,7 +272,7 @@ extension Enemies on Simulation {
     if (target != null) {
       _harmStructure(target, u, damage * (siege && target != _altar ? 2.5 : 1));
     } else if (ally != null) {
-      ally.hp -= damage;
+      _harmAlly(ally, u, damage);
       if (ally.hp <= 0) message = '${ally.title} ha caído en combate.';
     } else {
       _harmHero(u, damage);

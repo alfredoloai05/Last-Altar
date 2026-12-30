@@ -25,13 +25,14 @@ class ExplorePanel extends StatefulWidget {
     required this.sim,
     required this.pets,
     this.discoveries = false,
+    this.survey = false,
     this.initialLegend,
     this.open,
     required this.close,
   });
 
   final Simulation sim;
-  final bool pets, discoveries;
+  final bool pets, discoveries, survey;
   final String? initialLegend;
   final ValueChanged<String>? open;
   final VoidCallback close;
@@ -151,6 +152,7 @@ class _ExplorePanelState extends State<ExplorePanel> {
                           widget.close,
                           showLegends,
                           widget.open == null ? null : _openGoalPanel,
+                          widget.survey,
                         ),
                 ),
               ],
@@ -215,7 +217,14 @@ const _outdoors = [
 const _indoors = ['chest', 'rift', 'exit'];
 
 class _WorldMap extends StatefulWidget {
-  const _WorldMap(this.sim, this.close, this.showLegend, this.open);
+  const _WorldMap(
+    this.sim,
+    this.close,
+    this.showLegend,
+    this.open,
+    this.survey,
+  );
+  final bool survey;
   final ValueChanged<String>? open;
   final ValueChanged<String> showLegend;
   final Simulation sim;
@@ -250,6 +259,11 @@ class _WorldMapState extends State<_WorldMap> {
   @override
   void initState() {
     super.initState();
+    if (widget.survey && !sim.inDungeon && sim.marbleVeins.isNotEmpty) {
+      center = Offset.zero;
+      zoom = 7;
+      return;
+    }
     if (sim.pinnedVow != null) _focusGoal();
   }
 
@@ -416,6 +430,10 @@ class _WorldMapState extends State<_WorldMap> {
       final kind = sim.feature(x, y);
       final location = plan.frontier
           ? 'Borde de la niebla'
+          : plan.waypoint
+          ? (sim.marbleCarried ? 'Tramo al altar' : 'Tramo a la cantera')
+          : sim.isQuarry(x, y)
+          ? 'Cantera de Mármol'
           : site?.title ?? _pins[kind]?.$1 ?? zone;
       final steps = plan.steps.length;
       where = sim.x.round() == x && sim.y.round() == y
@@ -446,7 +464,7 @@ class _WorldMapState extends State<_WorldMap> {
           Text(where, style: hudLetter(12, hudCyan, true)),
           const SizedBox(height: 4),
           Text(
-            v == hephaestusVow
+            v == hephaestusVow || v == marbleVow
                 ? 'Premio · ${sim.vowPrize(v)}'
                 : 'Recompensa ${sim.vowPrize(v)}',
             style: hudLetter(12),
@@ -505,6 +523,40 @@ class _WorldMapState extends State<_WorldMap> {
     );
   }
 
+  Widget _survey() => HudTablet(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Ojo de Mármol', style: hudLetter(14, hudGold, true)),
+        const SizedBox(height: 3),
+        Text('Toca una veta para localizarla.', style: hudLetter(12, hudMuted)),
+        for (final (x, y) in sim.marbleVeins)
+          Builder(
+            builder: (_) {
+              final kind = sim.feature(x, y);
+              final live = kind == 'iron' || kind == 'crystal';
+              return HudAction.illustrated(
+                "${live ? _pins[kind]!.$1 : 'Agotada'}  ·  $x, $y",
+                live
+                    ? ResourceArt(kind, size: 22)
+                    : const Sigil('clock', size: 22),
+                () {
+                  final spot = Offset(x.toDouble(), y.toDouble());
+                  _select(spot);
+                  setState(() {
+                    center = spot;
+                    zoom = 15;
+                  });
+                },
+                height: 39,
+              );
+            },
+          ),
+      ],
+    ),
+  );
+
   Widget _legend(List<ui.Image>? art, bool compact) {
     final goal = sim.pinnedVow;
     final selected = pin;
@@ -522,7 +574,11 @@ class _WorldMapState extends State<_WorldMap> {
     final far = distance > 80;
     final biome = _terrain[land]?.$1 ?? 'Terreno';
     final site = tag == 'legend' ? sim.legendAt(x, y) : null;
-    final label = site?.title ?? _pins[tag]?.$1 ?? biome;
+    final label = sim.isQuarry(x, y)
+        ? 'Cantera de Mármol'
+        : site?.title ?? _pins[tag]?.$1 ?? biome;
+    final survey =
+        !sim.inDungeon && widget.survey && sim.marbleVeins.isNotEmpty;
     final locations = sim.inDungeon ? _indoors : _outdoors;
     Widget icon(String id, double size) => SizedBox.square(
       dimension: size,
@@ -536,86 +592,109 @@ class _WorldMapState extends State<_WorldMap> {
           if (goal != null && tracking)
             _trackedGoal(goal)
           else ...[
-            if (goal != null)
+            if (survey && selected == null)
+              _survey()
+            else if (goal != null)
               HudAction(
                 'Volver al objetivo',
                 Icons.push_pin,
                 () => setState(_focusGoal),
               ),
-            HudTablet(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      if (_pins.containsKey(tag)) ...[
-                        icon(tag, 34),
-                        const SizedBox(width: 6),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '$label  ·  $x, $y',
-                                style: hudLetter(14, hudGold, true),
+            if (!survey || selected != null)
+              HudTablet(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        if (_pins.containsKey(tag)) ...[
+                          icon(tag, 34),
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  '$label  ·  $x, $y',
+                                  style: hudLetter(14, hudGold, true),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              selected == null
-                                  ? 'Tu posición'
-                                  : [
-                                      _pins.containsKey(tag) ? biome : null,
-                                      if (route.isNotEmpty)
-                                        route.length == 1
-                                            ? '1 paso'
-                                            : '${route.length} pasos',
-                                      if (route.isEmpty &&
-                                          !_pins.containsKey(tag))
-                                        'Casilla explorada',
-                                    ].nonNulls.join(' · '),
-                              style: hudLetter(12, hudCyan),
-                            ),
-                          ],
+                              const SizedBox(height: 3),
+                              Text(
+                                selected == null
+                                    ? 'Tu posición'
+                                    : [
+                                        _pins.containsKey(tag) ? biome : null,
+                                        if (route.isNotEmpty)
+                                          route.length == 1
+                                              ? '1 paso'
+                                              : '${route.length} pasos',
+                                        if (route.isEmpty &&
+                                            !_pins.containsKey(tag))
+                                          'Casilla explorada',
+                                      ].nonNulls.join(' · '),
+                                style: hudLetter(12, hudCyan),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  if (site != null)
-                    HudAction(
-                      'Ver leyenda',
-                      Icons.menu_book,
-                      () => widget.showLegend(site.id),
-                      emphasis: true,
-                    )
-                  else if (selected == null)
-                    Text(
-                      'Desliza el mapa y elige una casilla explorada.',
-                      style: hudLetter(12, hudMuted),
-                    )
-                  else if (far || blocked)
-                    Text(
-                      far
-                          ? 'Destino a más de 80 pasos.'
-                          : blocked && structure == null
-                          ? 'Terreno infranqueable.'
-                          : 'Casilla ocupada.',
-                      style: hudLetter(13, hudRose),
-                    )
-                  else
-                    HudAction('Ir hasta aquí', Icons.near_me_outlined, () {
-                      sim.target(selected.dx, selected.dy);
-                      widget.close();
-                    }, emphasis: true),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    if (site != null)
+                      HudAction(
+                        'Ver leyenda',
+                        Icons.menu_book,
+                        () => widget.showLegend(site.id),
+                        emphasis: true,
+                      )
+                    else if (selected == null)
+                      Text(
+                        'Desliza el mapa y elige una casilla explorada.',
+                        style: hudLetter(12, hudMuted),
+                      )
+                    else if (sim.marbleVeins.contains((x, y)) &&
+                        route.isEmpty &&
+                        distance > 1 &&
+                        !far)
+                      Text(
+                        'Veta revelada. Explora el terreno entre la veta y tu posición.',
+                        style: hudLetter(13, hudGold),
+                      )
+                    else if (far || blocked)
+                      Text(
+                        far
+                            ? 'Destino a más de 80 pasos.'
+                            : blocked && structure == null
+                            ? 'Terreno infranqueable.'
+                            : 'Casilla ocupada.',
+                        style: hudLetter(13, hudRose),
+                      )
+                    else
+                      HudAction('Ir hasta aquí', Icons.near_me_outlined, () {
+                        sim.target(selected.dx, selected.dy);
+                        widget.close();
+                      }, emphasis: true),
+                  ],
+                ),
               ),
-            ),
           ],
+          if (survey && selected != null)
+            HudAction(
+              'Todas las vetas',
+              Icons.map_outlined,
+              () => setState(() {
+                center = Offset.zero;
+                zoom = 7;
+                pin = null;
+                tracking = false;
+                route = const [];
+              }),
+            ),
           if (!sim.inDungeon) ...[
             SizedBox(height: compact ? 4 : 8),
             Text(
@@ -760,6 +839,7 @@ class _AtlasMap extends CustomPainter {
     final water = <(int, int)>[];
     final roads = <(int, int)>[];
     final sites = <(Offset, String, bool)>[];
+    final marks = sim.inDungeon ? const <Cell>[] : sim.marbleVeins;
     final details = <(Offset, String)>[];
     final edges = <(Offset, int)>[];
     final mapRect = Offset.zero & size;
@@ -811,7 +891,10 @@ class _AtlasMap extends CustomPainter {
             ? 'altar'
             : 'building';
         if (_pins.containsKey(tag)) {
-          if (_outdoors.contains(tag) || tag == 'exit') {
+          if (tag == 'stone' && sim.isQuarry(x, y) ||
+              (tag == 'iron' || tag == 'crystal') && marks.contains((x, y))) {
+            sites.add((pos, tag, false));
+          } else if (_outdoors.contains(tag) || tag == 'exit') {
             final solved =
                 tag == 'legend' && sim.legendSolved(sim.legendAt(x, y)!.id);
             sites.add((pos, tag, solved));
@@ -941,7 +1024,14 @@ class _AtlasMap extends CustomPainter {
       prev = next;
     }
     for (final (pos, id, solved) in sites) {
-      final radius = (zoom * .86).clamp(9.0, 21.0);
+      final mineral = id == 'stone' || id == 'iron' || id == 'crystal';
+      final radius = (zoom * (mineral ? 1.08 : .86)).clamp(
+        mineral ? 11.0 : 9.0,
+        21.0,
+      );
+      if (mineral) {
+        c.drawCircle(pos, radius + 3, p..color = const Color(0x75b987ff));
+      }
       c.drawCircle(pos, radius + 1.2, p..color = _ink);
       c.drawCircle(pos, radius, p..color = solved ? hudCyan : _pins[id]!.$4);
       c.drawCircle(pos, radius - 1.4, p..color = _ink);

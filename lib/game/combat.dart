@@ -167,6 +167,8 @@ extension Combat on Simulation {
     if (_roll(100) < 3 + math.min(12, _mod('luck'))) gain('herb', 1);
     if (u.boss) {
       bosses++;
+      extra['lastBoss'] = u.title;
+      recordMilestone('Derrotaste a ${u.title}.');
       if (noticeAction == null && message == _phaseNotices[u.phase]) {
         dismissNotice();
       }
@@ -663,6 +665,7 @@ extension Combat on Simulation {
     }
     if (hp > 0) return;
     hp = 0;
+    extra['heroFall'] = u?.title ?? 'Trampa ancestral';
     cancelCharge();
     _markedEnemy = null;
     _halt();
@@ -685,6 +688,7 @@ extension Combat on Simulation {
     hp = 0;
     _halt();
     respawn = 6;
+    if (heroFall case final who?) recordMilestone('Te derribó $who.');
     mounted = false;
     _combo = 0;
     if (!inDungeon) _placeAtBase();
@@ -700,7 +704,9 @@ extension Combat on Simulation {
           (respawn <= 0 && x * x + y * y < 8 && mastered('Divinidad')
               ? .12
               : 0);
+      final before = target.hp;
       target.hp -= amount / ((1 + bonus) * (_protection > 0 ? 4 : 1));
+      _recordAltarHit(u, before - math.max(0.0, target.hp));
       if (!_emergencyUsed && target.hp > 0 && target.hp < altarMax * .10) {
         _emergencyUsed = true;
         _protection = 8;
@@ -734,7 +740,7 @@ extension Combat on Simulation {
     shots.add(Shot.fromUnit('fire', u, cx, cy, .5));
     if (dist2(x, y, cx, cy) <= r2) _harmHero(u, damage);
     for (final p in _allies) {
-      if (dist2(p.x, p.y, cx, cy) <= r2) p.hp -= damage;
+      if (dist2(p.x, p.y, cx, cy) <= r2) _harmAlly(p, u, damage);
     }
     if (!inDungeon) {
       for (final s in structures) {
@@ -756,31 +762,22 @@ extension Combat on Simulation {
     if (p.hp <= 0) return;
     _tickBond(p, dt);
     p.cd -= dt;
-    final defend = !inDungeon && (!p.active || p.order == 'Defender');
+    final defend = guardsAltar(p);
     final stay = p.active && p.order == 'Permanecer';
     final tx = defend ? 0.0 : x, ty = defend ? 0.0 : y;
-    final range = p.type == 'eagle' || p.type == 'phoenix' ? 4.5 : 1.28;
-    final seek = stay
-        ? range
-        : p.order == 'Atacar'
-        ? 9.0
-        : defend
-        ? 6.0
-        : 3.8;
-    final u = _nearest(p.x, p.y, seek);
+    final range = p.reach;
+    final u = _nearest(p.x, p.y, companionRange(p));
     if (u != null && (stay || dist2(tx, ty, u.x, u.y) < 121)) {
       if (dist2(p.x, p.y, u.x, u.y) > range * range) {
         _approach(p, u.x, u.y, dt * 3.6);
       } else if (p.cd <= 0) {
         p.cd = p.type == 'wolf' ? .64 : 1;
-        final element = p.type == 'phoenix'
-            ? 'fire'
-            : affinity.abs() < 50
-            ? 'hit'
-            : affinity < 0
-            ? 'void'
-            : 'divine';
+        final element = companionElement(p);
         shots.add(Shot(element, p.x, p.y, u.x, u.y));
+        if (defend && extra['firstPetDefense'] != true) {
+          extra['firstPetDefense'] = true;
+          recordMilestone('${p.title} defendió el altar.');
+        }
         _hit(
           u,
           (14 + level * 1.4) *

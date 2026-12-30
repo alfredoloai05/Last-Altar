@@ -69,7 +69,8 @@ void main() {
       expect(s.extra['taming'], 1);
       for (final kind in ['wolf', 'eagle', 'cerberus', 'phoenix'])
         s.recruit(kind);
-      expect(s.pets.where((p) => p.active), hasLength(3));
+      expect(s.pets.where((p) => p.active), hasLength(2));
+      expect(s.garrison.map((p) => p.type), ['cerberus', 'phoenix']);
       expect(s.pets.last.order, 'Defender');
       final coins = s.resources['gold']!;
       arrive(s, 4, -1);

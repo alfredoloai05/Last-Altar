@@ -76,6 +76,76 @@ enum Settler {
   theon('Teón', 'Cocinero', 'Una mesa llena es una pequeña victoria.', [
     'tavern',
     'farm',
+  ]),
+  // Keep subsequent arrivals behind the original twelve. Existing campaigns
+  // depend on both their save keys and their encounter order for a given seed.
+  altea(
+    'Altea',
+    'Apicultora',
+    'Traje la última colmena de los huertos del sur.',
+    ['garden', 'farm'],
+  ),
+  ion(
+    'Ión',
+    'Constructor naval',
+    'Con la madera de mi barco salvamos el puente del puerto.',
+    ['sawmill', 'forge'],
+  ),
+  xenia(
+    'Xenia',
+    'Vigía',
+    'Aprendí a ver los portales en el reflejo de mi escudo.',
+    ['barracks', 'prism'],
+  ),
+  nico('Nico', 'Minero', 'Sé dónde sigue la veta bajo el templo hundido.', [
+    'mine',
+    'quarry',
+  ]),
+  corina(
+    'Corina',
+    'Partera',
+    'La primera niña del éxodo nació al pie del altar.',
+    ['clinic', 'tavern'],
+  ),
+  aster(
+    'Áster',
+    'Agrimensor',
+    'El sol me ayudó a medir los sillares de la vieja muralla.',
+    ['quarry', 'prism'],
+  ),
+  fedra(
+    'Fedra',
+    'Molendera',
+    'El molino ardió. Pude salvar un saco de semillas.',
+    ['farm', 'tavern'],
+  ),
+  leandro(
+    'Leandro',
+    'Lancero',
+    'Sigo llevando la lanza que me dejó mi capitán.',
+    ['barracks', 'sawmill'],
+  ),
+  mirto(
+    'Mirto',
+    'Perfumista',
+    'El olor de la salvia me guio a casa entre la ceniza.',
+    ['garden', 'clinic'],
+  ),
+  isandro(
+    'Isandro',
+    'Fundidor',
+    'Fundí las cadenas de la prisión para forjar herramientas.',
+    ['forge', 'mine'],
+  ),
+  doria(
+    'Doria',
+    'Escultora',
+    'Guardé los nombres de los caídos en la piedra.',
+    ['quarry', 'prism'],
+  ),
+  simon('Simón', 'Escudero', 'Reparé escudos durante el asedio del istmo.', [
+    'barracks',
+    'sawmill',
   ]);
 
   const Settler(this.title, this.profession, this.story, this.specialties);
@@ -111,14 +181,31 @@ extension Settlement on Simulation {
   Structure? workplace(Settler who) =>
       structures.where((s) => s.hp > 0 && s.worker == who.name).firstOrNull;
 
+  // The actual post is the roster. Missing a meal suspends a watch but
+  // never frees the post or creates a second copy of the same resident.
+  bool mobilized(Settler who) => workplace(who)?.type == 'barracks';
+
+  Settler? workerAt(Structure post) =>
+      post.worker == null ? null : Settler.values.byName(post.worker!);
+
+  String? missingShiftNeed(Settler who) {
+    if (!sheltered(who)) return 'Sin cama';
+    if (!nourished(who)) return 'Sin comida';
+    return null;
+  }
+
   /// A new village brings one encounter. Extra arrivals every third dawn
   /// ensure that staying close to home remains a viable play style.
   Settler? _arrival() {
     final pending = refugees;
     if (pending.length >= 3) return null;
-    final free = Settler.values.where((s) => _entry(s) == null).toList();
-    if (free.isEmpty) return null;
-    final count = Settler.values.length - free.length;
+    final unseen = Settler.values.where((s) => _entry(s) == null).toList();
+    if (unseen.isEmpty) return null;
+    final first = unseen
+        .takeWhile((s) => s.index <= Settler.theon.index)
+        .toList();
+    final free = first.isEmpty ? unseen : first;
+    final count = Settler.values.length - unseen.length;
     final who = free[hashCell(count, 71, seed) % free.length];
     (extra['folk'] ??= <String, dynamic>{})[who.name] = <String, dynamic>{};
     return who;
@@ -140,6 +227,7 @@ extension Settlement on Simulation {
       return false;
     if (!_pay({'herb': 2, 'gold': 4})) return false;
     _entry(who)!.addAll({'bed': population + 1, 'fed': day + 1});
+    recordMilestone('${who.title} se unió al refugio.');
     message = '${who.title} se ha unido al refugio.';
     return true;
   }
@@ -162,12 +250,24 @@ extension Settlement on Simulation {
             !_modifiable(post) ||
             post.wear >= 1 ||
             post.worker != null ||
-            !sheltered(who) ||
-            !nourished(who)))
+            missingShiftNeed(who) != null))
       return false;
     final previous = workplace(who);
     previous?.worker = null;
     post?.worker = who.name;
+    if (post?.type == 'barracks' && previous?.type != 'barracks') {
+      recordMilestone('${who.title} se alistó en la guardia.');
+    } else if (previous?.type == 'barracks' && post?.type != 'barracks') {
+      recordMilestone(
+        post == null
+            ? '${who.title} dejó la guardia.'
+            : '${who.title} dejó la guardia para trabajar en ${workplaces[post.type]}.',
+      );
+    } else if (post != null) {
+      recordMilestone(
+        '${who.title} ocupó un puesto en ${workplaces[post.type]}.',
+      );
+    }
     // A legacy assignment still counts when its holder changes jobs.
     for (final worked in [previous, post]) {
       if (worked == null) continue;

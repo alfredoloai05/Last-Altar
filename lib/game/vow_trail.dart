@@ -3,10 +3,16 @@ part of 'simulation.dart';
 /// A preview belongs to one objective. The map does not move the hero until
 /// the player confirms this specific destination.
 class VowTrail {
-  const VowTrail._(this.vow, this.steps, this.frontier);
+  const VowTrail._(
+    this.vow,
+    this.steps,
+    this.frontier, {
+    this.waypoint = false,
+  });
   final Vow vow;
   final List<Cell> steps;
   final bool frontier;
+  final bool waypoint;
   Cell get end => steps.last;
 }
 
@@ -19,6 +25,10 @@ extension VowTracking on Simulation {
       return room == 3 ? 'chest' : 'rift';
     }
     switch (v.id) {
+      case 'marble':
+        if (!hasMarbleQuest) return null;
+        if (!marbleCarried) return 'quarry';
+        return x * x + y * y > 4 ? 'altar' : null;
       case 'hephaestus':
         final offer = legends[v.id]!.offer;
         if (ashIron < vowTotal(v)) return 'ashIron';
@@ -59,6 +69,7 @@ extension VowTracking on Simulation {
   String vowZone(Vow v) {
     if (inDungeon && v.id == 'ruins') return 'Sala $room de 3';
     return switch (vowTarget(v)) {
+      'quarry' => 'Cantera de Mármol',
       'ashIron' || 'forge' => 'Fragua de Hefesto',
       'herb' => 'Flores rojas · Rocío',
       'iron' => 'Vetas de hierro',
@@ -67,6 +78,7 @@ extension VowTracking on Simulation {
       'village' => 'Aldea',
       'altar' => 'Altar',
       _ => switch (v.id) {
+        'marble' => inDungeon ? 'Regresa al exterior' : 'Altar',
         'hephaestus' => inDungeon ? 'Regresa al exterior' : 'Fragua de Hefesto',
         'outpost' => 'Fortaleza',
         'salve' => 'Alquimia',
@@ -85,6 +97,13 @@ extension VowTracking on Simulation {
   }
 
   String vowTask(Vow v) {
+    if (v == marbleVow) {
+      if (fulfilled(v)) return 'Ojo de Mármol entregado';
+      if (marbleCarried) {
+        return canOfferMarble ? 'Entrega el Ojo' : 'Lleva el Ojo al altar';
+      }
+      return quarryKnown ? 'Extrae el Ojo' : v.task;
+    }
     if (v != hephaestusVow) return v.task;
     if (fulfilled(v)) return 'Sello de Hefesto';
     return switch (vowTarget(v)) {
@@ -112,8 +131,11 @@ extension VowTracking on Simulation {
     return count.isEmpty ? vowTask(v) : '${vowTask(v)}  ·  $count';
   }
 
-  String vowPrize(Vow v) =>
-      v == hephaestusVow ? 'Plano de Yunque' : '+1 ${ingredientName(v.reward)}';
+  String vowPrize(Vow v) => switch (v.id) {
+    'marble' => 'Vetas cercanas',
+    'hephaestus' => 'Plano de Yunque',
+    _ => '+1 ${ingredientName(v.reward)}',
+  };
 
   VowTrail? planVowTrail() {
     final v = pinnedVow;
@@ -126,6 +148,29 @@ extension VowTracking on Simulation {
         revealed(c.$1, c.$2) && dist2(x, y, c.$1, c.$2) <= 6400 && !_blocked(c);
 
     if (!revealed(from.$1, from.$2)) return null;
+    // On an already explored continent neither a reachable fog boundary nor
+    // the final destination may be within one travel preview. In that case,
+    // first shorten the journey on known ground. Avoid settling on a portal.
+    if (v == marbleVow) {
+      final goal = kind == 'altar' ? (0, 0) : _world.quarry!;
+      var bestDistance = dist2(x, y, goal.$1, goal.$2);
+      if (bestDistance > 6400) {
+        var best = from;
+        nearestPath(from, passable, (c) {
+          final d = dist2(c.$1, c.$2, goal.$1, goal.$2);
+          if (d < bestDistance && feature(c.$1, c.$2).isEmpty) {
+            bestDistance = d;
+            best = c;
+          }
+          return false;
+        });
+        if (best != from) {
+          final path = findPath(from, best, (c) => !passable(c));
+          if (path.isNotEmpty)
+            return VowTrail._(v, path, false, waypoint: true);
+        }
+      }
+    }
     // The altar itself blocks movement. A* reaches a free approach even
     // beyond the default breadth-first search radius in a large city.
     if (kind == 'altar') {
@@ -148,6 +193,7 @@ extension VowTracking on Simulation {
     bool match(Cell c) {
       final (tx, ty) = c;
       final tag = feature(tx, ty);
+      if (kind == 'quarry') return tag == 'stone' && isQuarry(tx, ty);
       if (kind == 'ashIron') return tag == 'iron' && terrain(tx, ty) == 'ash';
       if (kind == 'forge') return tag == 'legend' && c == legendSite(v.id);
       if (kind == 'dungeon') return tag == 'dungeon' || tag == 'rift';
@@ -167,12 +213,14 @@ extension VowTracking on Simulation {
     // Use the same clue as the Legends panel. An unknown site only guides
     // the choice of frontier. Its cell and name stay out of the preview.
     Cell? bearing;
-    if (kind == 'ashIron' || kind == 'forge') {
+    if (kind == 'ashIron' || kind == 'forge' || kind == 'quarry') {
       // Use the guaranteed destinations only to choose a direction. A closer
       // natural vein in explored Ceniza is just as good as a starter seam.
-      final sites = kind == 'forge'
-          ? [if (legendSite(v.id) case final p?) p]
-          : _world.ashVeins;
+      final sites = switch (kind) {
+        'quarry' => [if (_world.quarry case final p?) p],
+        'forge' => [if (legendSite(v.id) case final p?) p],
+        _ => _world.ashVeins,
+      };
       var nearest = double.infinity;
       for (final p in sites) {
         if ((_used[p] ?? 0) > day || _buildings.containsKey(p)) continue;
@@ -240,6 +288,7 @@ extension VowTracking on Simulation {
     final live = planVowTrail();
     if (live == null ||
         live.end != preview.end ||
+        live.waypoint != preview.waypoint ||
         live.frontier != preview.frontier) {
       return false;
     }

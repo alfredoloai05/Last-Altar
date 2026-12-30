@@ -9,6 +9,7 @@ extension VowActions on Simulation {
       return ('Ver ruta', 'map');
     }
     if (inDungeon) return ('Mapa de la sala', 'map');
+    if (v == marbleVow && canOfferMarble) return ('Ver ofrenda', 'marble');
     if (v == hephaestusVow) {
       return (atLegend(v.id) ? 'Abrir fragua' : 'Ver fragua', 'hephaestus');
     }

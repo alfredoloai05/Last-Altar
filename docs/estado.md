@@ -9,7 +9,7 @@
 - Diez estilos de combate, seis rarezas de equipo, atributos manuales, especializaciones aleatorias, mochila, fabricación, comercio, sacrificios y compañeros con órdenes.
 - [Aventura del hito 03](aventura.md) con técnicas combinables, preparados, runas, conjuntos, maestrías, refugio, profesiones, vínculos, clima, leyendas y objetivos opcionales.
 - Afinidad irreversible en los extremos. El diario conserva decisiones de 18 capítulos y el último desenlace modifica la campaña sin detener la supervivencia.
-- Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. La derrota consolida estadísticas y libera el espacio en una transacción. La pantalla de legado también contabiliza el último guardado de las campañas activas.
+- Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. Al caer el altar, una sola transacción archiva la crónica, consolida las estadísticas y libera el espacio. La pantalla de legado también contabiliza el último guardado de las campañas activas.
 
 ## Valores iniciales de balance
 

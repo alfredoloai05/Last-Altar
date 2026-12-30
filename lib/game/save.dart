@@ -239,6 +239,7 @@ Simulation _restore(Data j) {
   for (final c in j['used']) {
     s._used[(c[0], c[1])] = c[2];
   }
+  s._restoreCompanions();
   s._reindex();
   s._restoreLegends();
   return s;

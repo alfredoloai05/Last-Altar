@@ -57,21 +57,4 @@ extension CompanionCare on Simulation {
     extra.remove('trusted');
     return true;
   }
-
-  bool assign(Unit pet, String order) {
-    if (!pets.contains(pet)) return false;
-    if (order == 'Guarnición') {
-      if (inDungeon) return false;
-      pet.active = false;
-      pet.order = 'Defender';
-    } else {
-      if (!const {'Atacar', 'Seguir', 'Defender', 'Permanecer'}.contains(order))
-        return false;
-      if (!pet.active && pets.where((p) => p.active).length >= 3) return false;
-      pet.active = true;
-      pet.order = order;
-    }
-    extra['lesson:orders'] = true;
-    return true;
-  }
 }

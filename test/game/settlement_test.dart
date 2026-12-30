@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:last_altar/game/simulation.dart';
-import 'package:last_altar/ui/companion_care.dart';
 
 Simulation _game() => Simulation(seed: 405, difficulty: 'Héroe');
 Simulation _load(Simulation s) =>

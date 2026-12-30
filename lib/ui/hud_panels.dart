@@ -305,6 +305,37 @@ extension _HudPanels on _GameHudState {
     );
   }
 
+  Widget _outputSummary(Structure s) {
+    final report = sim.production(s);
+    final worker = sim.workerAt(s);
+    final missing = worker == null ? null : sim.missingShiftNeed(worker);
+    final last = s.lastBatch;
+    final status = [
+      if (worker != null) worker.title,
+      if (missing != null) missing,
+      if (report.pause != null)
+        report.pause!
+      else ...[
+        report.bonus == 0
+            ? 'Producción base'
+            : '+${report.bonus} % de velocidad',
+        '${report.product} en ${report.remaining.ceil()} s de día',
+      ],
+      if (last != null)
+        'Última entrega · +${last.amount} ${report.product.toLowerCase()}',
+    ];
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        status.join('  ·  '),
+        style: hudLetter(
+          13,
+          report.pause == null && missing == null ? hudCyan : hudGold,
+        ),
+      ),
+    );
+  }
+
   Widget _structure(Structure s) {
     final max = s.type == 'altar' ? 10 : 5;
     final name = _blueprints[s.type]!;
@@ -342,7 +373,20 @@ extension _HudPanels on _GameHudState {
                     '${s.hp.ceil()} / ${s.maxHp.ceil()}',
                     style: hudLetter(12),
                   ),
-                  if (villagePlans.containsKey(s.type) || s.factory)
+                  if (workplaces.containsKey(s.type))
+                    HudAction(
+                      s.type == 'barracks'
+                          ? 'Guardia'
+                          : s.worker == null
+                          ? 'Asignar'
+                          : 'Puesto',
+                      s.type == 'barracks'
+                          ? Icons.shield_outlined
+                          : Icons.person_outline,
+                      () => _panel('settlement', post: s),
+                      height: 38,
+                    )
+                  else if (s.type == 'house')
                     HudAction(
                       'Refugio',
                       Icons.grid_view_rounded,
@@ -360,6 +404,7 @@ extension _HudPanels on _GameHudState {
                   ),
                 ],
               ),
+              if (s.factory) _outputSummary(s),
               if (s.level < max || s.hp < s.maxHp || s.wear > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
@@ -407,6 +452,16 @@ extension _HudPanels on _GameHudState {
                         'Regular llama',
                         const Sigil('flame', size: 26),
                         () => _panel('flame'),
+                      ),
+                    ),
+                  if (s.type == 'altar' &&
+                      (sim.marbleCarried || sim.fulfilled(marbleVow)))
+                    Expanded(
+                      child: HudAction.illustrated(
+                        sim.marbleCarried ? 'Ojo de Mármol' : 'Ver vetas',
+                        const Sigil('ritual', size: 24),
+                        () => _panel(sim.marbleCarried ? 'marble' : 'survey'),
+                        emphasis: sim.canOfferMarble,
                       ),
                     ),
                   if (s.tower && (s.level < max || s.blessing != 'Quimera'))

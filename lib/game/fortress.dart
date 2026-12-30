@@ -124,6 +124,7 @@ extension Fortress on Simulation {
     }
     final next = Structure(s.type, tx, ty, s.maxHp)
       ..worker = s.worker
+      ..lastBatch = s.lastBatch
       ..hp = s.hp
       ..level = s.level
       ..blessing = s.blessing
@@ -336,6 +337,65 @@ extension Fortress on Simulation {
     return day >= 6 ? seconds / 1.15 : seconds;
   }
 
+  int _batchSize(Structure s) {
+    if (s.type == 'farm') {
+      return (pantrySpace - rations).clamp(0, s.level);
+    }
+    final base = switch (s.type) {
+      'sawmill' => 3,
+      'quarry' => 2,
+      _ => 1,
+    };
+    final efficiency = 1 + math.min(.5, .005 * _mod('engineering'));
+    return ((base + s.level - 1) * efficiency).round();
+  }
+
+  double get _factoryClock => (_workdaySeconds / dayLength) * flameProduction;
+  double _factoryRate(Structure s, int skill) =>
+      1 + _outputBonus(s, skill) / 100;
+
+  double baseProductionCycle(Structure s) {
+    assert(s.factory);
+    return _productionPeriod(s) / _factoryClock;
+  }
+
+  /// Display seconds in the running day at 1×, without progressing the clock.
+  /// A worker can be unavailable while the building still operates.
+  ({
+    String product,
+    int amount,
+    int bonus,
+    double cycle,
+    double remaining,
+    String? pause,
+  })
+  production(Structure s, {Settler? preview}) {
+    assert(s.factory);
+    final skill = preview == null
+        ? shift(s)
+        : preview.specialties.contains(s.type)
+        ? 2
+        : 1;
+    final rate = _factoryClock * _factoryRate(s, skill);
+    final amount = _batchSize(s);
+    final pause = switch (s) {
+      _ when s.hp <= 0 || !structures.contains(s) => 'Edificio ausente',
+      _ when s.wear >= 1 => 'Requiere reparación',
+      _ when inDungeon => 'Exterior en pausa',
+      _ when night => 'Se reanuda al amanecer',
+      _ when amount == 0 => 'Despensa llena',
+      _ => null,
+    };
+    return (
+      product: s.type == 'farm' ? 'Raciones' : _labels[_output[s.type]]!,
+      amount: amount,
+      bonus: _outputBonus(s, skill),
+      cycle: _productionPeriod(s) / rate,
+      remaining: math.max(0.0, s.cd / rate),
+      pause: pause,
+    );
+  }
+
   // Local production advances with simulation time even outside the viewport.
   void _towers(double dt) {
     if (_fieldDirty && units.isNotEmpty) {
@@ -354,7 +414,7 @@ extension Fortress on Simulation {
     final capacity = extra['folk'] == null ? 0 : beds;
     // Keep the daily work budget on the old curve. Extra daylight is for
     // expeditions and planning, not a free multiplier on automated income.
-    final workTime = dt * (_workdaySeconds / dayLength);
+    final workTime = dt * _factoryClock;
     for (final s in structures) {
       if (s == _altar || s.hp <= 0) continue;
       if (s.type == 'barracks') {
@@ -363,24 +423,18 @@ extension Fortress on Simulation {
       }
       if (s.factory) {
         if (night || s.wear >= 1) continue;
-        final speed = 1 + _outputBonus(s, shift(s, capacity: capacity)) / 100;
-        s.cd -= workTime * speed * flameProduction;
+        final speed = _factoryRate(s, shift(s, capacity: capacity));
+        s.cd -= workTime * speed;
         if (s.cd <= 0) {
           s.cd = _productionPeriod(s);
+          final amount = _batchSize(s);
+          if (amount <= 0) continue;
           if (s.type == 'farm') {
-            // A full pantry idles the farm without consuming durability.
-            final room = pantrySpace - rations;
-            if (room <= 0) continue;
-            extra['rations'] = rations + math.min(room, s.level);
+            extra['rations'] = rations + amount;
           } else {
-            final base = switch (s.type) {
-              'sawmill' => 3,
-              'quarry' => 2,
-              _ => 1,
-            };
-            final efficiency = 1 + math.min(.5, .005 * _mod('engineering'));
-            gain(_output[s.type]!, ((base + s.level - 1) * efficiency).round());
+            gain(_output[s.type]!, amount);
           }
+          s.lastBatch = (amount: amount, day: day);
           s.wear +=
               (day >= 11 ? .015 : .025) * (mastered('Ingeniero') ? .75 : 1);
           if (s.wear >= 1) message = 'Producción detenida. Repara el edificio.';

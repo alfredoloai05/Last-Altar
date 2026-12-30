@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 2 de 13 · Paso 5 de 39 en revisión**
+**Ruta de hito/03 · Etapa 6 de 13 · Hasta el paso 16 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -8,13 +8,29 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 
 ## Cómo avanzamos
 
-- **Una entrega cada vez.** Implementar un solo punto numerado en `hito/03`. Mostrar una captura o un clip real, los pasos para probarlo y cualquier limitación. Corregir o aceptar antes de seguir. Si un punto contiene varias familias, empezar por un ejemplo y revisar cada familia por separado.
+- **Entregas revisables.** Trabajamos en `hito/03`. Para avanzar de corrido se agrupan pasos relacionados, con pruebas y capturas por sistema. Se conservan las decisiones artísticas para revisar en conjunto.
 - **El arte se elige juntos.** Para cada imagen, retrato, interfaz o efecto nuevo, presentar A, B y C con el mismo encuadre a tamaño de móvil. Se puede escoger, combinar o pedir otra ronda. Esperar la elección antes de integrar arte definitivo. Conservar la identidad del eclipse, el pixel art, el azul nocturno y el oro envejecido.
 - **Una partida personal en español.** Funciona sin conexión, con guardados locales y controles táctiles en horizontal. Sin anuncios, cuentas, compras internas ni bloqueos de nivel. Solo la destrucción del altar termina la campaña. Mientras siga en pie puedes resucitar y sobrevivir tantas noches como aguantes.
 - **Una ayuda a la vez.** Las lecciones se activan al poder practicar. Se pueden omitir, repetir desde el diario o completar por adelantado. La guía reconoce lo hecho y abre con un toque el panel o la acción que hace falta. No interrumpe un combate.
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
-## Para revisar · 02.2 · El encargo de Hefesto
+## Para revisar · De la cantera a la guardia
+
+Los pasos 6 a 16 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
+
+| Paso | Dónde probarlo | Qué comprobar |
+|---|---|---|
+| 6 · 02.3 | Objetivos → El Ojo de Mármol | Empieza una campaña nueva. Sigue el borde de la niebla, extrae la piedra de la cantera y vuelve al altar. Una entrega marca hasta cuatro vetas, sin iluminar el camino. Si no hay ninguna útil, conservas el Ojo. El terreno de las campañas antiguas se respeta. |
+| 7 a 9 · 03 | Diario → Crónicas y Legado → Crónicas de campaña | Un derribo muestra el atacante y la cuenta atrás. Solo perder el altar termina la partida. Revisa los 12 hitos y las 30 bajas de compañeros más recientes, la ficha vertical y los consejos. Repite la semilla sin ventajas o crea otro mundo en un espacio libre. Los finales anteriores a esta versión solo tienen estadísticas. |
+| 10 a 12 · 04 | Menú → Compañeros | Pon nombre a un lobo y un águila. Releva al lobo con un león, prueba las órdenes y deja libre una plaza. Los compañeros de reserva protegen el altar. Las monturas de transporte van aparte. Las ilustraciones de evolución por especie quedan para una revisión artística. |
+| 13 y 14 · 05.1 y 05.2 | Refugio → Habitantes o Mina → Asignar | Asegura cama y alimento. Comprueba el rendimiento con Doros y sin él antes de confirmar. En la partida de prueba del día 1, un lote pasa de 30 a 24 segundos. Sal a explorar y revisa la última entrega desde la mina. |
+| 15 · 05.3 | Refugio → Todos, Libres, Civiles, Guardia o Ayuda | Los filtros aparecen con cuatro residentes. Tras conocer a los doce iniciales pueden llegar otros doce con oficios propios. Los puestos aprovechan los edificios existentes. La ampliación de comercios sigue abierta. |
+| 16 · 06.1 | Cuartel → Guardia | Desde el día 6 puedes movilizar a un vecino por cuartel. Compara el bono civil que pierde antes de confirmar. Durante la noche defiende el entorno del edificio si tiene cama y comida. De día puede volver a un puesto libre. |
+
+La siguiente entrega aborda **06.2 · Organizar la guardia**. Antes de implementar bajas permanentes de soldados hay que acordar cómo tratar las heridas. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
+
+<details>
+<summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
 
 Las campañas nuevas añaden esta expedición a los doce objetivos. La guía reutiliza los iconos y el trazo del mapa actual. Sigue pendiente elegir juntos el marcador definitivo y el borde de la niebla.
 
@@ -23,6 +39,8 @@ Las campañas nuevas añaden esta expedición a los doce objetivos. La guía reu
 3. Prueba a gastar hierro después de extraer las cuatro unidades. Si falta hierro o un cristal, la pista te ayuda a reponerlos. Siempre puedes ir a la fragua por tu cuenta. Llegar antes de tiempo permite consultar la ofrenda y fijar el encargo.
 4. En la fragua, pulsa **Abrir fragua → Entregar ofrenda**. Comprueba el descuento de cuatro unidades de hierro y un cristal, el sello y la brasa. **Ver Yunque** abre la receta. Grabar la runa requiere otra confirmación y sus propios materiales.
 5. En una campaña anterior al generador 3, comprueba que el mapa y la ofrenda siguen como estaban. Un sello recuperado conserva su efecto y nunca se vuelve a cobrar.
+
+</details>
 
 ## Índice de entregas
 
@@ -63,8 +81,8 @@ Que alguien abra el juego sin explicaciones y sepa qué defender, qué tocar y p
 Pasar de «recoge materiales» a «sé dónde buscar, qué me falta y para qué sirve».
 
 - [x] **02.1 · Un objetivo fijado.** Conectar los doce objetivos existentes, el diario y el mapa. Mostrar verbo, progreso, zona, recompensa y una acción útil. Permitir cambiar de encargo o quitarlo sin penalización.
-- [ ] **02.2 · El encargo de Hefesto.** Extraer cuatro unidades de hierro en Ceniza, conseguir un cristal y localizar la Fragua de Hefesto. Entregar el coste una sola vez para obtener su sello y habilitar la receta Yunque.
-- [ ] **02.3 · Una pieza irrepetible.** Buscar el Ojo de Mármol en una cantera del bioma de Mármol y llevarlo al altar para revelar vetas cercanas. El nombre y el efecto son propuestas. Comprobar la ruta en distintas semillas antes de ofrecerla.
+- [x] **02.2 · El encargo de Hefesto.** Extraer cuatro unidades de hierro en Ceniza, conseguir un cristal y localizar la Fragua de Hefesto. Entregar el coste una sola vez para obtener su sello y habilitar la receta Yunque.
+- [ ] **02.3 · Una pieza irrepetible.** Buscar el Ojo de Mármol en una cantera del bioma de Mármol y llevarlo al altar para revelar vetas cercanas. El mapa revela depósitos concretos de hierro y cristal, sin revelar el trayecto.
 
 **Prueba de aceptación** · La mina y el mercader no completan una tarea de extracción personal. Guardar con 2/4 mantiene el avance. La pista termina en la frontera explorada y el destino siempre es alcanzable.
 
@@ -82,7 +100,7 @@ Convertir la pérdida de una civilización en una historia que quieras recordar 
 
 **Prueba de aceptación** · Morir con la llama encendida no cierra la campaña. La destrucción del altar produce una sola crónica, incluso si la app se cierra entonces. La siguiente partida empieza sin equipo ni ventajas.
 
-**Para decidir juntos** · Elegir entre una lápida, un pergamino y una última vista de la ciudad en ruinas.
+**Para decidir juntos** · Comparar el altar encendido, las ruinas al atardecer y el eclipse con el mismo resumen de partida.
 
 <a id="etapa-04"></a>
 
@@ -90,7 +108,7 @@ Convertir la pérdida de una civilización en una historia que quieras recordar 
 
 Poder llamar a cada criatura por su nombre y decidir quién viaja contigo y quién se queda defendiendo.
 
-- [ ] **04.1 · Elegir la pareja.** Dos plazas opcionales como máximo, una terrestre y una aérea. Tierra para lobo, león o Cerbero. Aire para águila o fénix. Las monturas de transporte podrían seguir aparte sin aportar un tercer combatiente.
+- [ ] **04.1 · Elegir la pareja.** Dos plazas opcionales como máximo, una terrestre y una aérea. Tierra para lobo, león o Cerbero. Aire para águila o fénix. Las monturas de transporte siguen aparte sin aportar un tercer combatiente.
 - [ ] **04.2 · Dar órdenes.** Guiar la primera adopción, el nombre, la elección de plaza, el cambio de compañero y las órdenes de seguir, atacar, defender y permanecer. Hacer visible la orden, su alcance y cómo cancelarla.
 - [ ] **04.3 · Cuidar a quienes se quedan.** Toda criatura viva sin plaza protege el altar. Mostrar destino y estado. Desarrollar rasgos, rescates, confianza, equipo, evoluciones por afinidad, acciones conjuntas y memoriales, por especie.
 
@@ -267,10 +285,10 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 
 | Punto de partida | Próximo cambio | Dónde revisarlo |
 |---|---|---|
-| Doce objetivos opcionales y siete leyendas | Guía, seguimiento de procedencia y destinos viables | [Objetivos](../lib/game/omens.dart) · [Mundo](../lib/game/world.dart) · [Diario](../lib/ui/journal.dart) |
-| Derrota, tres espacios y estadísticas del legado | Crónica por campaña y recuperación tras interrupciones | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
-| Hasta tres criaturas activas, nombres y órdenes | Una plaza por tipo, migración y defensa visible | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
-| Doce habitantes con oficio, producción diurna y cuartel defensivo | Asignación directa, habitantes ampliables, milicia y barrios | [Población](../lib/game/settlement.dart) · [Fortaleza](../lib/game/fortress.dart) · [Refugio](../lib/ui/settlement.dart) |
+| Catorce objetivos opcionales en mundos nuevos y siete leyendas | Más encargos por bioma y efectos en la ciudad | [Objetivos](../lib/game/omens.dart) · [Mundo](../lib/game/world.dart) · [Diario](../lib/ui/journal.dart) |
+| Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
+| Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
+| 24 habitantes posibles, turnos y un defensor por cuartel | Escuadras, comercios y barrios | [Población](../lib/game/settlement.dart) · [Fortaleza](../lib/game/fortress.dart) · [Refugio](../lib/ui/settlement.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

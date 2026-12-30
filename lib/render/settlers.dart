@@ -8,10 +8,14 @@ Map<String, dynamic> _attire(Settler who) => {
   'hair': (who.index ~/ 2) % 4,
   'outfit': (who.index + 1) % 3,
   'weapon': switch (who) {
-    Settler.thais => 'Arco',
-    Settler.alexis => 'Lanza',
-    Settler.nera || Settler.doros => 'Martillo',
-    Settler.clio || Settler.myron => 'Bastón',
+    Settler.thais || Settler.xenia => 'Arco',
+    Settler.alexis || Settler.leandro || Settler.simon => 'Lanza',
+    Settler.nera ||
+    Settler.doros ||
+    Settler.nico ||
+    Settler.isandro ||
+    Settler.doria => 'Martillo',
+    Settler.clio || Settler.myron || Settler.aster => 'Bastón',
     _ => 'Puños',
   },
 };

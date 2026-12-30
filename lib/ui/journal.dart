@@ -907,15 +907,41 @@ class _JournalState extends State<Journal> {
 
   Widget _history() {
     final items = book.entries.reversed.toList();
-    if (items.isEmpty)
+    final memories = widget.sim.fallenCompanions;
+    if (items.isEmpty && memories.isEmpty)
       return const Center(
         child: Text('Tus decisiones se registrarán aquí.', style: _prose),
       );
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 20),
-      itemCount: items.length,
+      itemCount: items.length + (memories.isEmpty ? 0 : 1),
       itemBuilder: (context, i) {
-        final e = items[i];
+        if (memories.isNotEmpty && i == 0) {
+          return ExpansionTile(
+            key: const PageStorageKey('fallen-companions'),
+            leading: const Sigil('paw', size: 40),
+            title: Text(
+              'Compañeros caídos',
+              style: _prose.copyWith(color: _gold),
+            ),
+            subtitle: Text(
+              'En memoria de quienes protegieron el altar',
+              style: _small,
+            ),
+            iconColor: _gold,
+            collapsedIconColor: _gold,
+            tilePadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final line in memories.reversed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Text(line, style: _prose),
+                ),
+            ],
+          );
+        }
+        final e = items[memories.isEmpty ? i : i - 1];
         return ExpansionTile(
           key: PageStorageKey(e['id']),
           leading: SizedBox.square(

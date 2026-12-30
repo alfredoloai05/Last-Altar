@@ -38,6 +38,12 @@ En la **Fragua de Hefesto**, entrega cuatro unidades de hierro y un cristal para
 
 Las campañas anteriores conservan su terreno, los sellos y la ofrenda original. Puedes seguir jugando en ellas sin tener que buscar las nuevas vetas.
 
+### El Ojo de Mármol
+
+En una campaña nueva, fija **El Ojo de Mármol** y pulsa **Ver ruta**. Usa **Explorar el borde** hasta localizar la cantera de Mármol. Pulsa **Seguir ruta** y espera a que termine la extracción. Solo esa piedra contiene el Ojo. Si lo encuentras por tu cuenta, también puedes entregarlo.
+
+Vuelve junto al altar y pulsa **Entregar el Ojo**. La ofrenda revela hasta cuatro vetas cercanas de hierro o cristal. Si no hay ninguna disponible, conservas la pieza y puedes volver a intentarlo. Tras la entrega, pulsa **Ver vetas** y elige una para localizarla. La niebla entre tu posición y la veta sigue ahí hasta que explores el camino.
+
 ## Combate con dos pulgares
 
 - Mueve al héroe con el joystick izquierdo o toca el terreno. Toca a un rival para dar prioridad a ese blanco mientras esté a tu alcance. Una pulsación en **Atacar** da un golpe. El tercer golpe seguido es más potente.
@@ -65,9 +71,15 @@ Las campañas anteriores conservan su terreno, los sellos y la ofrenda original.
 
 En **Leyendas**, busca el jardín, el templo, la fragua, el lago, el laberinto, el cementerio y el trono. Lee las pistas antes de elegir runas, ofrecer materiales o retar a un guardián. La ruta sugerida se detiene en la zona conocida. Explora un poco más para descubrir el siguiente tramo. Los mapas de generación 2 también ofrecen puentes reparables y restos de hoplitas. Cada paso cuesta seis de madera y dos de piedra.
 
-Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requiere cama, dos hierbas y cuatro de oro. Hay doce habitantes con especialidades propias. Toca a quien esté trabajando para ver su ficha. La granja produce raciones y la taberna las aprovecha mejor. La enfermería y la herrería ayudan al alba. El cuartel protege de noche. La pérdida de una vivienda suspende los turnos de quienes se queden sin cama hasta que la reconstruyas.
+Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requiere cama, dos hierbas y cuatro de oro. Puedes acoger a 24 habitantes. Los doce nuevos empiezan a llegar después de conocer a los primeros doce. Con cuatro residentes aparecen filtros para encontrar personas disponibles, con necesidades o en la guardia. La granja produce raciones y la taberna las aprovecha mejor. La enfermería y la herrería ayudan al alba. El cuartel protege de noche.
 
-En **Compañeros** puedes asignar un nombre, alimentar, curar, entrenar y equipar a una criatura. El vínculo 2 activa su ventaja pasiva y el 5 permite usar su habilidad desde la ficha por 15 de energía. La recarga es de 32 segundos. El vínculo pertenece a ese individuo durante esa campaña.
+De día, toca una mina libre y pulsa **Asignar** o elige la mina desde la ficha de un habitante en **Refugio**. Compara el tiempo por lote antes de confirmar. Un ayudante aumenta la velocidad un 10 % y un especialista un 25 %. La mina produce mientras exploras el exterior. Si falta cama o comida, vuelve a su ritmo base. Para relevar a alguien, abre **Puesto** y pulsa **Dejar el puesto**.
+
+El **Cuartel** se desbloquea el día 6. Tócalo y pulsa **Guardia**. Elige a un vecino y revisa el beneficio que perderá su puesto de origen. Al movilizarlo, deja de aportar al trabajo civil y pasa a cubrir cinco casillas de noche. Cada cuartel admite un guardia. Necesita cama y comida para disparar. Si el cuartel se destruye, el vecino queda libre. Para devolverlo al trabajo, elige un edificio vacío desde su ficha durante el día.
+
+En **Compañeros** tienes dos plazas opcionales, una terrestre y otra aérea. Las demás criaturas defienden el altar. Para hacer un relevo en el exterior, selecciona una criatura de la **Guarnición** y pulsa **Elegir**. Quien ocupaba esa plaza vuelve al altar. También puedes dejarla libre con **Enviar a la guarnición**. La montura sirve para viajar.
+
+Puedes dar órdenes de **Seguir**, **Atacar**, **Defender** o **Permanecer**. En la ficha puedes asignar un nombre, alimentar, curar, entrenar y equipar a la criatura. El vínculo 2 activa su ventaja pasiva y el 5 permite usar su habilidad desde la ficha por 15 de energía. La recarga es de 32 segundos. El vínculo pertenece a ese individuo durante esa campaña.
 
 ## Llama e invasiones
 
@@ -83,4 +95,6 @@ La intensidad se elige una vez por día. Al amanecer vuelve a Equilibrio. Los po
 
 Cada seis noches puede haber Cacería, Marea ósea o Asedio. Las arpías y arqueros persiguen al héroe en Cacería. Marea ósea añade esqueletos al cambiar los portales. En Asedio hay más arietes y saboteadores. Un eclipse tiene prioridad sobre estos sucesos.
 
-La campaña sigue siendo local y se puede jugar sin conexión. Los materiales, compañeros, mejoras y objetivos pertenecen a la partida. Solo se conserva el legado estadístico cuando se destruye el altar.
+## Cuando cae el altar
+
+La campaña se guarda en el dispositivo y se puede jugar sin conexión. Al caer el altar, abre **Legado → Crónicas de campaña**. En **Hitos y cifras** puedes repasar lo que ocurrió. **Repetir semilla** permite empezar de cero sin heredar materiales, compañeros, mejoras ni objetivos completados.

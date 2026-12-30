@@ -139,11 +139,38 @@ void main() {
     await _tap(t, find.textContaining('Acoger ·'));
     expect(s.residents.single, who);
     await _tap(t, find.text('Mina · -2, 0'));
+    expect(s.workplace(who), isNull);
+    await _tap(t, find.text('Asignar a ${who.title}'));
     expect(s.workplace(who), s.structures.last);
     await _tap(t, find.text('Dejar el puesto'));
     expect(s.workplace(who), isNull);
     await _tap(t, find.text('Edificios'));
     expect(find.text('Cuartel'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Desde la mina, Doros confirma su turno tras ver la diferencia', (
+    t,
+  ) async {
+    final s = Simulation(seed: 417, difficulty: 'Héroe');
+    s.resources.updateAll((k, v) => 100);
+    s.visit('village');
+    s.step(6);
+    s.build('house', 2, 0);
+    s.build('mine', -2, 0);
+    final mine = s.structures.last;
+    await _mount(t, SettlementPanel(sim: s, initialPost: mine, close: () {}));
+    await _tap(t, find.textContaining('Acoger ·'));
+    expect(
+      find.textContaining('30 s sin personal · 24 s con Doros'),
+      findsOneWidget,
+    );
+    expect(s.workerAt(mine), isNull);
+    await _tap(t, find.text('Asignar a Doros'));
+    expect(s.workerAt(mine), Settler.doros);
+    expect(find.textContaining('Hierro ×1 en 24 s de día'), findsOneWidget);
+    await _tap(t, find.text('Volver'));
+    expect(find.text('Dejar el puesto'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

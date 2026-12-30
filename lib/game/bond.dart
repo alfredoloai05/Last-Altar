@@ -4,12 +4,133 @@ typedef CompanionGift = ({String passive, String call, String effect});
 
 const companionSpecies = ['wolf', 'eagle', 'lion', 'cerberus', 'phoenix'];
 
+enum CompanionSlot {
+  land('Tierra'),
+  air('Aire');
+
+  const CompanionSlot(this.label);
+  final String label;
+
+  static CompanionSlot of(String species) =>
+      species == 'eagle' || species == 'phoenix' ? air : land;
+}
+
+extension CompanionPlace on Unit {
+  CompanionSlot get slot => CompanionSlot.of(type);
+  double get reach => slot == CompanionSlot.air ? 4.5 : 1.28;
+}
+
 extension BondActions on Simulation {
   static const maxTrust = 10;
   static const passiveTrust = 2;
   static const activeTrust = 5;
   static const callCost = 15;
   static const callDelay = 32.0;
+  static const callRadius = 6;
+  static const elementThreshold = 50;
+
+  bool guardsAltar(Unit pet) =>
+      !inDungeon && (!pet.active || pet.order == 'Defender');
+
+  double companionRange(Unit pet) => switch (pet.order) {
+    'Permanecer' when pet.active => pet.reach,
+    'Atacar' when pet.active => 9,
+    _ => guardsAltar(pet) ? 6 : 3.8,
+  };
+
+  String companionElement(Unit pet) {
+    if (pet.type == 'phoenix') return 'fire';
+    if (affinity.abs() < elementThreshold) return 'hit';
+    return affinity < 0 ? 'void' : 'divine';
+  }
+
+  Unit? escort(CompanionSlot slot) => units
+      .where((u) => u.friendly && u.hp > 0 && u.active && u.slot == slot)
+      .firstOrNull;
+
+  // The frozen exterior can be inspected from a dungeon, never commanded.
+  Iterable<Unit> get garrison => (inDungeon ? _outside : units).where(
+    (u) => u.friendly && u.hp > 0 && !u.active,
+  );
+
+  int _nextCompanionId() {
+    final id = _count('companionSerial') + 1;
+    extra['companionSerial'] = id;
+    return id;
+  }
+
+  void _guardAltar(Unit pet) {
+    pet.active = false;
+    pet.order = 'Defender';
+  }
+
+  /// One change of order can exchange two members. Never leave a duplicate
+  /// slot or a half-applied exchange after a stale selection.
+  bool assign(Unit pet, String order) {
+    if (!_ours(pet) || !companionSpecies.contains(pet.type)) return false;
+    if (order == 'Guarnición') {
+      if (inDungeon) return false;
+      _guardAltar(pet);
+    } else {
+      if (!const {
+        'Atacar',
+        'Seguir',
+        'Defender',
+        'Permanecer',
+      }.contains(order)) {
+        return false;
+      }
+      if (!pet.active) {
+        if (inDungeon) return false;
+        final previous = escort(pet.slot);
+        if (previous != null) _guardAltar(previous);
+        pet.active = true;
+      }
+      pet.order = order;
+    }
+    extra['lesson:orders'] = true;
+    return true;
+  }
+
+  /// Old campaigns permitted three active companions of any species.
+  /// Preserve the first living member of each slot in save order. A displaced
+  /// dungeon companion must be moved, not copied, to the paused exterior.
+  void _restoreCompanions() {
+    final reserves = <Unit>{
+      if (inDungeon) ..._outside.where((u) => u.friendly && u.hp > 0),
+    };
+    final roster = [...pets, ...reserves];
+    if (roster.isEmpty) return;
+    var serial = _count('companionSerial');
+    for (final pet in roster) {
+      serial = math.max(serial, pet.bond?.id ?? 0);
+    }
+    extra['companionSerial'] = serial;
+    final ids = <int>{};
+    final occupied = <CompanionSlot>{};
+    final displaced = <String>[];
+    for (final pet in roster) {
+      final bond = pet.bond ??= Bond();
+      if (bond.id <= 0 || !ids.add(bond.id)) bond.id = _nextCompanionId();
+      final outside = reserves.contains(pet);
+      if (pet.active && !outside && occupied.add(pet.slot)) continue;
+      if (pet.active) displaced.add(pet.title);
+      _guardAltar(pet);
+      if (inDungeon && !outside) {
+        units.remove(pet);
+        pet.x = 1;
+        pet.y = -1;
+        _outside.add(pet);
+      }
+    }
+    if (displaced.isNotEmpty) {
+      final note = 'Ahora en la guarnición · ${displaced.join(', ')}';
+      extra['companionChange'] = note;
+      if (noticeAction == null && message.isEmpty) {
+        notifyAction(note, NoticeAction.companions);
+      }
+    }
+  }
 
   CompanionGift gift(Unit pet) => switch (pet.type) {
     'wolf' => (
@@ -146,7 +267,8 @@ extension BondActions on Simulation {
     if (!_ours(pet) || hp <= 0 || altarHp <= 0) return 'No disponible ahora.';
     if (!pet.active) return 'Activa primero a tu compañero.';
     if (trust(pet) < activeTrust) return 'Requiere vínculo $activeTrust.';
-    if (dist2(x, y, pet.x, pet.y) > 36) return 'Acércate a ${pet.title}.';
+    if (dist2(x, y, pet.x, pet.y) > callRadius * callRadius)
+      return 'Acércate a ${pet.title}.';
     final cooldown = pet.bond!.cooldown;
     if (cooldown > 0) return 'Recarga · ${cooldown.ceil()} s';
     if (energy < callCost) return 'Necesitas $callCost de energía.';

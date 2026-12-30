@@ -27,6 +27,7 @@ const hephaestusVow = Vow(
 // The offering is made in person at the forge. Its seal is the receipt,
 // including after restoring a save.
 const _expeditions = [...vows, hephaestusVow];
+const _withMarble = [..._expeditions, marbleVow];
 
 const vows = [
   Vow(
@@ -180,7 +181,11 @@ extension Omens on Simulation {
 
   // Older terrain has no guaranteed ash seam. Preserve its original offer.
   bool get hasAshQuest => _worldRevision >= 3 && _world.ashVeins.length == 2;
-  List<Vow> get objectives => hasAshQuest ? _expeditions : vows;
+  List<Vow> get objectives => !hasAshQuest
+      ? vows
+      : hasMarbleQuest
+      ? _withMarble
+      : _expeditions;
   int get ashIron => _count('ashIron').clamp(0, vowTotal(hephaestusVow));
   bool fulfilled(Vow v) =>
       v == hephaestusVow ? legendSolved(v.id) : extra['vow:${v.id}'] == true;
@@ -206,6 +211,7 @@ extension Omens on Simulation {
   }
 
   int vowTotal(Vow v) => switch (v.id) {
+    'marble' => 2,
     'hephaestus' => legends['hephaestus']!.offer['iron']!,
     'olympus' => legends.length,
     'pact' => 2,
@@ -217,6 +223,8 @@ extension Omens on Simulation {
     final total = vowTotal(v);
     if (fulfilled(v)) return total;
     switch (v.id) {
+      case 'marble':
+        return marbleCarried ? 1 : 0;
       case 'hephaestus':
         return ashIron;
       case 'olympus':

@@ -40,10 +40,12 @@ class GameHud extends StatefulWidget {
     this.onEffect,
     this.houseRequest = 0,
     this.onResident,
+    this.onPost,
   });
 
   final int houseRequest;
   final ValueChanged<Settler>? onResident;
+  final ValueChanged<Structure>? onPost;
   final Simulation sim;
   final AltarScene scene;
   final ValueListenable<int> refresh;
@@ -146,7 +148,7 @@ class _GameHudState extends State<GameHud> {
     setState(() => _sheet = sheet);
   }
 
-  void _panel(String name, {Settler? resident}) {
+  void _panel(String name, {Settler? resident, Structure? post}) {
     _stop();
     if (_shortcutsOpen) setState(() => _shortcutsOpen = false);
     final action = sim.noticeAction;
@@ -156,7 +158,9 @@ class _GameHudState extends State<GameHud> {
       sim.dismissNotice();
     }
     if (_sheet != null) _show(null);
-    if (resident != null && widget.onResident != null) {
+    if (post != null && widget.onPost != null) {
+      widget.onPost!(post);
+    } else if (resident != null && widget.onResident != null) {
       widget.onResident!(resident);
     } else {
       widget.onPanel(name);
@@ -689,12 +693,20 @@ class _GameHudState extends State<GameHud> {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (sim.heroFall case final attacker?)
+                        Text(
+                          'Te derribó $attacker',
+                          style: hudLetter(14, hudRose, true),
+                        ),
                       Text(
                         'Renaces en ${sim.respawn.ceil()} s',
                         style: hudTitle(24),
                       ),
                       const SizedBox(height: 6),
-                      Text('El altar sigue en peligro', style: hudLetter(14)),
+                      Text(
+                        'Altar al ${(100 * sim.altarHp / sim.altarMax).round().clamp(0, 100)} %',
+                        style: hudLetter(14, hudCyan, true),
+                      ),
                     ],
                   ),
                 ),

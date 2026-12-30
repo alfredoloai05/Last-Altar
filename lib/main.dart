@@ -13,6 +13,7 @@ import 'domain/story.dart';
 import 'domain/workshop.dart';
 import 'game/simulation.dart';
 import 'render/scene.dart';
+import 'ui/chronicle_view.dart';
 import 'ui/explore.dart';
 import 'ui/hero_sheet.dart';
 import 'ui/hud.dart';
@@ -93,6 +94,7 @@ class _RealmState extends State<Realm>
   late final config = {...db.settings};
   final sound = Soundscape();
   Simulation? sim;
+  RunChronicle? selectedRun;
   late Workshop gear;
   late AltarScene scene;
   late final Ticker ticker;
@@ -100,6 +102,7 @@ class _RealmState extends State<Realm>
   int slot = 1, rate = 1;
   int houseRequest = 0;
   Settler? selectedResident;
+  Structure? selectedPost;
   String page = 'title';
   bool busy = false, inactive = false, overlay = false;
   String? failure;
@@ -175,12 +178,13 @@ class _RealmState extends State<Realm>
     });
   }
 
-  void _show(String id, {Settler? resident}) {
+  void _show(String id, {Settler? resident, Structure? post}) {
     if (page == 'journal' && sim != null) sim!.extra['journalDay'] = sim!.day;
     if (sim != null) sim!.move(0, 0);
     setState(() {
       page = id;
       selectedResident = resident;
+      selectedPost = post;
     });
     if (id == 'play') pulse.value++;
   }
@@ -198,6 +202,10 @@ class _RealmState extends State<Realm>
         _show(sim == null ? 'title' : 'pause');
       case 'defeat':
         _exit();
+      case 'memory':
+        _show('chronicles');
+      case 'chronicles':
+        _show('stats');
       default:
         _show(sim == null ? 'title' : 'play');
     }
@@ -265,17 +273,43 @@ class _RealmState extends State<Realm>
     }
   }
 
-  Future<void> _exit() async {
+  Future<void> _exit() => _leaveCampaign();
+
+  // A retry must wait for the losing save, even if tapped on the first
+  // frame of the defeat panel. Never reuse an occupied slot from Legado.
+  Future<void> _leaveCampaign({
+    bool fresh = false,
+    RunChronicle? repeat,
+  }) async {
     if (busy) return;
     setState(() => busy = true);
     final ok = await _persist();
     if (!mounted) return;
     if (ok) {
-      ticker.stop();
+      final preferred = sim == null ? null : slot;
+      if (ticker.isActive) ticker.stop();
       sim = null;
       page = 'title';
       failure = null;
       _music();
+      if (fresh || repeat != null) {
+        final free = preferred != null && !db.slots.containsKey(preferred)
+            ? preferred
+            : [1, 2, 3].where((n) => !db.slots.containsKey(n)).firstOrNull;
+        if (free == null) {
+          page = 'memory';
+          failure =
+              'Los tres espacios están ocupados. Tus campañas se conservan.';
+        } else {
+          slot = free;
+          if (repeat != null) {
+            busy = false;
+            await _enter(slot, fresh: repeat.restart());
+            return;
+          }
+          page = 'create';
+        }
+      }
     }
     setState(() => busy = false);
   }
@@ -376,6 +410,7 @@ class _RealmState extends State<Realm>
                   key: ObjectKey(scene),
                   houseRequest: houseRequest,
                   onResident: (who) => _show('settlement', resident: who),
+                  onPost: (post) => _show('settlement', post: post),
                   sim: s,
                   scene: scene,
                   refresh: pulse,
@@ -411,7 +446,19 @@ class _RealmState extends State<Realm>
               game.extra.addAll(data);
               _enter(slot, fresh: game);
             }, outfit: config['outfit'] ?? 0),
-            'stats' => Legacy(db.totals(), _back),
+            'stats' => Legacy(
+              db.totals(),
+              _back,
+              onChronicles: () => _show('chronicles'),
+            ),
+            'chronicles' => ChronicleList(
+              db: db,
+              close: _back,
+              select: (run) {
+                selectedRun = run;
+                _show('memory');
+              },
+            ),
             'options' => Settings(config, _setting, _back),
             'pause' => Tablet(
               'Pausa',
@@ -449,30 +496,21 @@ class _RealmState extends State<Realm>
               ),
               width: 405,
             ),
-            'defeat' => Tablet(
-              'El altar ha caído',
-              null,
-              SingleChildScrollView(
-                child: Column(
-                  children: [
-                    Text('${s!.nightsSurvived} noches', style: book(35)),
-                    Text(
-                      '${s.kills} enemigos  ·  ${s.bosses} jefes  ·  ${s.built} obras',
-                      style: small,
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'La última chispa enciende otro universo. Tu historia queda en el legado de los mundos.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-              footer: Rune('Volver al menú', _exit, lit: true),
-              width: 510,
+            'defeat' || 'memory' => ChroniclePage(
+              run: s?.chronicle ?? selectedRun!,
+              archived: page == 'memory',
+              canStart: page == 'defeat' || db.slots.length < 3,
+              close: _back,
+              newWorld: () => _leaveCampaign(fresh: true),
+              repeat: (run) => _leaveCampaign(repeat: run),
             ),
-            'map' || 'discovery' || 'hephaestus' || 'pets' => ExplorePanel(
+            'map' ||
+            'survey' ||
+            'discovery' ||
+            'hephaestus' ||
+            'pets' => ExplorePanel(
               sim: s!,
+              survey: page == 'survey',
               pets: page == 'pets',
               discoveries: page == 'discovery' || page == 'hephaestus',
               initialLegend: page == 'hephaestus' ? page : null,
@@ -483,6 +521,7 @@ class _RealmState extends State<Realm>
               sim: s!,
               close: _back,
               initialResident: selectedResident,
+              initialPost: selectedPost,
               buildHouse: () {
                 houseRequest++;
                 _show('play');
@@ -491,6 +530,7 @@ class _RealmState extends State<Realm>
             'alchemy' ||
             'nectar' ||
             'anvil' ||
+            'marble' ||
             'spells' ||
             'runes' ||
             'flame' ||
