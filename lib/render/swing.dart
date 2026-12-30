@@ -1,8 +1,92 @@
 part of 'scene.dart';
 
+extension CombatPicking on AltarScene {
+  /// The hit area extends from the enemy's feet to its head. Keep taps on
+  /// nearby terrain working even when zoomed out or a unit is hidden by fog.
+  Unit? enemyAt(Offset local) {
+    final p = (local - _origin) / _scale;
+    Unit? best;
+    var score = double.infinity;
+    for (final u in sim.units) {
+      if (u.hp <= 0 || u.friendly || !sim.revealed(u.x.round(), u.y.round())) {
+        continue;
+      }
+      final foot = _project(u.x, u.y);
+      final dx = (p.dx - foot.dx).abs(), dy = foot.dy - p.dy;
+      final width = u.boss ? 38.0 : 17.0;
+      final height = _spriteHeight(u);
+      if (dx > width || dy < -4 || dy > height + 3) continue;
+      final d = dx * dx + (dy - height * .48).abs() * 6;
+      if (d < score) {
+        score = d;
+        best = u;
+      }
+    }
+    return best;
+  }
+}
+
+double _spriteHeight(Unit u) => u.boss
+    ? 87
+    : u.flying
+    ? 55
+    : _Invader.byType[u.type]?.height ?? 42;
+
 /// Impact and motion share the lifetime of one input. The blade trails follow
 /// the hand while the sparks stay where the enemy was hit.
 extension _WeaponMotion on AltarScene {
+  void _showMark(Canvas c, Unit u, Offset p) {
+    final focus = p.translate(0, -_spriteHeight(u) - 14 + math.sin(_t * 5) * 2);
+    _labels.add(() => _gem(c, focus, 0xff5ef6ef));
+  }
+
+  // Hold the contact pose for a few frames on a heavy blow. Controls,
+  // simulation and enemy attack warnings continue to run in real time.
+  double _swingProgress(HeroStrike swing) {
+    final t = (1 - swing.life / swing.total).clamp(0.0, 1.0);
+    if (!swing.heavy || !swing.landed || t < .29) return t;
+    if (t < .43) return .29;
+    return .29 + (t - .43) * .71 / .57;
+  }
+
+  void _chargeHalo(Canvas c) {
+    final progress = sim.chargeProgress;
+    final ready = sim.chargeReady;
+    final color = ready ? 0xffffdb77 : 0xff87eeff;
+    final size = 31 - 12 * progress;
+    _ring(c, Offset.zero, size, color);
+    if (_particles) {
+      _glow(
+        c,
+        const Offset(0, -18),
+        22 + 15 * progress,
+        ready ? 0xaff89427 : 0x8079e9ff,
+      );
+    }
+    for (int i = 0; i < 3; i++) {
+      final a = _t * 5 + i * math.pi * 2 / 3;
+      _gem(c, Offset(math.cos(a) * size, math.sin(a) * size / 2), color);
+    }
+  }
+
+  void _dodgeTrail(Canvas c) {
+    final t = sim.dodgeProgress;
+    final tail = _project(sim.x - sim.dodgeX, sim.y - sim.dodgeY) * (2.2 * t);
+    final k = math.sin(t * math.pi);
+    for (int i = 0; i < 5; i++) {
+      final spot = Offset(0, -6.0 - i * 6);
+      c.drawLine(
+        spot + tail * (.52 + (i * 3 % 5) * .12),
+        spot + tail * .08,
+        _line
+          ..color = Color(
+            ((k * 210).round() << 24) | (i.isEven ? 0x77d8fc : 0xfaffff),
+          )
+          ..strokeWidth = i == 2 ? 3 : 1.6,
+      );
+    }
+  }
+
   // The two inward tips indicate the one enemy a tap would hit. Leave the
   // body and the ground telegraphs clear, including under large bosses.
   void _markTarget(Canvas c, Unit u, Offset foot) {
@@ -31,11 +115,11 @@ extension _WeaponMotion on AltarScene {
     bool mirror,
     double angle,
   ) {
-    final progress = (1 - hit.life / hit.total).clamp(0.0, 1.0);
+    final progress = _swingProgress(hit);
     final frame = (progress * 9).floor();
     if (frame >= 8) return;
     final thrust = hit.weapon == 'Lanza' || hit.weapon == 'Puños';
-    final heavy = hit.critical || hit.combo == 3 || hit.weapon == 'Martillo';
+    final heavy = hit.heavy;
     final violet = hit.type == 'void';
     final reverse = hit.combo == 2;
     final scale = switch (hit.weapon) {
@@ -75,11 +159,27 @@ extension _WeaponMotion on AltarScene {
   void _impact(Canvas c, HeroStrike hit, Offset point, double t) {
     if (!hit.landed || t < .18) return;
     final f = (t - .18) / .82;
-    final heavy = hit.critical || hit.combo == 3 || hit.weapon == 'Martillo';
+    final heavy = hit.heavy;
     final violet = hit.type == 'void';
     final tone = violet ? 0xe595ff : 0xffb53d;
     final glow = violet ? 0x9bce4aff : 0x9bff871f;
     final power = (1 - f) * (heavy ? 1.35 : 1);
+    if (hit.charged || hit.combo == 3) {
+      final hammer = hit.weapon == 'Martillo';
+      if (hammer || hit.weapon == 'Espada' || hit.weapon == 'Hoja corrupta') {
+        final center = hammer ? point.translate(0, 17) : _project(hit.x, hit.y);
+        final radius = (hammer ? 108 : 79) * math.sqrt(f);
+        _ring(c, center, radius, (((1 - f) * 230).round() << 24) | tone);
+        if (_particles) {
+          _ring(
+            c,
+            center,
+            radius * .88,
+            (((1 - f) * 170).round() << 24) | 0xfff0b5,
+          );
+        }
+      }
+    }
     final b = _Brush(c);
     c.save();
     c.translate(point.dx.roundToDouble(), point.dy.roundToDouble());
@@ -115,6 +215,147 @@ extension _WeaponMotion on AltarScene {
       }
     }
     c.restore();
+  }
+}
+
+extension _CombatEchoes on AltarScene {
+  void _combatEchoes(Canvas c, Rect view) {
+    if (sim.impacts.isEmpty) return;
+    final labels = <Offset>[];
+    for (final hit in sim.impacts) {
+      if (hit.room != sim.room) continue;
+      final p = _project(hit.x, hit.y);
+      if (!view.inflate(94).contains(p)) continue;
+      final t = ((sim.elapsed - hit.time) / CombatImpact.lifetime).clamp(
+        0.0,
+        1.0,
+      );
+      final corpse = hit.corpse;
+      if (corpse != null && t < .7) {
+        _layers.add((
+          depth: p.dy - .5,
+          paint: () => _dissolve(c, _Invader.byType[corpse], hit, p, t / .7),
+        ));
+      }
+      if (hit.damage == 0) continue;
+      var label = p.translate(hit.hero ? -18 : 0, -49 - 35 * math.sqrt(t));
+      // Separate simultaneous hits on a single target. Avoid an unreadable
+      // tower of numbers in a large crowd.
+      bool occupied(Offset point) => labels.any(
+        (q) => (point.dx - q.dx).abs() < 32 && (point.dy - q.dy).abs() < 16,
+      );
+      if (occupied(label)) label = label.translate(0, -18);
+      if (occupied(label)) label = label.translate(0, -18);
+      if (occupied(label)) continue;
+      labels.add(label);
+      _labels.add(() => _floatDamage(c, hit, label, t));
+    }
+  }
+
+  void _dissolve(
+    Canvas c,
+    _Invader? kind,
+    CombatImpact hit,
+    Offset p,
+    double t,
+  ) {
+    final foot = kind == _Invader.harpy ? p.translate(0, -33 + 20 * t) : p;
+    final center = foot.translate((hit.mirror ? 1 : -1) * 6 * t, 0);
+    final edge = -61 + 74 * t;
+    if (kind != null) {
+      c.save();
+      c.clipRect(
+        Rect.fromLTWH(center.dx - 42, center.dy + edge, 84, 82),
+        doAntiAlias: false,
+      );
+      _stampInvader(c, kind, 0, center, hit.mirror, alpha: .84 * (1 - t));
+      c.restore();
+    }
+    if (!_particles) return;
+    for (int i = 0; i < 13; i++) {
+      final n = _hash(i, hit.damage);
+      final x = (n % 25 - 12) * (1 + t);
+      final y = edge - ((n ~/ 8) % 43) * t;
+      final side = (2 + n % 3) * (1 - t);
+      final tone = hit.execution
+          ? 0xffb441
+          : i.isEven
+          ? 0x9deef7
+          : 0xffeac2;
+      c.drawRect(
+        Rect.fromLTWH(center.dx + x, center.dy + y, side, side),
+        _brush..color = Color((((1 - t) * 240).round() << 24) | tone),
+      );
+    }
+  }
+
+  void _floatDamage(Canvas c, CombatImpact hit, Offset point, double t) {
+    final tone = hit.hero
+        ? 0xff7971
+        : hit.execution
+        ? 0xffad50
+        : hit.critical
+        ? 0xffdc57
+        : 0xfff6d1;
+    final marks = [
+      if (hit.hero) 10,
+      if (hit.execution) 12,
+      for (final code in hit.damage.toString().codeUnits) code - 48,
+      if (hit.critical) 11,
+    ];
+    final opacity = ((1 - t) * 3).clamp(0.0, 1.0);
+    final size =
+        ((hit.critical || hit.execution ? 1.34 : 1.06) +
+            .22 * (1 - 4 * t).clamp(0.0, 1.0)) /
+        math.sqrt(_scale);
+    for (int i = 0; i < marks.length; i++) {
+      final glyph = marks[i];
+      // Cache individual digits, never a floating damage value or enemy id.
+      _atlas.stamp(
+        c,
+        ('damage', glyph, tone),
+        point.translate((i - (marks.length - 1) / 2) * 8 * size, 0),
+        (b) => _paintDigit(b, glyph, tone),
+        scale: size,
+        alpha: opacity,
+        w: 12,
+        h: 16,
+        foot: 8,
+      );
+    }
+  }
+}
+
+void _paintDigit(_Brush b, int glyph, int tone) {
+  const font = [
+    [7, 5, 5, 5, 7],
+    [2, 6, 2, 2, 7],
+    [7, 1, 7, 4, 7],
+    [7, 1, 7, 1, 7],
+    [5, 5, 7, 1, 1],
+    [7, 4, 7, 1, 7],
+    [7, 4, 7, 5, 7],
+    [7, 1, 1, 2, 2],
+    [7, 5, 7, 5, 7],
+    [7, 5, 7, 1, 7],
+    [0, 0, 7, 0, 0],
+    [2, 2, 2, 0, 2],
+    [7, 7, 2, 7, 5],
+  ];
+  for (final border in [1, 0]) {
+    final side = 2 + border * 2;
+    for (int row = 0; row < 5; row++) {
+      for (int col = 0; col < 3; col++) {
+        if (font[glyph][row] & (4 >> col) == 0) continue;
+        b.box(
+          2 * col - 3 - border,
+          2 * row - 5 - border,
+          side,
+          side,
+          border == 1 ? 0x160e20 : tone,
+        );
+      }
+    }
   }
 }
 

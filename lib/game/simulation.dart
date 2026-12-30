@@ -7,6 +7,12 @@ import 'world.dart';
 export 'entities.dart';
 
 part 'campaign.dart';
+part 'arcana.dart';
+part 'recipes.dart';
+part 'discoveries.dart';
+part 'settlement.dart';
+part 'bond.dart';
+part 'omens.dart';
 part 'combat.dart';
 part 'enemies.dart';
 part 'explore.dart';
@@ -14,7 +20,15 @@ part 'fortress.dart';
 part 'save.dart';
 
 /// Optional follow-up on a world event. The HUD chooses how to display it.
-enum NoticeAction { companions, trade, equipment, repair }
+enum NoticeAction {
+  companions,
+  trade,
+  equipment,
+  repair,
+  discovery,
+  settlement,
+  alchemy,
+}
 
 /// A deterministic, camera-independent campaign. Time advances only via [step].
 /// Positions are tile centres, measured in tiles. The altar is always at (0,0).
@@ -105,6 +119,10 @@ class Simulation {
   double get altarMax => _altar.maxHp;
   set altarMax(double h) => _altar.maxHp = h;
   double? targetX, targetY;
+  Unit? _markedEnemy;
+  double? _chargeSince;
+  final _impacts = <CombatImpact>[];
+  double _dodgeLeft = 0, _dodgeX = 0, _dodgeY = 0;
   double _harvest = 0;
   bool get gathering => _harvest > 0;
   double _dx = 0,
@@ -114,7 +132,8 @@ class Simulation {
       _heroCooldown = 0,
       _guardCooldown = 0,
       _invulnerable = 0;
-  bool get moving => respawn <= 0 && (_dx != 0 || _dy != 0 || targetX != null);
+  bool get moving =>
+      respawn <= 0 && (dodging || _dx != 0 || _dy != 0 || targetX != null);
   double get facingX => _facingX;
   double get facingY => _facingY;
   void _face(double dx, double dy) {
@@ -244,6 +263,9 @@ class Simulation {
       return;
     }
     elapsed += dt;
+    if (_impacts.isNotEmpty) {
+      _impacts.removeWhere((i) => elapsed - i.time >= CombatImpact.lifetime);
+    }
     _messageTime -= dt;
     if (_messageTime <= 0 && _message.isNotEmpty) dismissNotice();
     for (var i = 0; i < cooldowns.length; i++) {
@@ -274,9 +296,14 @@ class Simulation {
                     math.max(0, affinity) * .03) *
                 (night ? (difficulty == 'Aprendiz' ? .8 : .4) : 1)
           : 0;
-      hp = math.min(maxHp, hp + dt * (regen + _mod('regen')));
+      hp = math.min(maxHp, hp + dt * (regen + _mod('regen') + brewRegen));
       final wasInside = inDungeon;
-      _walk(dt);
+      if (dodging && targetX == null) {
+        _stepDodge(dt);
+      } else {
+        _dodgeLeft = 0;
+        _walk(dt);
+      }
       if (wasInside != inDungeon || choices.isNotEmpty) return;
     }
     for (final s in shots) {

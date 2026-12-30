@@ -104,6 +104,8 @@ class _SkillTreeState extends State<_SkillTree> {
     final color = _tones[branch] ?? hudCyan;
     final blocked = _blocked(branch);
     final rank = _ranks[_focus] ?? 0;
+    final mastery = masteries[branch]!;
+    final mastered = widget.sim.mastered(branch);
     return _column([
       _fit(Text('Árbol de habilidades', style: hudTitle(compact ? 20 : 24))),
       SizedBox(height: compact ? 5 : 14),
@@ -121,6 +123,17 @@ class _SkillTreeState extends State<_SkillTree> {
       Text(
         parts.last,
         style: hudLetter(14, hudCream),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: 7),
+      Text(
+        mastered ? 'Maestría activa' : '${mastery.$1} + ${mastery.$2}',
+        style: hudLetter(13, mastered ? hudCyan : hudGold, true),
+        textAlign: TextAlign.center,
+      ),
+      Text(
+        mastery.$3,
+        style: hudLetter(12, hudCream),
         textAlign: TextAlign.center,
       ),
       Divider(

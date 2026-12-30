@@ -58,6 +58,31 @@ const resourcesEs = {
 };
 const types = ['Arma', 'Armadura', 'Talismán'];
 
+/// Dedications are paid once per piece. Two pieces give a small bonus,
+/// three require committing both the weapon and the two equipment slots.
+enum Regalia {
+  aegis('Atenea', 3, '+3 defensa', '+15 % ingeniería', {
+    'iron': 4,
+    'gold': 6,
+    'crystal': 1,
+  }),
+  hunt('Artemisa', 4, '+6 % crítico', '+12 % velocidad de ataque', {
+    'wood': 12,
+    'gold': 8,
+    'herb': 3,
+  }),
+  oracle('Apolo', 6, '+8 magia', '+1 vida por segundo', {
+    'divine': 1,
+    'crystal': 2,
+    'gold': 10,
+  });
+
+  const Regalia(this.title, this.day, this.pair, this.full, this.cost);
+  final String title, pair, full;
+  final int day;
+  final Map<String, int> cost;
+}
+
 class Workshop {
   Workshop(this.s);
   final Simulation s;
@@ -86,6 +111,31 @@ class Workshop {
   int get space => 6 + value('bagUp') * 3 + value('Fuerza') ~/ 3;
   int get points =>
       3 * (s.level - 1) - attributes.fold<int>(0, (sum, k) => sum + value(k));
+  Regalia? dedication(Data entry) =>
+      Regalia.values.where((e) => e.name == entry['dedication']).firstOrNull;
+  int setCount(Regalia set) => bag
+      .where(
+        (e) =>
+            e['equipped'] == true &&
+            e['life'] > 0 &&
+            e['dedication'] == set.name,
+      )
+      .length;
+  String dedicate(Data entry, Regalia set) {
+    if (!bag.contains(entry) ||
+        entry['life'] <= 0 ||
+        s.over ||
+        s.respawn > 0 ||
+        s.choices.isNotEmpty)
+      return 'Necesitas una pieza en buen estado';
+    if (s.day < set.day) return 'Disponible el día ${set.day}';
+    if (dedication(entry) != null) return 'Esta pieza ya tiene una dedicación';
+    if (!pay(set.cost)) return 'Te faltan materiales';
+    entry['dedication'] = set.name;
+    refresh();
+    return 'Pieza consagrada a ${set.title}';
+  }
+
   bool pay(Map<String, int> price) {
     if (price.entries.any((p) => s.resources[p.key]! < p.value)) return false;
     for (final e in price.entries) {
@@ -115,7 +165,11 @@ class Workshop {
     final int bonus = w?['power'] ?? 0;
     final int accessory = equipped(2)?['power'] ?? 0;
     final int defense = equipped(1)?['power'] ?? 0;
+    final aegis = setCount(Regalia.aegis),
+        hunt = setCount(Regalia.hunt),
+        oracle = setCount(Regalia.oracle);
     d['weapon'] = classes[id];
+    d['sigil'] = w?['sigil'] ?? '';
     d['bonusDamage'] =
         value('Fuerza') * 2 +
         bonus +
@@ -127,6 +181,7 @@ class Workshop {
             : 0);
     d['haste'] =
         value('Agilidad') * 4 +
+        (hunt >= 3 ? 12 : 0) +
         (id == 6
             ? 38
             : id == 5
@@ -134,16 +189,19 @@ class Workshop {
             : 0);
     d['armor'] =
         value('Resistencia') +
+        (aegis >= 2 ? 3 : 0) +
         defense ~/ 2 +
         (id == 2 ? 4 : 0) -
         3 * value('curse');
     d['magic'] =
         value('Inteligencia') * 3 +
+        (oracle >= 2 ? 8 : 0) +
         accessory +
         ([7, 8].contains(id) ? bonus : 0);
-    d['regen'] = value('Vitalidad') * .12;
-    d['crit'] = value('Destreza') * 2 + (id == 6 ? 12 : 0);
-    d['engineering'] = value('Ingeniería') * 5;
+    d['regen'] = value('Vitalidad') * .12 + (oracle >= 3 ? 1 : 0);
+    d['crit'] =
+        value('Destreza') * 2 + (id == 6 ? 12 : 0) + (hunt >= 2 ? 6 : 0);
+    d['engineering'] = value('Ingeniería') * 5 + (aegis >= 3 ? 15 : 0);
     d['luck'] = value('Suerte') * 3;
     final int rank = w?['rank'] ?? 0;
     d['range'] = switch (id) {

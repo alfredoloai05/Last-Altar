@@ -69,7 +69,7 @@ enum _Prop {
     'brush' => scrub,
     'ruin' => rubble,
     'stela' => column,
-    'portico' => portico,
+    'legend' || 'portico' => portico,
     'brazier' => brazier,
     'amphora' => jars,
     'crypt' => masonry,
@@ -115,6 +115,26 @@ extension _Scenery on AltarScene {
     final sheets = _landscapes;
     if (sheets == null) return;
     final tint = _moonlight(prop);
+    final leaves =
+        prop == _Prop.olive ||
+        prop == _Prop.pine ||
+        prop == _Prop.oak ||
+        prop == _Prop.cypress ||
+        prop == _Prop.spectral ||
+        prop == _Prop.herb ||
+        prop == _Prop.scrub;
+    if (leaves && _particles) {
+      // Anchor each plant at ground level. The wind front travels through
+      // world space, so moving the camera never changes its phase.
+      final phase = (p.dx + (sim.x - sim.y) * 32) * .019;
+      final sway =
+          _wilds.wind *
+          (math.sin(_t * 2 - phase) + .33 * math.sin(_t * 4.3 - phase * 2));
+      c.save();
+      c.translate(p.dx, p.dy);
+      c.rotate(prop.h < 25 ? sway * 2 : sway);
+      c.translate(-p.dx, -p.dy);
+    }
     _atlas.stamp(
       c,
       (prop, tint, rise),
@@ -142,6 +162,7 @@ extension _Scenery on AltarScene {
       alpha: opacity,
       mirror: mirror,
     );
+    if (leaves && _particles) c.restore();
   }
 
   void _detailLight(
@@ -226,4 +247,281 @@ extension _Scenery on AltarScene {
         break;
     }
   }
+}
+
+extension _LegendArt on AltarScene {
+  void _monument(Canvas c, Legend site, Offset p, int x, int y) {
+    final cleared = sim.legendSolved(site.id);
+    final tint = switch (site.id) {
+      'persephone' => 0xff90b3,
+      'styx' => 0x6affed,
+      'crete' || 'hephaestus' => 0xff964b,
+      'titans' => 0xc69aff,
+      'athena' => 0x72baff,
+      _ => 0xffdc72,
+    };
+    final pulse = math.sin(_t * 2 + x);
+    final focus = p.translate(0, -32);
+    _layers.add((
+      depth: p.dy - .1,
+      paint: () {
+        final alpha = p.dx.abs() < 36 && p.dy > 0 && p.dy < 68 ? .44 : 1.0;
+        _shadow(c, p, 77);
+        void stamp(_Prop prop, double dx, double dy, double size) =>
+            _paintProp(c, prop, p.translate(dx, dy), alpha, scale: size);
+        _atlas.stamp(
+          c,
+          ('dais', site.id),
+          p,
+          (b) => _platform(b, site.id, tint),
+          alpha: alpha,
+        );
+        switch (site.id) {
+          case 'persephone':
+            stamp(_Prop.portico, 1, -7, .82);
+            stamp(_Prop.cypress, -28, -2, .65);
+            stamp(_Prop.cypress, 27, -2, .54);
+            stamp(_Prop.herb, -18, 4, 1);
+            stamp(_Prop.herb, 10, -2, .89);
+            stamp(_Prop.herb, 22, 4, .8);
+          case 'hephaestus':
+            stamp(_Prop.volcanic, -7, -6, .93);
+            stamp(_Prop.ore, 17, 5, .81);
+            stamp(_Prop.brazier, -19, 1, 1.36);
+            if (_particles) _embers(c, p.translate(-18, -40), 0xffb43a, 6);
+          case 'athena':
+            stamp(_Prop.column, -24, -4, 1.15);
+            stamp(_Prop.column, 24, -4, 1.15);
+            stamp(_Prop.shrine, 0, 2, 1.04);
+            stamp(_Prop.jars, -24, 6, .68);
+          case 'styx':
+            stamp(_Prop.spectral, -12, -8, .84);
+            stamp(_Prop.column, 20, -6, .85);
+            stamp(_Prop.rubble, -25, 1, .55);
+            if (_particles)
+              _ring(c, p.translate(4, 3), 8 + pulse * 3, 0xbbabfffa);
+          case 'crete':
+            stamp(_Prop.column, -28, -6, .78);
+            stamp(_Prop.column, 28, -6, .78);
+            stamp(_Prop.tomb, 0, -5, 1.17);
+          case 'titans':
+            stamp(_Prop.cliff, 0, -7, .85);
+            stamp(_Prop.rubble, -19, 4, .67);
+            stamp(_Prop.crystal, 21, 5, .83);
+          case 'olympus':
+            stamp(_Prop.portico, 0, -6, .92);
+            stamp(_Prop.brazier, -25, 3, 1);
+            stamp(_Prop.brazier, 25, 3, 1);
+        }
+        _atlas.stamp(
+          c,
+          ('emblem', site.id),
+          p,
+          (b) => _emblem(b, site.id, tint),
+          alpha: alpha,
+        );
+        if (!cleared) {
+          _glow(c, focus, 29 + pulse * 3, tint | 0x77000000);
+          final star = p.translate(0, -78 + pulse * 2);
+          _gem(c, star, tint | 0xff000000);
+          if (_particles) _embers(c, p.translate(-3, -7), tint, 5);
+        }
+        _hit(p, x, y, 64, 72);
+      },
+    ));
+  }
+}
+
+void _platform(_Brush b, String id, int tint) {
+  b.oval(0, 1, 37, 14, _ink);
+  b.oval(0, -1, 37, 14, 0x9d8057);
+  b.oval(0, -2, 36, 13, 0xe4c584);
+  b.oval(0, -2, 34, 12, 0x51465a);
+  for (int i = 0; i < 24; i++) {
+    final a = i * math.pi / 12;
+    final x = (math.cos(a) * 32).round(), y = (math.sin(a) * 11).round();
+    b.box(x - 1, y - 2, 3, 2, i % 3 == 0 ? tint : _bronze);
+  }
+  if (id == 'styx') {
+    b.oval(0, -1, 31, 10, 0x206677);
+    b.oval(1, -2, 28, 8, 0x123755);
+    for (var i = 0; i < 18; i++) {
+      final k = _hash(i, 4);
+      b.box(
+        k % 38 - 19,
+        (k >> 6) % 10 - 5,
+        2 + k % 5,
+        1,
+        i.isEven ? 0x46bab3 : 0x99dfec,
+      );
+    }
+  }
+}
+
+void _emblem(_Brush b, String id, int tint) {
+  switch (id) {
+    case 'titans':
+      // A petrified, half-buried hand.
+      for (var i = 0; i < 5; i++) {
+        final x = -16 + i * 6;
+        final top = const [-28, -43, -47, -42, -35][i];
+        b.box(x, top, 6, -top - 8, 0x302b44);
+        b.box(x + 1, top - 1, 5, -top - 13, 0x847e89);
+        b.box(x + 1, top, 2, -top - 17, _marble);
+        b.box(x + 1, top + 6, 5, 1, 0x51435c);
+      }
+      b.polygon([-16, -21, 11, -25, 6, -3, -8, -3], 0xa5988a);
+      b.gem(-3, -16, 6, 0x513565);
+      b.gem(-3, -16, 4, tint);
+      b.star(-3, -16, 2, _spark);
+    case 'crete':
+      for (final side in [-1, 1]) {
+        b.polygon([
+          side * 6,
+          -48,
+          side * 20,
+          -53,
+          side * 17,
+          -67,
+          side * 14,
+          -56,
+          side * 6,
+          -55,
+        ], _bronze);
+        b.stroke(side * 8, -53, side * 15, -55, _gold, 2);
+        b.stroke(side * 15, -55, side * 17, -63, _spark);
+      }
+    case 'hephaestus':
+      b.box(-7, -13, 14, 11, _ink);
+      b.box(-12, -5, 24, 5, _ink);
+      b.box(-10, -5, 17, 2, 0x99a5ba);
+      b.polygon([-18, -20, 17, -20, 17, -13, 5, -10, -6, -11], _ink);
+      b.box(-11, -19, 27, 3, 0x7699ae);
+      b.box(-17, -21, 34, 2, _marble);
+      b.gem(0, -14, 3, tint);
+    case 'persephone':
+      for (var i = 0; i < 5; i++) {
+        final x = -18 + i * 8;
+        final y = -45 + i * -2;
+        b.stroke(x, y, x + 2, y + 9, 0x407241);
+        b.oval(x + 2, y + 9, 3, 3, 0x931d49);
+        b.oval(x + 1, y + 8, 2, 2, tint);
+        b.dot(x, y + 8, _spark);
+      }
+    case 'olympus':
+      b.polygon([
+        -2,
+        -53,
+        8,
+        -53,
+        0,
+        -37,
+        9,
+        -37,
+        -8,
+        -16,
+        -2,
+        -32,
+        -10,
+        -32,
+      ], _gold);
+      b.stroke(0, -48, -5, -35, _spark, 2);
+    case 'styx':
+    case 'athena':
+      b.gem(0, -52, 5, _ink);
+      b.gem(0, -52, 4, tint);
+      b.star(0, -52, 2, _spark);
+  }
+}
+
+extension _Wayside on AltarScene {
+  void _wayside(Canvas c, String kind, Offset p, int x, int y) {
+    if (kind == 'bridge') {
+      _atlas.stamp(c, kind, p, _timberSpan);
+      return;
+    }
+    final ford = kind == 'ford';
+    _layers.add((
+      depth: p.dy,
+      paint: () {
+        final faded = p.dx.abs() < 20 && p.dy > 0 && p.dy < 32;
+        _shadow(c, p, 35);
+        _atlas.stamp(
+          c,
+          kind,
+          p,
+          ford ? _bank : _hoplite,
+          alpha: faded ? .43 : 1,
+        );
+        _hit(p, x, y, 40, 36);
+        if (!faded)
+          _gem(
+            c,
+            p.translate(0, -42 + math.sin(_t * 2 + x) * 2),
+            ford ? 0xff8ffafa : 0xffffd682,
+          );
+      },
+    ));
+  }
+}
+
+void _timberSpan(_Brush b) {
+  for (int i = 0; i < 8; i++) {
+    final x = -i * 4, y = 13 - i * 2;
+    // Underlying slats run across the flow. The deck meets both banks of
+    // the water diamond along x ± 1, never along the other diagonal.
+    final shade = i.isEven ? 0x985a35 : 0xa26b40;
+    b.stroke(x, y, x + 31, y - 16, _ink, 5);
+    b.stroke(x, y, x + 31, y - 16, shade, 4);
+    b.stroke(x + 1, y, x + 30, y - 15, 0xefba70);
+    b.stroke(x + 6, y - 1, x + 18, y - 7, 0x713f29);
+    b.box(x + 2, y, 2, 2, _ink);
+    b.box(x + 29, y - 13, 2, 2, _ink);
+  }
+  for (final (x, y) in const [(-29, 0), (0, -15), (0, 14), (29, 0)]) {
+    b.box(x - 2, y - 12, 5, 14, 0x452b23);
+    b.box(x - 1, y - 11, 2, 12, 0xae7545);
+    b.box(x - 2, y - 12, 5, 2, 0xffdb91);
+    b.box(x - 2, y - 7, 5, 2, 0xd0975d);
+  }
+}
+
+void _bank(_Brush b) {
+  for (int i = 0; i < 3; i++) {
+    final y = -i * 4;
+    b.box(-17, y - 4, 33, 6, 0x3a2328);
+    b.box(-16, y - 3, 31, 4, 0x995d38);
+    b.box(-16, y - 3, 29, 1, 0xe7a853);
+    b.box(-9 + i * 7, y - 1, 5, 1, 0x693d35);
+  }
+  b.box(8, -31, 4, 32, 0x3b2224);
+  b.box(8, -31, 2, 31, 0xe3a95e);
+  b.polygon([10, -30, 22, -26, 17, -23, 21, -18, 10, -21], 0x136378);
+  b.stroke(11, -29, 21, -26, 0x66e4db);
+  b.box(-9, -13, 3, 15, 0x563b35);
+  b.box(-8, -13, 2, 15, 0xe7c38f);
+}
+
+void _hoplite(_Brush b) {
+  b.stroke(-19, 0, 17, -6, 0x32232c, 3);
+  b.stroke(-19, 0, 17, -6, 0xa6663d);
+  b.polygon([16, -8, 25, -7, 16, -3], 0xd8e3ea);
+  b.oval(4, -8, 12, 9, 0x32273a);
+  b.oval(4, -9, 11, 8, 0xd09240);
+  b.oval(4, -9, 9, 7, 0x2c526a);
+  b.oval(4, -9, 4, 3, 0xc98237);
+  b.box(2, -11, 3, 2, _gold);
+  b.oval(-8, -18, 6, 10, 0x771f36);
+  b.oval(-10, -18, 5, 10, 0xb23536);
+  b.box(-12, -27, 5, 2, 0xf16547);
+  b.oval(-9, -12, 8, 8, 0x482934);
+  b.oval(-9, -13, 7, 6, 0xc78c49);
+  b.oval(-11, -15, 4, 3, _gold);
+  b.box(-15, -11, 12, 8, _ink);
+  b.box(-18, -13, 3, 9, 0xb97837);
+  b.box(-8, -12, 3, 9, _gold);
+  b.box(-3, -12, 3, 10, 0xc68b48);
+  b.box(-16, -13, 15, 2, 0xffdf94);
+  b.box(-14, -4, 6, 2, 0xe7c195);
+  b.oval(-16, -1, 4, 2, 0x988374);
 }

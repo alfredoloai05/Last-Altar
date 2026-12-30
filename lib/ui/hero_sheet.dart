@@ -87,6 +87,8 @@ class _HeroSheetState extends State<HeroSheet> {
   final _bagScroll = ScrollController();
   bool _revealSelection = true;
   int recipe = 1;
+  Data? _pendingPiece;
+  Regalia? _pendingSet;
   String message = '';
 
   @override
@@ -620,6 +622,7 @@ class _HeroSheetState extends State<HeroSheet> {
     final slot = w.slot(id);
     final current = w.equipped(types.indexOf(slot));
     final delta = item['power'] - (current?['power'] ?? 0);
+    final dedication = w.dedication(item);
     return _column([
       _description(
         id,
@@ -636,7 +639,14 @@ class _HeroSheetState extends State<HeroSheet> {
           '${delta >= 0 ? '+' : ''}$delta de potencia frente a ${classes[current['id']]}',
           style: hudLetter(12, delta < 0 ? hudRose : hudCyan),
         ),
+      if (dedication != null)
+        Text(
+          '${dedication.title} · ${w.setCount(dedication)}/3 en uso\n2 · ${dedication.pair}    3 · ${dedication.full}',
+          style: hudLetter(13, hudCyan, true),
+        ),
       if (id < 10) ...[
+        if (item['sigil'] != null)
+          Text('Runa · ${item['sigil']}', style: hudLetter(13, hudCyan, true)),
         const SizedBox(height: 6),
         Text(
           'Durabilidad $life / 100',
@@ -668,8 +678,60 @@ class _HeroSheetState extends State<HeroSheet> {
           () => w.improve(item),
           unlock: w.improveDay(item),
         ),
+      if (dedication == null && life > 0) ...[
+        const SizedBox(height: 10),
+        Text(
+          'Conjuntos · Una dedicación por pieza',
+          style: hudLetter(13, hudGold, true),
+        ),
+        if (sim.day < 3)
+          Text(
+            'A partir del día 3 podrás consagrar armas, corazas y talismanes.',
+            style: hudLetter(12, hudMuted),
+          )
+        else ...[
+          Row(
+            children: [
+              for (final deity in Regalia.values)
+                Expanded(
+                  child: HudAction(
+                    deity.title,
+                    Icons.star_outline,
+                    () => setState(() {
+                      _pendingPiece = item;
+                      _pendingSet = deity;
+                    }),
+                    selected: _pendingPiece == item && _pendingSet == deity,
+                  ),
+                ),
+            ],
+          ),
+          if (_pendingPiece == item && _pendingSet != null)
+            _dedication(item, _pendingSet!),
+        ],
+      ],
     ], key: ObjectKey(item));
   }
+
+  Widget _dedication(Data item, Regalia set) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Con 2 piezas · ${set.pair}\nCon 3 piezas · ${set.full}',
+        style: hudLetter(13, hudCyan),
+      ),
+      if (set.day > sim.day)
+        Text('Disponible el día ${set.day}', style: hudLetter(13, hudMuted))
+      else ...[
+        _cost(set.cost),
+        HudAction(
+          'Consagrar a ${set.title} · Irreversible',
+          Icons.check,
+          () => _run(() => w.dedicate(item, set)),
+        ),
+      ],
+    ],
+  );
 
   Widget _description(
     int id,

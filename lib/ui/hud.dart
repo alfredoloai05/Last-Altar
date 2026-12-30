@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
+import 'package:flutter/gestures.dart'
+    show DragStartBehavior, PointerScrollEvent;
 import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:flutter/services.dart';
 import 'package:last_altar/domain/workshop.dart';
@@ -31,8 +32,13 @@ class GameHud extends StatefulWidget {
     required this.onPause,
     this.onAttack,
     this.onBuilt,
+    this.onEffect,
+    this.houseRequest = 0,
+    this.onResident,
   });
 
+  final int houseRequest;
+  final ValueChanged<Settler>? onResident;
   final Simulation sim;
   final AltarScene scene;
   final ValueListenable<int> refresh;
@@ -41,6 +47,7 @@ class GameHud extends StatefulWidget {
   final int speed;
   final ValueChanged<bool> onPause;
   final VoidCallback? onAttack, onBuilt;
+  final ValueChanged<String>? onEffect;
 
   @override
   State<GameHud> createState() => _GameHudState();
@@ -73,6 +80,10 @@ class _GameHudState extends State<GameHud> {
   @override
   void didUpdateWidget(GameHud oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.houseRequest != oldWidget.houseRequest && !sim.inDungeon) {
+      _category = _groups.indexWhere((g) => g.types.contains('house'));
+      _toolMode('house');
+    }
     if (oldWidget.refresh != widget.refresh) {
       oldWidget.refresh.removeListener(_validateSelection);
       widget.refresh.addListener(_validateSelection);
@@ -80,6 +91,7 @@ class _GameHudState extends State<GameHud> {
   }
 
   void _validateSelection() {
+    if (!_canAct && sim.charging) sim.cancelCharge();
     final s = _selection ?? scene.relocating;
     if ((s != null && (s.hp <= 0 || !sim.structures.contains(s))) ||
         (sim.inDungeon && (_tool != null || s != null))) {
@@ -89,12 +101,14 @@ class _GameHudState extends State<GameHud> {
 
   @override
   void dispose() {
+    sim.cancelCharge();
     widget.refresh.removeListener(_validateSelection);
     _keys.dispose();
     super.dispose();
   }
 
   void _stop() {
+    sim.cancelCharge();
     _held.clear();
     sim.move(0, 0);
   }
@@ -105,7 +119,7 @@ class _GameHudState extends State<GameHud> {
     setState(() => _sheet = sheet);
   }
 
-  void _panel(String name) {
+  void _panel(String name, {Settler? resident}) {
     _stop();
     final action = sim.noticeAction;
     if (action != null &&
@@ -114,16 +128,53 @@ class _GameHudState extends State<GameHud> {
       sim.dismissNotice();
     }
     if (_sheet != null) _show(null);
-    widget.onPanel(name);
+    if (resident != null && widget.onResident != null) {
+      widget.onResident!(resident);
+    } else {
+      widget.onPanel(name);
+    }
   }
 
-  void _strike() {
-    if (!_canAct || _sheet != null || _tool != null || _selection != null)
+  bool get _canStrike =>
+      _canAct && _sheet == null && _tool == null && _selection == null;
+
+  void _strike({bool charged = false}) {
+    if (!_canStrike) {
+      sim.cancelCharge();
       return;
-    if (sim.attack()) {
+    }
+    if (charged ? sim.releaseCharge() : sim.attack()) {
+      final swing = sim.shots.reversed.whereType<HeroStrike>().firstOrNull;
+      if (swing != null && swing.landed && sim.extra['haptics'] != false) {
+        if (swing.heavy) {
+          HapticFeedback.mediumImpact();
+        } else {
+          HapticFeedback.lightImpact();
+        }
+      }
       widget.onAttack?.call();
       setState(() {});
     }
+  }
+
+  void _drink() {
+    final before = sim.extra['drinks'];
+    sim.potion();
+    if (sim.extra['drinks'] != before) widget.onEffect?.call('sip');
+  }
+
+  void _cast(int slot) {
+    final before = sim.extra['casts'];
+    sim.cast(slot);
+    if (sim.extra['casts'] == before) return;
+    widget.onEffect?.call(switch (sim.abilities[slot]) {
+      'Escarcha' => 'frost',
+      'Pira' => 'flame',
+      'Rayo' || 'Cadena' || 'Tempestad' => 'bolt',
+      'Corte' => 'cut',
+      'Jardín' || 'Bálsamo' || 'Apoteosis' => 'gain',
+      _ => 'rift',
+    });
   }
 
   void _toolMode(String? value, {Structure? moving}) {
@@ -156,6 +207,13 @@ class _GameHudState extends State<GameHud> {
 
   void _tapGround(TapUpDetails tap) {
     if (!_canAct || _sheet != null) return;
+    if (_tool == null && _selection == null) {
+      final foe = scene.enemyAt(tap.localPosition);
+      if (foe != null && sim.markEnemy(foe)) {
+        setState(() {});
+        return;
+      }
+    }
     final target = scene.preview == null
         ? scene.targetPoint(tap.localPosition)
         : scene.worldPoint(tap.localPosition);
@@ -178,6 +236,15 @@ class _GameHudState extends State<GameHud> {
       _stop();
       setState(() => _selection = found);
     } else {
+      // Never intercept enemy targeting, placement, a building or a deposit.
+      final who = _selection == null
+          ? scene.residentAt(tap.localPosition)
+          : null;
+      if (who != null &&
+          sim.feature(tile.dx.toInt(), tile.dy.toInt()).isEmpty) {
+        _panel('settlement', resident: who);
+        return;
+      }
       if (_selection != null) setState(() => _selection = null);
       sim.target(target.dx, target.dy);
     }
@@ -232,6 +299,11 @@ class _GameHudState extends State<GameHud> {
       sim.move(direction.dx, direction.dy);
       return KeyEventResult.handled;
     }
+    if (k == LogicalKeyboardKey.keyK && _canStrike) {
+      if (e is KeyDownEvent) sim.beginCharge();
+      if (e is KeyUpEvent) _strike(charged: true);
+      return KeyEventResult.handled;
+    }
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     const digits = [
       LogicalKeyboardKey.digit1,
@@ -241,7 +313,7 @@ class _GameHudState extends State<GameHud> {
     ];
     final i = digits.indexOf(k);
     if (i >= 0) {
-      if (i < sim.abilities.length) sim.cast(i);
+      if (i < sim.abilities.length) _cast(i);
     } else if (k == LogicalKeyboardKey.keyB && !sim.inDungeon) {
       _toolMode(_tool == null ? 'archer' : null);
       _category = 0;
@@ -255,8 +327,12 @@ class _GameHudState extends State<GameHud> {
       _panel('trade');
     } else if (k == LogicalKeyboardKey.keyJ) {
       _strike();
+    } else if ((k == LogicalKeyboardKey.shiftLeft ||
+            k == LogicalKeyboardKey.shiftRight) &&
+        _canStrike) {
+      sim.dodge();
     } else if (k == LogicalKeyboardKey.keyQ) {
-      sim.potion();
+      _drink();
     } else if (k == LogicalKeyboardKey.space) {
       sim.block();
     } else if (k == LogicalKeyboardKey.enter && _tool != null) {
@@ -280,7 +356,7 @@ class _GameHudState extends State<GameHud> {
       autofocus: true,
       onKeyEvent: _key,
       onFocusChange: (hasFocus) {
-        if (!hasFocus && _held.isNotEmpty) _stop();
+        if (!hasFocus && (_held.isNotEmpty || sim.charging)) _stop();
       },
       child: Stack(
         fit: StackFit.expand,
@@ -357,10 +433,14 @@ class _GameHudState extends State<GameHud> {
         .where((u) => u.boss && !u.friendly && u.hp > 0)
         .firstOrNull;
     final down = sim.respawn > 0;
+    final lowNotice =
+        boss != null && sim.noticeAction == null && !building && !inspect;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned(left: 9, top: 7, child: _vitals()),
+        if (!building && !inspect && !down && !sim.showingBoss)
+          Positioned(left: 9, top: 81, child: _fieldGuide(w)),
         // Keep the speed target full size even with a long room or event name.
         Positioned(
           top: 7,
@@ -435,9 +515,14 @@ class _GameHudState extends State<GameHud> {
           Positioned(left: 8, right: 8, bottom: 7, child: _structure(selected)),
         if (!down && sim.message.isNotEmpty && !sim.showingBoss)
           Positioned(
-            top: boss == null ? 71 : 117,
-            left: w * .19,
-            right: w * .19,
+            top: lowNotice
+                ? null
+                : boss == null
+                ? 71
+                : 117,
+            bottom: lowNotice ? h * .33 : null,
+            left: lowNotice ? w * .30 : w * .19,
+            right: lowNotice ? 248 : w * .19,
             child: _notice(),
           ),
         if (down)
@@ -679,7 +764,11 @@ class _GameHudState extends State<GameHud> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      boss.enraged ? '${boss.title} · Furia' : boss.title,
+                      boss.enraged
+                          ? '${boss.title} · Furia'
+                          : boss.phase == 2
+                          ? '${boss.title} · II'
+                          : boss.title,
                       style: hudTitle(14, boss.enraged ? hudRose : hudCream),
                     ),
                   ),
@@ -851,6 +940,46 @@ class _GameHudState extends State<GameHud> {
     );
   }
 
+  Widget _fieldGuide(double width) {
+    final buffs = sim.effects;
+    final current = sim.suggestedVow;
+    final reward = current != null && sim.earned(current);
+    return SizedBox(
+      width: width * .19 - 12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!sim.night && !sim.inDungeon && current != null)
+            HudAction.illustrated(
+              reward ? 'Cobrar' : 'Objetivos',
+              Sigil(reward ? 'chest' : 'scroll', size: 23),
+              () => _panel('goals'),
+              emphasis: reward,
+              height: 38,
+            ),
+          if (buffs.isNotEmpty)
+            GestureDetector(
+              onTap: () => _panel('alchemy'),
+              child: HudTablet(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final b in buffs)
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(b, style: hudLetter(11, hudCyan, true)),
+                      ),
+                  ],
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _quickTools() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -869,6 +998,13 @@ class _GameHudState extends State<GameHud> {
             'Compañeros',
             const Sigil('paw', size: 29),
             () => _panel('pets'),
+            tooltip: true,
+            height: 46,
+          ),
+          HudAction.illustrated(
+            'Alquimia',
+            const SkillArt('Poción', size: 30),
+            () => _panel('alchemy'),
             tooltip: true,
             height: 46,
           ),
@@ -939,5 +1075,20 @@ extension _NoticeTarget on NoticeAction {
       glyph: 'bag',
     ),
     NoticeAction.repair => (route: 'repair', label: 'Ver arma', glyph: 'tools'),
+    NoticeAction.settlement => (
+      route: 'settlement',
+      label: 'Refugio',
+      glyph: 'temple',
+    ),
+    NoticeAction.discovery => (
+      route: 'discovery',
+      label: 'Leyendas',
+      glyph: 'scroll',
+    ),
+    NoticeAction.alchemy => (
+      route: 'alchemy',
+      label: 'Alquimia',
+      glyph: 'ritual',
+    ),
   };
 }

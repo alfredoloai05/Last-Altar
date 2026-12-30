@@ -711,6 +711,7 @@ class Settings extends StatelessWidget {
                 _title('horn', 'Sonido'),
                 _switch('music', 'Música'),
                 _switch('fx', 'Efectos de sonido'),
+                _switch('haptics', 'Vibración de combate'),
                 const SizedBox(height: 12),
                 _title('clock', 'Rendimiento'),
                 _switch('auto', 'Calidad adaptativa'),

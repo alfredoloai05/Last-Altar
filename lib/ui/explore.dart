@@ -6,13 +6,15 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:last_altar/game/navigation.dart' show Cell, findPath;
 import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/game/world.dart' show hashCell;
-import 'package:last_altar/render/scene.dart' show petPortrait;
+import 'package:last_altar/render/scene.dart' show petPortrait, paintWaysidePin;
 
 import 'companion_care.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
+import 'visions.dart';
 
 part 'companions.dart';
+part 'legends.dart';
 
 /// Both views read the same paused campaign. Travel starts only after closing.
 class ExplorePanel extends StatefulWidget {
@@ -20,11 +22,12 @@ class ExplorePanel extends StatefulWidget {
     super.key,
     required this.sim,
     required this.pets,
+    this.discoveries = false,
     required this.close,
   });
 
   final Simulation sim;
-  final bool pets;
+  final bool pets, discoveries;
   final VoidCallback close;
   @override
   State<ExplorePanel> createState() => _ExplorePanelState();
@@ -32,6 +35,12 @@ class ExplorePanel extends StatefulWidget {
 
 class _ExplorePanelState extends State<ExplorePanel> {
   late bool pets = widget.pets;
+  late bool discoveries = widget.discoveries && !widget.sim.inDungeon;
+  String? selectedLegend;
+  void showLegends([String? id]) => setState(() {
+    selectedLegend = id;
+    discoveries = true;
+  });
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: const Color(0xBE040818),
@@ -53,7 +62,7 @@ class _ExplorePanelState extends State<ExplorePanel> {
                             dimension: 40,
                             child: petPortrait('wolf', widget.sim.affinity),
                           )
-                        : Sigil('map', size: 35),
+                        : Sigil(discoveries ? 'wreath' : 'map', size: 35),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Align(
@@ -63,6 +72,8 @@ class _ExplorePanelState extends State<ExplorePanel> {
                           child: Text(
                             pets
                                 ? 'Compañeros'
+                                : discoveries
+                                ? 'Leyendas · ${widget.sim.sealsFound}/${legends.length}'
                                 : widget.sim.inDungeon
                                 ? 'Mapa de la sala'
                                 : 'Mapa del mundo',
@@ -71,15 +82,24 @@ class _ExplorePanelState extends State<ExplorePanel> {
                         ),
                       ),
                     ),
+                    if (!pets && !discoveries && !widget.sim.inDungeon)
+                      HudAction.illustrated(
+                        'Leyendas',
+                        const Sigil('wreath', size: 25),
+                        () => showLegends(),
+                      ),
                     HudAction.illustrated(
-                      pets ? 'Mapa' : 'Compañeros',
-                      pets
+                      pets || discoveries ? 'Mapa' : 'Compañeros',
+                      pets || discoveries
                           ? Sigil('map', size: 25)
                           : SizedBox.square(
                               dimension: 27,
                               child: petPortrait('wolf', widget.sim.affinity),
                             ),
-                      () => setState(() => pets = !pets),
+                      () => setState(() {
+                        pets = !pets && !discoveries;
+                        discoveries = false;
+                      }),
                     ),
                     const SizedBox(width: 6),
                     HudAction(
@@ -94,7 +114,14 @@ class _ExplorePanelState extends State<ExplorePanel> {
                 Expanded(
                   child: pets
                       ? _Companions(widget.sim, widget.close)
-                      : _WorldMap(widget.sim, widget.close),
+                      : discoveries
+                      ? _Legends(
+                          widget.sim,
+                          selectedLegend,
+                          widget.close,
+                          () => setState(() {}),
+                        )
+                      : _WorldMap(widget.sim, widget.close, showLegends),
                 ),
               ],
             ),
@@ -138,14 +165,28 @@ const _pins = {
   'rift': ('Portal', 1, Rect.fromLTRB(30, 722, 318, 1077), hudTwilight),
   'exit': ('Salida', 1, Rect.fromLTRB(365, 720, 700, 1084), hudCyan),
   'altar': ('Último altar', 2, Rect.fromLTRB(808, 0, 1237, 409), hudGold),
+  'memorial': ('Hoplita', 1, Rect.zero, hudGold),
+  'ford': ('Puente roto', 1, Rect.zero, hudCyan),
+  'legend': ('Leyenda', 1, Rect.fromLTRB(27, 0, 337, 351), hudTwilight),
   'building': ('Estructura', 1, Rect.fromLTRB(735, 725, 1065, 1075), hudGold),
 };
 
-const _outdoors = ['altar', 'shrine', 'village', 'chest', 'rift', 'dungeon'];
+const _outdoors = [
+  'altar',
+  'shrine',
+  'village',
+  'chest',
+  'rift',
+  'dungeon',
+  'legend',
+  'memorial',
+  'ford',
+];
 const _indoors = ['chest', 'rift', 'exit'];
 
 class _WorldMap extends StatefulWidget {
-  const _WorldMap(this.sim, this.close);
+  const _WorldMap(this.sim, this.close, this.showLegend);
+  final ValueChanged<String> showLegend;
   final Simulation sim;
   final VoidCallback close;
   @override
@@ -311,7 +352,8 @@ class _WorldMapState extends State<_WorldMap> {
     final distance = selected == null ? 0.0 : (selected - player).distance;
     final far = distance > 80;
     final biome = _terrain[land]?.$1 ?? 'Terreno';
-    final label = _pins[tag]?.$1 ?? biome;
+    final site = tag == 'legend' ? sim.legendAt(x, y) : null;
+    final label = site?.title ?? _pins[tag]?.$1 ?? biome;
     final locations = sim.inDungeon ? _indoors : _outdoors;
     Widget icon(String id, double size) => SizedBox.square(
       dimension: size,
@@ -366,7 +408,14 @@ class _WorldMapState extends State<_WorldMap> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                if (selected == null)
+                if (site != null)
+                  HudAction(
+                    'Ver leyenda',
+                    Icons.menu_book,
+                    () => widget.showLegend(site.id),
+                    emphasis: true,
+                  )
+                else if (selected == null)
                   Text(
                     'Desliza el mapa y elige una casilla explorada.',
                     style: hudLetter(12, hudMuted),
@@ -388,6 +437,15 @@ class _WorldMapState extends State<_WorldMap> {
               ],
             ),
           ),
+          if (!sim.inDungeon) ...[
+            SizedBox(height: compact ? 4 : 8),
+            Text(
+              sim.weather.wet
+                  ? '${sim.weather.label} · +1 hierba al recoger'
+                  : 'Clima · ${sim.weather.label}',
+              style: hudLetter(12, hudCyan),
+            ),
+          ],
           SizedBox(height: compact ? 4 : 10),
           LayoutBuilder(
             builder: (_, box) => Wrap(
@@ -449,6 +507,10 @@ class _Landmark extends CustomPainter {
   final String id;
 
   void stamp(Canvas canvas, Offset p, double width, Paint ink) {
+    if (id == 'ford' || id == 'memorial') {
+      paintWaysidePin(canvas, p, width, id);
+      return;
+    }
     final (_, sheet, crop, tint) = _pins[id]!;
     final images = art;
     if (images == null) {
@@ -518,7 +580,7 @@ class _AtlasMap extends CustomPainter {
     final p = Paint()..isAntiAlias = false;
     final water = <(int, int)>[];
     final roads = <(int, int)>[];
-    final sites = <(Offset, String)>[];
+    final sites = <(Offset, String, bool)>[];
     final details = <(Offset, String)>[];
     final edges = <(Offset, int)>[];
     final mapRect = Offset.zero & size;
@@ -571,7 +633,9 @@ class _AtlasMap extends CustomPainter {
             : 'building';
         if (_pins.containsKey(tag)) {
           if (_outdoors.contains(tag) || tag == 'exit') {
-            sites.add((pos, tag));
+            final solved =
+                tag == 'legend' && sim.legendSolved(sim.legendAt(x, y)!.id);
+            sites.add((pos, tag, solved));
           } else {
             details.add((pos, tag));
           }
@@ -697,12 +761,21 @@ class _AtlasMap extends CustomPainter {
       }
       prev = next;
     }
-    for (final (pos, id) in sites) {
+    for (final (pos, id, solved) in sites) {
       final radius = (zoom * .86).clamp(9.0, 21.0);
       c.drawCircle(pos, radius + 1.2, p..color = _ink);
-      c.drawCircle(pos, radius, p..color = _pins[id]!.$4);
+      c.drawCircle(pos, radius, p..color = solved ? hudCyan : _pins[id]!.$4);
       c.drawCircle(pos, radius - 1.4, p..color = _ink);
       _Landmark(art, id).stamp(c, pos, radius * 1.74, brush);
+      if (solved) {
+        final check = pos.translate(radius * .7, radius * .6);
+        c.drawCircle(check, 5, p..color = _ink);
+        p
+          ..color = hudCyan
+          ..strokeWidth = 1.7;
+        c.drawLine(check.translate(-3, 0), check.translate(-1, 2), p);
+        c.drawLine(check.translate(-1, 2), check.translate(3, -2), p);
+      }
     }
     for (final unit in sim.units) {
       if (!_known(sim, unit.x.round(), unit.y.round())) continue;

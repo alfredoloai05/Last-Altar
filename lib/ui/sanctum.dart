@@ -1,0 +1,640 @@
+import 'package:material_ui/material_ui.dart' hide Simulation;
+
+import '../domain/workshop.dart';
+import '../game/simulation.dart';
+import 'bronze.dart';
+import 'hud_kit.dart';
+import 'relics.dart';
+
+const _tabs = {
+  'alchemy': ('Alquimia', 'heart'),
+  'spells': ('Hechizos', 'library'),
+  'runes': ('Runas', 'shield'),
+  'flame': ('Llama', 'flame'),
+  'goals': ('Objetivos', 'wreath'),
+};
+
+/// One workshop for preparing the four combat slots, the flask and the blade.
+/// The row of commands stays fixed even when a small screen needs scrolling.
+class Sanctum extends StatefulWidget {
+  const Sanctum({
+    super.key,
+    required this.sim,
+    required this.start,
+    required this.close,
+    required this.open,
+    this.onSuccess,
+  });
+  final Simulation sim;
+  final String start;
+  final VoidCallback close;
+  final ValueChanged<String> open;
+  final VoidCallback? onSuccess;
+  @override
+  State<Sanctum> createState() => _SanctumState();
+}
+
+class _SanctumState extends State<Sanctum> {
+  Simulation get s => widget.sim;
+  late String tab = widget.start;
+  late int index = _initial();
+  String? success;
+  int? confirmed;
+  late List<Vow> goals = _sortGoals();
+  List<Vow> _sortGoals() => [
+    ...vows.where((v) => !s.fulfilled(v) && s.earned(v)),
+    ...vows.where((v) => !s.earned(v)),
+    ...vows.where(s.fulfilled),
+  ];
+  List<Formula> get recipes => switch (tab) {
+    'alchemy' => brews,
+    'spells' => grimoire,
+    'runes' => inscriptions,
+    _ => const [],
+  };
+  int _initial() => switch (tab) {
+    'alchemy' => s.brewSlot == 0 ? 1 : s.brewSlot,
+    'flame' => s.flameLevel - 1,
+    _ => 0,
+  };
+  void _select(int i, {String? section}) {
+    setState(() {
+      if (section != null) {
+        tab = section;
+        goals = _sortGoals();
+      }
+      index = section == null ? i : _initial();
+      confirmed = null;
+      success = null;
+    });
+  }
+
+  void _travel(String route) {
+    if (_tabs.containsKey(route)) {
+      _select(0, section: route);
+    } else {
+      widget.open(route);
+    }
+  }
+
+  void _act(bool ok, String text) {
+    if (ok) widget.onSuccess?.call();
+    setState(() {
+      confirmed = null;
+      success = ok ? text : 'No se pudo realizar esta acción.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xa5030816),
+      child: SafeArea(
+        minimum: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 915, maxHeight: 470),
+            child: HudTablet(
+              highlight: true,
+              background: hudInk,
+              padding: const EdgeInsets.fromLTRB(11, 8, 11, 10),
+              Column(
+                children: [
+                  Row(
+                    children: [
+                      for (final t in _tabs.entries)
+                        Expanded(
+                          child: HudAction.illustrated(
+                            t.value.$1,
+                            t.key == 'alchemy'
+                                ? const SkillArt('Poción', size: 24)
+                                : Sigil(t.value.$2, size: 24),
+                            () => _select(0, section: t.key),
+                            emphasis: tab == t.key,
+                            selected: tab == t.key,
+                          ),
+                        ),
+                      const SizedBox(width: 5),
+                      HudAction(
+                        'Cerrar',
+                        Icons.close,
+                        widget.close,
+                        tooltip: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(flex: 34, child: _catalog()),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          flex: 66,
+                          child: switch (tab) {
+                            'goals' => _goal(),
+                            'flame' => _flame(),
+                            _ => _formula(),
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  int get _count => tab == 'goals'
+      ? goals.length
+      : tab == 'flame'
+      ? 5
+      : recipes.length;
+  String _name(int i) => switch (tab) {
+    'goals' => goals[i].title,
+    'flame' => '${i + 1}  ·  ${flameNames[i]}',
+    _ => recipes[i].name,
+  };
+  Widget _image(int i, double size) => switch (tab) {
+    'goals' => Sigil(goals[i].icon, size: size),
+    'flame' => Sigil(
+      const ['dusk', 'altar', 'flame', 'ritual', 'horn'][i],
+      size: size,
+    ),
+    'alchemy' =>
+      i == 0 ? ResourceArt('herb', size: size) : FlaskArt(i, size: size),
+    'runes' => SkillArt(
+      const ['Esencia', 'Centella', 'Drenaje', 'Artesano'][i],
+      size: size,
+    ),
+    _ => SkillArt(recipes[i].name, size: size),
+  };
+  bool _locked(int i) {
+    if (tab == 'goals') return false;
+    if (tab == 'flame') return s.day < flameDays[i];
+    final f = recipes[i];
+    return f.seal != null && !s.legendSolved(f.seal!);
+  }
+
+  bool _active(int i) => switch (tab) {
+    'goals' => s.fulfilled(goals[i]),
+    'flame' => s.flameLevel == i + 1,
+    'alchemy' => s.brewSlot == i,
+    'runes' => s.sigil == recipes[i].name,
+    _ => s.abilities.contains(recipes[i].name),
+  };
+  Widget _catalog() => Column(
+    children: [
+      Expanded(
+        child: Scrollbar(
+          child: ListView.builder(
+            key: ValueKey(tab),
+            padding: const EdgeInsets.only(right: 4),
+            itemCount: _count,
+            itemExtent: 50,
+            itemBuilder: (_, i) {
+              final current = index == i;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: BronzeButton(
+                  Row(
+                    children: [
+                      _image(i, 32),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _name(i),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: hudLetter(
+                            14,
+                            current ? hudGold : hudCream,
+                            true,
+                          ),
+                        ),
+                      ),
+                      if (_locked(i))
+                        const Icon(
+                          Icons.lock_outline,
+                          size: 16,
+                          color: hudMuted,
+                        )
+                      else if (_active(i))
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: hudCyan,
+                        )
+                      else if (tab == 'goals' && s.earned(goals[i]))
+                        const Sigil('chest', size: 21)
+                      else if (tab == 'alchemy')
+                        Text('×${s.bottles(i)}', style: hudLetter(12, hudMuted))
+                      else if (tab == 'spells' && s.knows(recipes[i]))
+                        const Icon(Icons.menu_book, size: 16, color: hudGold),
+                    ],
+                  ),
+                  () => _select(i),
+                  active: current,
+                  inset: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(switch (tab) {
+          'goals' =>
+            '${vows.where(s.fulfilled).length} de ${vows.length} cobrados',
+          'flame' => 'Activa · ${flameNames[s.flameLevel - 1]}',
+          'spells' =>
+            '${grimoire.where(s.knows).length} de ${grimoire.length} aprendidos',
+          'alchemy' => 'En el cinto · ${s.brewName} ×${s.brewCount}',
+          _ =>
+            s.runeWeapon == null
+                ? 'Arma sin equipar'
+                : '${classes[s.runeWeapon!['id']]} · ${s.sigil.isEmpty ? 'Sin runa' : s.sigil}',
+        }, style: hudLetter(12, hudCyan, true)),
+      ),
+    ],
+  );
+
+  Widget _card({
+    required String kind,
+    required String body,
+    required List<Widget> details,
+    required List<Widget> actions,
+  }) {
+    return HudTablet(
+      background: const Color(0xeb0c192e),
+      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              key: ValueKey('$tab-$index'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: const BoxDecoration(
+                          gradient: RadialGradient(
+                            colors: [Color(0x664f96b3), Color(0x00417298)],
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: _image(index, 63),
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(kind, style: hudLetter(12, hudCyan, true)),
+                            const SizedBox(height: 3),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(_name(index), style: hudTitle(25)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(body, style: hudLetter(15, hudCream)),
+                  const SizedBox(height: 6),
+                  const Divider(height: 9, color: Color(0x526691b7)),
+                  ...details,
+                ],
+              ),
+            ),
+          ),
+          if (success != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              child: Text(
+                success!,
+                style: hudLetter(13, hudCyan, true),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          const SizedBox(height: 3),
+          Row(children: [for (final a in actions) Expanded(child: a)]),
+        ],
+      ),
+    );
+  }
+
+  Widget _note(String text, [Color shade = hudMuted]) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Text(text, style: hudLetter(13, shade)),
+  );
+  Widget _cost(Formula f) {
+    final missing = f.price.keys
+        .where((k) => s.stock(k) < f.price[k]!)
+        .firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 15,
+          runSpacing: 3,
+          children: [
+            for (final e in f.price.entries)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  switch (e.key) {
+                    'dew' => const SkillArt('Aurora', size: 24),
+                    'ember' => const Sigil('flame', size: 24),
+                    'shard' => const Sigil('star', size: 24),
+                    'ichor' => const SkillArt('Drenaje', size: 24),
+                    _ => ResourceArt(e.key),
+                  },
+                  const SizedBox(width: 5),
+                  Text(
+                    '${s.ingredientName(e.key)}  ${s.stock(e.key)}/${e.value}',
+                    style: hudLetter(
+                      13,
+                      s.stock(e.key) < e.value ? hudRose : hudCyan,
+                      true,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        if (missing != null) _note(ingredientSources[missing]!, hudGold),
+      ],
+    );
+  }
+
+  Widget _formula() {
+    final f = recipes[index];
+    final active = _active(index);
+    final locked = _locked(index);
+    final known = tab == 'spells' && s.knows(f);
+    final weapon = s.runeWeapon;
+    final showCost = !known && !(tab == 'runes' && active);
+    final use = tab == 'alchemy' && (s.bottles(index) > 0 || index == 0);
+    final making = s.canMake(f);
+    final replace = tab == 'runes' && !active && s.sigil.isNotEmpty;
+    final slot = f.slot == 3 ? 'Definitiva' : 'Habilidad ${f.slot + 1}';
+    final kind = switch (tab) {
+      'spells' =>
+        '$slot   ·   ${f.slot == 3 ? '100 % de carga' : '${f.energy} de energía'}   ·   ${f.delay % 1 == 0 ? f.delay.toInt() : f.delay} s',
+      'alchemy' =>
+        index == 0
+            ? 'Cura básica'
+            : 'Poción   ·   ${s.bottles(index)} en reserva',
+      _ =>
+        'Inscripción   ·   ${weapon == null ? 'Requiere un arma' : classes[weapon['id']]}',
+    };
+    return _card(
+      kind: kind,
+      body: f.description,
+      details: [
+        if (locked) _note('Recupera el sello de ${f.requirement}.', hudGold),
+        if (showCost) _cost(f),
+        if (tab == 'spells') ...[
+          _note(
+            active
+                ? 'Ya ocupa este espacio.'
+                : 'Sustituye a ${s.abilities[f.slot]}. Puedes volver a equipar lo aprendido sin coste.',
+            hudCream,
+          ),
+          Wrap(
+            spacing: 7,
+            children: [
+              for (int i = 0; i < 4; i++)
+                Tooltip(
+                  message: s.abilities[i],
+                  child: HudTablet(
+                    highlight: i == f.slot,
+                    padding: const EdgeInsets.all(3),
+                    SkillArt(s.abilities[i], size: 28),
+                  ),
+                ),
+            ],
+          ),
+        ],
+        if (tab == 'alchemy')
+          _note(
+            index == 0
+                ? 'Se consumen directamente desde el cinto.'
+                : 'Preparar una mezcla la equipa. Usa el frasco junto a la espada para beber.',
+          ),
+        if (tab == 'runes')
+          _note(
+            weapon == null
+                ? 'Equipa un arma con durabilidad en Equipo.'
+                : replace
+                ? 'Se perderá la runa ${s.sigil} del arma actual.'
+                : 'La runa queda en el arma hasta que la reemplaces.',
+            replace ? hudRose : hudMuted,
+          ),
+      ],
+      actions: [
+        if (locked)
+          HudAction.illustrated(
+            'Ver leyendas',
+            const Sigil('scroll', size: 24),
+            s.inDungeon ? null : () => widget.open('discovery'),
+            emphasis: true,
+          )
+        else if (tab == 'alchemy') ...[
+          if (index != 0)
+            HudAction(
+              'Preparar y equipar',
+              Icons.add,
+              making
+                  ? () => _act(
+                      s.brew(index),
+                      '${f.name} preparada · ${s.brewCount} disponibles',
+                    )
+                  : null,
+              emphasis: making,
+            ),
+          if (use)
+            HudAction(
+              active ? 'En el cinto' : 'Equipar',
+              Icons.check,
+              active
+                  ? null
+                  : () => _act(s.selectBrew(index), '${f.name} en el cinto'),
+            ),
+        ] else if (tab == 'spells')
+          HudAction(
+            active
+                ? 'En uso'
+                : known
+                ? 'Equipar'
+                : 'Aprender y equipar',
+            Icons.auto_awesome,
+            active || !known && !making
+                ? null
+                : () => _act(s.prepareSpell(f), '${f.name} · $slot'),
+            emphasis: !active && (known || making),
+          )
+        else if (weapon == null)
+          HudAction.illustrated(
+            'Abrir equipo',
+            const Sigil('bag', size: 25),
+            () => widget.open('equipment'),
+          )
+        else
+          HudAction(
+            active
+                ? 'Grabada'
+                : replace && confirmed == index
+                ? 'Confirmar reemplazo'
+                : 'Grabar runa',
+            Icons.build_outlined,
+            active || !making
+                ? null
+                : () {
+                    if (replace && confirmed != index) {
+                      setState(() => confirmed = index);
+                      return;
+                    }
+                    _act(
+                      s.inscribe(f),
+                      '${f.name} grabada en ${classes[weapon['id']]}',
+                    );
+                  },
+            emphasis: making && !active,
+          ),
+      ],
+    );
+  }
+
+  Widget _flame() {
+    final level = index + 1;
+    final active = s.flameLevel == level;
+    final allowed = !s.flameLocked && !active && !_locked(index);
+    String pct(int n) => '${n > 0 ? '+' : ''}$n %';
+    final label = _locked(index)
+        ? 'Día ${flameDays[index]}'
+        : active
+        ? 'Intensidad actual'
+        : s.flameLocked
+        ? 'Espera al amanecer'
+        : confirmed == index
+        ? 'Confirmar hasta el alba'
+        : 'Elegir intensidad';
+    return _card(
+      kind:
+          'Noche ${s.day}  ·  ${s.night && s.nightEvent.isNotEmpty ? s.nightEvent : s.forecast}',
+      body: s.omenHint,
+      details: [
+        Row(
+          children: [
+            Expanded(
+              child: _metric('Invasores', pct(flameWaves[index]), hudRose),
+            ),
+            Expanded(
+              child: _metric('Producción', pct(flameYields[index]), hudCyan),
+            ),
+          ],
+        ),
+        _note(
+          level <= 2
+              ? 'Sin materiales extra al alba.'
+              : 'Al alba · ${level - 2} de brasa${level >= 4 ? ' + 1 de polvo astral' : ''}${level == 5 ? ' + 1 de icor' : ''}',
+          hudGold,
+        ),
+        _note(
+          'Solo puedes cambiar la llama una vez al día. Al amanecer vuelve a Equilibrio.',
+        ),
+      ],
+      actions: [
+        HudAction.illustrated(
+          label,
+          const Sigil('flame', size: 26),
+          allowed
+              ? () {
+                  if (confirmed != index) {
+                    setState(() => confirmed = index);
+                    return;
+                  }
+                  _act(s.setFlame(level), 'La llama arderá hasta el amanecer.');
+                }
+              : null,
+          emphasis: allowed,
+        ),
+      ],
+    );
+  }
+
+  Widget _metric(String what, String number, Color color) => Row(
+    children: [
+      Text(number, style: hudLetter(18, color, true)),
+      const SizedBox(width: 6),
+      Flexible(child: Text(what, style: hudLetter(13, hudCream))),
+    ],
+  );
+  Widget _goal() {
+    final v = goals[index];
+    final done = s.fulfilled(v), ready = s.earned(v);
+    return _card(
+      kind: done
+          ? 'Completado'
+          : ready
+          ? 'Recompensa disponible'
+          : 'Objetivo opcional',
+      body: v.task,
+      details: [
+        _note(v.hint, hudCream),
+        _note('Recompensa · ${s.ingredientName(v.reward)} +1', hudGold),
+        if (v.id == 'olympus')
+          HudMeter(s.sealsFound.toDouble(), legends.length.toDouble(), hudCyan),
+      ],
+      actions: [
+        if (done || ready)
+          HudAction.illustrated(
+            done ? 'Cobrado' : 'Cobrar recompensa',
+            const Sigil('chest', size: 26),
+            done
+                ? null
+                : () => _act(s.claimVow(v), '${s.ingredientName(v.reward)} +1'),
+            emphasis: !done,
+          )
+        else if (v.route != null)
+          HudAction.illustrated(
+            switch (v.route) {
+              'map' => 'Mapa',
+              'discovery' => 'Leyendas',
+              'pets' => 'Compañeros',
+              'settlement' => 'Refugio',
+              _ => _tabs[v.route]!.$1,
+            },
+            Sigil(v.icon, size: 22),
+            s.inDungeon && v.route == 'discovery'
+                ? null
+                : () => _travel(v.route!),
+            emphasis: true,
+          )
+        else
+          HudAction(
+            'Volver al juego',
+            Icons.arrow_forward,
+            widget.close,
+            emphasis: true,
+          ),
+      ],
+    );
+  }
+}

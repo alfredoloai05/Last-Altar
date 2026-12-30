@@ -66,6 +66,78 @@ class World {
     return chunk[(y % side) * side + x % side];
   }
 
+  // The seven sites are an overlay on empty, reachable cells. No terrain,
+  // deposits or existing paths change when loading an older campaign.
+  // A seed rotates the six distant sites. The garden always lies at the
+  // explored edge so the first lead is actionable from the opening map.
+  late final _sites = _myths();
+  late final Map<Cell, String> myths = UnmodifiableMapView(_sites);
+  void shiftMyth(String id, Cell destination) {
+    if (!_sites.containsValue(id) || _sites.containsKey(destination)) return;
+    final t = tile(destination.$1, destination.$2);
+    if (t.feature.isNotEmpty || t.land == 'water' || t.land == 'rock') return;
+    _sites.removeWhere((_, v) => v == id);
+    _sites[destination] = id;
+  }
+
+  Map<Cell, String> _myths() {
+    final sites = <Cell, String>{};
+    bool blocked(Cell c) {
+      final land = tile(c.$1, c.$2).land;
+      return land == 'rock' || land == 'water' || c == (0, 0);
+    }
+
+    bool available(Cell c) =>
+        !blocked(c) &&
+        !sites.containsKey(c) &&
+        tile(c.$1, c.$2).feature.isEmpty;
+    final garden = [
+      for (int x = -10; x <= 10; x++)
+        for (int y = -10; y <= 10; y++)
+          if (math.max(x.abs(), y.abs()) >= 9 &&
+              dist2(1, 1, x, y) <= 121 &&
+              dist2(0, 0, x, y) < 109 &&
+              available((x, y)))
+            (x, y),
+    ];
+    if (garden.isNotEmpty) {
+      sites[garden[hashCell(1, 1, seed) % garden.length]] = 'persephone';
+    }
+    final turn = hashCell(3, 7, seed) % 360 * math.pi / 180;
+    const targets = [
+      ('athena', 17),
+      ('hephaestus', 25),
+      ('styx', 29),
+      ('crete', 34),
+      ('titans', 38),
+      ('olympus', 43),
+    ];
+    for (final (i, (name, radius)) in targets.indexed) {
+      final angle = turn + i * math.pi / 3;
+      final dx = math.cos(angle), dy = math.sin(angle);
+      // Fall back along this bearing if the ideal bank is on an island.
+      // Four-way A* is the same path check used by the hero.
+      for (var r = radius; r >= 13; r--) {
+        final c = ((r * dx).round(), (r * dy).round());
+        if (!available(c)) continue;
+        if (r > 14 && findPath((1, 1), c, blocked).isEmpty) continue;
+        sites[c] = name;
+        break;
+      }
+      // All tiles in this ring are walkable, including old worlds.
+      if (!sites.containsValue(name)) {
+        for (int n = 0; n < 360; n++) {
+          final a = angle + n * math.pi / 180;
+          final c = ((14 * math.cos(a)).round(), (14 * math.sin(a)).round());
+          if (!available(c)) continue;
+          sites[c] = name;
+          break;
+        }
+      }
+    }
+    return sites;
+  }
+
   // Each bordering pair of chunks agrees on one crossing coordinate.
   // A road turns one axis at a time so the hero's four-way A* can follow it.
   void _landmarks(Cell key, List<Tile> tiles) {

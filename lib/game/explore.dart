@@ -31,7 +31,8 @@ extension Exploration on Simulation {
         return 'rock';
       return 'dungeon';
     }
-    return _world.tile(tx, ty).land;
+    final land = _world.tile(tx, ty).land;
+    return land == 'water' && _bridge(tx, ty) ? 'road' : land;
   }
 
   String feature(int tx, int ty) {
@@ -43,7 +44,10 @@ extension Exploration on Simulation {
       return '';
     }
     if ((_used[c] ?? 0) > day || _buildings.containsKey(c)) return '';
-    return _world.tile(tx, ty).feature;
+    final tile = _world.tile(tx, ty);
+    if (tile.feature.isNotEmpty) return tile.feature;
+    if (legendAt(tx, ty) != null) return 'legend';
+    return _roadside(tx, ty, tile.land);
   }
 
   bool revealed(int tx, int ty) => inDungeon || _known.contains((tx, ty));
@@ -52,9 +56,10 @@ extension Exploration on Simulation {
     final cx = x.round(), cy = y.round();
     if (_lastSeen == (cx, cy)) return;
     _lastSeen = (cx, cy);
-    for (var i = -11; i <= 11; i++) {
-      for (var j = -11; j <= 11; j++) {
-        if (i * i + j * j <= 121) _known.add((cx + i, cy + j));
+    final radius = 11 + scoutBonus;
+    for (var i = -radius; i <= radius; i++) {
+      for (var j = -radius; j <= radius; j++) {
+        if (i * i + j * j <= radius * radius) _known.add((cx + i, cy + j));
       }
     }
     if (_path.isNotEmpty) {
@@ -66,6 +71,7 @@ extension Exploration on Simulation {
   }
 
   void _halt() {
+    extra.remove('following');
     _harvest = 0;
     _dx = 0;
     _dy = 0;
@@ -176,6 +182,12 @@ extension Exploration on Simulation {
         _path.removeAt(0);
         _reveal();
         if (_path.isEmpty) {
+          final lead = legends[extra['following']];
+          if (lead != null && !inDungeon) {
+            _halt();
+            _legendNotice(lead);
+            return;
+          }
           final node = feature(c.$1, c.$2);
           if (!inDungeon && _yields.containsKey(node)) {
             // Keep the destination until the action resolves. A new movement
@@ -211,7 +223,8 @@ extension Exploration on Simulation {
       final here = (x.round(), y.round());
       if (!inDungeon && here != start) {
         final node = feature(here.$1, here.$2);
-        if (node == 'village' || node == 'shrine') _interact(here);
+        if (node == 'village' || node == 'shrine' || node == 'legend')
+          _interact(here);
       }
     }
   }
@@ -249,12 +262,32 @@ extension Exploration on Simulation {
       }
       return;
     }
+    if (kind == 'bridge') return;
+    if (kind == 'ford' || kind == 'memorial') {
+      _inspectField(kind);
+      return;
+    }
+    if (kind == 'legend') {
+      final site = legendAt(c.$1, c.$2)!;
+      if (legendSolved(site.id)) {
+        message = '${site.title} · Sello recuperado';
+      } else {
+        _legendNotice(site, arrived: true);
+      }
+      return;
+    }
     if (kind == 'village') {
       extra['village'] = (extra['village'] ?? 0) + 1;
       if (night) {
         message = 'Aldea de los exiliados · el mercado abre al amanecer.';
       } else {
-        notifyAction('Aldea de los exiliados', NoticeAction.trade);
+        final visitor = _discoverRefugee(c);
+        notifyAction(
+          visitor == null
+              ? 'Aldea de los exiliados'
+              : '${visitor.title} te espera en Refugio',
+          NoticeAction.trade,
+        );
       }
       return;
     }
@@ -312,12 +345,18 @@ extension Exploration on Simulation {
       };
       final amount = (_yields[kind]! * yieldMod * supply).round();
       gain(kind, amount);
+      final ingredient = _gatherReagent(kind);
       final bonus = _roll(100) < 5 + math.min(25, _mod('luck'));
       if (bonus) gain('crystal', 1);
       final gifts = <String>[
         '${_labels[kind]} +$amount',
         if (bonus) 'Cristal +1',
+        if (ingredient != null) ingredient,
       ];
+      if (kind == 'herb' && weather.wet) {
+        gain('herb', 1);
+        gifts.add('Lluvia · hierbas +1');
+      }
       final profile = specialties[terrain(c.$1, c.$2)];
       final depth = distance(0, 0, x, y);
       if (profile != null && profile.node == kind && depth > 18) {
@@ -402,6 +441,7 @@ extension Exploration on Simulation {
   }
 
   void _returnToBase() {
+    _cancelCombatGestures();
     _halt();
     _placeAtBase();
     for (final u in pets.where((p) => p.active && p.order != 'Permanecer')) {
@@ -422,7 +462,7 @@ extension Exploration on Simulation {
   }
 
   bool recruit(String type) {
-    if (_locked || inDungeon) return false;
+    if (_locked || inDungeon || !companionSpecies.contains(type)) return false;
     final active = pets.where((p) => p.active).length < 3;
     final life = switch (type) {
       'lion' => 160,
@@ -439,6 +479,7 @@ extension Exploration on Simulation {
             friendly: true,
           )
           ..active = active
+          ..bond = Bond()
           ..order = active ? 'Seguir' : 'Defender';
     units.add(pet);
     message = '${pet.title} se une a tu causa.';
@@ -465,6 +506,7 @@ extension Exploration on Simulation {
   }
 
   void _loadRoom() {
+    _cancelCombatGestures();
     _halt();
     _cleared = false;
     _hazardIn = 5 + _roll(4).toDouble();
@@ -526,6 +568,7 @@ extension Exploration on Simulation {
   void _leave() {
     _halt();
     if (!inDungeon) return;
+    _cancelCombatGestures();
     inDungeon = false;
     x = _homeX;
     y = _homeY;

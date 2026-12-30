@@ -7,6 +7,7 @@
 - Ciclos de duración progresiva, velocidad de 1× a 3×, pausa del sistema, recompensa al amanecer, defensa durante la exploración y combate a velocidad normal con jefes.
 - Cinco torres base, murallas y puertas, cuatro trampas, producción diurna con mantenimiento y prisma de cristales. Hay mejoras, fusiones, reparación, reubicación y desmontaje.
 - Diez estilos de combate, seis rarezas de equipo, atributos manuales, especializaciones aleatorias, mochila, fabricación, comercio, sacrificios y compañeros con órdenes.
+- [Aventura del hito 03](aventura.md) con técnicas combinables, preparados, runas, conjuntos, maestrías, refugio, profesiones, vínculos, clima, leyendas y objetivos opcionales.
 - Afinidad irreversible en los extremos. El diario conserva decisiones de 18 capítulos y el último desenlace modifica la campaña sin detener la supervivencia.
 - Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. La derrota consolida estadísticas y libera el espacio en una transacción. La pantalla de legado también contabiliza el último guardado de las campañas activas.
 

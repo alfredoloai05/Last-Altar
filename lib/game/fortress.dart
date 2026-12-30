@@ -17,6 +17,12 @@ const _materials = <String, Map<String, int>>{
   'mine': {'wood': 28, 'stone': 18, 'iron': 3},
   'garden': {'wood': 18, 'herb': 2},
   'prism': {'stone': 36, 'iron': 12, 'divine': 1},
+  'house': {'wood': 16, 'stone': 8},
+  'farm': {'wood': 18, 'stone': 6, 'herb': 3},
+  'clinic': {'wood': 24, 'stone': 16, 'herb': 5},
+  'forge': {'wood': 20, 'stone': 25, 'iron': 6},
+  'tavern': {'wood': 30, 'stone': 12, 'gold': 12},
+  'barracks': {'wood': 32, 'stone': 22, 'iron': 8},
 };
 const _output = {
   'sawmill': 'wood',
@@ -51,7 +57,11 @@ extension Fortress on Simulation {
     // Repeating the same design needs more timber and masonry. The first
     // copy of a different tower remains affordable. No surcharge on walls.
     final copies = structures
-        .where((s) => s.type == type && (s.tower || s.factory))
+        .where(
+          (s) =>
+              s.type == type &&
+              (s.tower || s.factory || villagePlans.containsKey(type)),
+        )
         .length;
     if (copies == 0) return _quote(recipe, 1);
     return _quote({
@@ -113,6 +123,7 @@ extension Fortress on Simulation {
       return false;
     }
     final next = Structure(s.type, tx, ty, s.maxHp)
+      ..worker = s.worker
       ..hp = s.hp
       ..level = s.level
       ..blessing = s.blessing
@@ -128,6 +139,11 @@ extension Fortress on Simulation {
 
   bool build(String type, int tx, int ty) {
     if (_locked || inDungeon || !_materials.containsKey(type)) return false;
+    final plan = villagePlans[type];
+    if (plan != null && day < plan.day) {
+      message = '${plan.title} disponible el día ${plan.day}.';
+      return false;
+    }
     if (type == 'prism' && day < 3) {
       message = 'El prisma se descubre al amanecer del día 3.';
       return false;
@@ -152,7 +168,11 @@ extension Fortress on Simulation {
     _buildings[current] = s;
     _fieldDirty = true;
     built++;
-    message = 'Construcción terminada.';
+    if (plan != null) {
+      notifyAction('${plan.title} · ${plan.benefit}', NoticeAction.settlement);
+    } else {
+      message = 'Construcción terminada.';
+    }
     gainXp(s.trap || type == 'wall' || type == 'gate' ? 1 : 4);
     return true;
   }
@@ -294,6 +314,7 @@ extension Fortress on Simulation {
 
   double _productionPeriod(Structure s) {
     final seconds = switch (s.type) {
+      'farm' => 60.0,
       'prism' => 60.0,
       'mine' || 'garden' => 30.0,
       _ => 24.0,
@@ -316,27 +337,42 @@ extension Fortress on Simulation {
     // infinitely many engineering points to trivialise every invasion.
     final bonus = _power('Bastión') * .12 + _mod('engineering') * .008;
     final power = 1 + bonus / (1 + bonus / 1.6);
+    final capacity = extra['folk'] == null ? 0 : beds;
     for (final s in structures) {
       if (s == _altar || s.hp <= 0) continue;
+      if (s.type == 'barracks') {
+        _sentinel(s, dt, capacity);
+        continue;
+      }
       if (s.factory) {
         if (night || s.wear >= 1) continue;
-        s.cd -= dt;
+        final speed = 1 + _outputBonus(s, shift(s, capacity: capacity)) / 100;
+        s.cd -= dt * speed * flameProduction;
         if (s.cd <= 0) {
           s.cd = _productionPeriod(s);
-          final base = switch (s.type) {
-            'sawmill' => 3,
-            'quarry' => 2,
-            _ => 1,
-          };
-          final efficiency = 1 + math.min(.5, .005 * _mod('engineering'));
-          gain(_output[s.type]!, ((base + s.level - 1) * efficiency).round());
-          s.wear += day >= 11 ? .015 : .025;
+          if (s.type == 'farm') {
+            // A full pantry idles the farm without consuming durability.
+            final room = pantrySpace - rations;
+            if (room <= 0) continue;
+            extra['rations'] = rations + math.min(room, s.level);
+          } else {
+            final base = switch (s.type) {
+              'sawmill' => 3,
+              'quarry' => 2,
+              _ => 1,
+            };
+            final efficiency = 1 + math.min(.5, .005 * _mod('engineering'));
+            gain(_output[s.type]!, ((base + s.level - 1) * efficiency).round());
+          }
+          s.wear +=
+              (day >= 11 ? .015 : .025) * (mastered('Ingeniero') ? .75 : 1);
           if (s.wear >= 1) message = 'Producción detenida. Repara el edificio.';
         }
         continue;
       }
+      if (!(s.tower || s.trap)) continue;
       s.cd -= dt;
-      if (s.cd > 0 || !(s.tower || s.trap)) continue;
+      if (s.cd > 0) continue;
       final sx = s.x.toDouble(), sy = s.y.toDouble();
       final legendary = s.blessing == 'Quimera';
       final healing =

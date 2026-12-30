@@ -65,6 +65,11 @@ extension Snapshot on Simulation {
     'facingY': facingY,
     'heroCooldown': _heroCooldown,
     'guardCooldown': _guardCooldown,
+    if (dodging) ...{
+      'dodgeLeft': _dodgeLeft,
+      'dodgeX': _dodgeX,
+      'dodgeY': _dodgeY,
+    },
     'invulnerable': _invulnerable,
     'choiceTitle': choiceTitle,
     'nightEvent': nightEvent,
@@ -165,6 +170,9 @@ Simulation _restore(Data j) {
     .._facingY = (j['facingY'] as num?)?.toDouble() ?? 0
     .._heroCooldown = j['heroCooldown']
     .._guardCooldown = j['guardCooldown']
+    .._dodgeLeft = j['dodgeLeft'] ?? 0.0
+    .._dodgeX = j['dodgeX'] ?? 0.0
+    .._dodgeY = j['dodgeY'] ?? 0.0
     .._invulnerable = j['invulnerable']
     ..choiceTitle = j['choiceTitle']
     ..nightEvent = j['nightEvent']
@@ -212,5 +220,6 @@ Simulation _restore(Data j) {
     s._used[(c[0], c[1])] = c[2];
   }
   s._reindex();
+  s._restoreLegends();
   return s;
 }

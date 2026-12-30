@@ -57,6 +57,7 @@ void _hero(
   String? harvest,
   int? pitch,
   bool reverse = false,
+  int slide = 0,
 }) {
   final pixels = _HeroPixels(b, style);
   final walking = !idle && !style.mounted;
@@ -64,8 +65,8 @@ void _hero(
   final breath = idle
       ? const [0, 0, -1, -1, -1, 0, 0, 0][frame]
       : const [0, -1, -2, -1, 0, -1, -2, -1][frame];
-  final lunge = const [0, -1, 2, 2, 1][strike];
-  final lift = breath + (guarding ? 2 : 0) + (strike == 3 ? 1 : 0);
+  final lunge = const [0, -1, 2, 2, 1][strike] + slide;
+  final lift = breath + (guarding ? 2 : 0) + (strike == 3 ? 1 : 0) + slide;
   b.c.save();
   b.c.save();
   b.c.translate(lunge.toDouble(), lift.toDouble());
@@ -79,7 +80,9 @@ void _hero(
   }
   b.c.translate(lunge.toDouble(), lift.toDouble());
 
-  final (handX, handY) = guarding
+  final (handX, handY) = slide > 0 && strike == 0
+      ? (6, -14)
+      : guarding
       ? (8, -19)
       : switch (strike) {
           1 => (12, -24),
@@ -90,7 +93,7 @@ void _hero(
         };
   final x = handX - (pitch?.abs() ?? 0);
   final y = handY + (pitch ?? 0) * 2 + (reverse && strike == 1 ? 8 : 0);
-  final leftX = guarding ? -7 : -10 + swing;
+  final leftX = guarding ? -7 : -10 + swing - slide;
   final leftY = guarding ? -19 : -16 - swing.abs() ~/ 2;
   pixels.arm(x, y, near: false);
   pixels.tunic(back);

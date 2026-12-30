@@ -27,6 +27,61 @@ void main() {
   }
 
   test(
+    'El taller, las mejoras, la llama y los vínculos se conservan en disco solo durante la campaña',
+    () async {
+      final s = campaign(766)..day = 7;
+      s.resources.updateAll((_, v) => 35);
+      for (final key in ingredientNames.keys) {
+        s.gainIngredient(key, 9);
+      }
+      final w = Workshop(s)..equipStarterSword();
+      w.dedicate(w.bag.first, Regalia.hunt);
+      s.inscribe(inscriptions.first);
+      s.prepareSpell(grimoire.first);
+      s.brew(4);
+      s.potion();
+      s.brew(2);
+      s.claimVow(vows[1]);
+      s.setFlame(4);
+      s.units.add(
+        Unit('wolf', 2, 2, 80, friendly: true)
+          ..bond = (Bond()
+            ..name = 'Nube'
+            ..trust = 4),
+      );
+      s.build('house', 2, 0);
+      await archive.save(1, s);
+      await reopen();
+      final loaded = await archive.load(1);
+      final gear = Workshop(loaded)..refresh();
+      expect(loaded.structures.last.type, 'house');
+      expect(gear.dedication(gear.bag.single), Regalia.hunt);
+      expect(loaded.sigil, 'Invierno');
+      expect(loaded.abilities.first, 'Escarcha');
+      expect(loaded.brewName, 'Éter');
+      expect(loaded.brewCount, 1);
+      expect(loaded.barrier, s.barrier);
+      expect(loaded.claimVow(vows[1]), false);
+      expect(loaded.pets.first.title, 'Nube');
+      expect(loaded.trust(loaded.pets.first), 4);
+      expect(loaded.setFlame(1), false);
+      expect(loaded.flameLevel, 4);
+      loaded.altarHp = 0;
+      loaded.step(.05);
+      await archive.save(1, loaded);
+      await archive.save(1, campaign(766));
+      await reopen();
+      final fresh = await archive.load(1);
+      expect(fresh.pets, isEmpty);
+      expect(fresh.brewSlot, 0);
+      expect(fresh.stock('dew'), 0);
+      expect(fresh.abilities.first, 'Corte');
+      expect(fresh.flameLevel, 2);
+      expect(fresh.fulfilled(vows[1]), false);
+    },
+  );
+
+  test(
     'la misma campaña no puede ocupar dos espacios aunque se guarde en paralelo',
     () async {
       final s = campaign(55)..kills = 10;

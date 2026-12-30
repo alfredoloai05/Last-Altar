@@ -15,7 +15,47 @@ const _branches = <String, String>{
   'Galope': 'Domador · mejora la velocidad de movimiento',
 };
 
+const masteries = <String, (String, String, String)>{
+  'Guerrero': ('Furia', 'Égida', 'Los golpes cargados ganan un 18 % de daño.'),
+  'Hechicero': (
+    'Centella',
+    'Esencia',
+    'Cada hechizo normal devuelve 4 de energía.',
+  ),
+  'Ingeniero': (
+    'Bastión',
+    'Artesano',
+    'Los productores sufren un 25 % menos de desgaste.',
+  ),
+  'Divinidad': (
+    'Aurora',
+    'Halo',
+    'El altar resiste un 12 % más mientras estés cerca.',
+  ),
+  'Corrupción': (
+    'Drenaje',
+    'Abismo',
+    'Las bajas personales cargan 3 puntos extra de definitiva.',
+  ),
+  'Domador': (
+    'Manada',
+    'Galope',
+    'Los compañeros vivos recuperan un 12 % al amanecer.',
+  ),
+};
+
 extension Campaign on Simulation {
+  bool mastered(String branch) {
+    final p = masteries[branch];
+    return p != null && _skills.contains(p.$1) && _skills.contains(p.$2);
+  }
+
+  void _recordCast(int slot) {
+    _increment('casts');
+    if (slot != 3 && mastered('Hechicero'))
+      energy = math.min(maxEnergy, energy + 4);
+  }
+
   Map<String, String> get skillsMetadata => _branches;
   List<String> get _skills => (extra['learned'] as List).cast<String>();
   int _power(String name) => _skills.where((n) => n == name).length;
@@ -76,11 +116,18 @@ extension Campaign on Simulation {
     final label = choices[index];
     choices = [];
     switch (_prompt) {
+      case 'memorial' || 'ford':
+        _fieldDecision(_prompt, index);
       case 'skill':
         final name = label.split(' · ').first;
+        final branch = _branches[name]!.split(' · ').first;
+        final before = mastered(branch);
         _skills.add(name);
         // A challenge can also grant a level. Keep its button after choosing.
-        if (noticeAction == null) message = '$name · rango ${_power(name)}';
+        if (noticeAction == null)
+          message = !before && mastered(branch)
+              ? 'Maestría · $branch · ${masteries[branch]!.$3}'
+              : '$name · rango ${_power(name)}';
       case 'death':
         if (index == 0 && sacrificeSkill()) {
           _invulnerable = 2;
@@ -111,7 +158,8 @@ extension Campaign on Simulation {
           gain('gold', amount * 2);
           gain('void', 1);
         }
-        message = 'Comienza el día $day.';
+        if (noticeAction != NoticeAction.settlement)
+          message = 'Comienza el día $day.';
     }
     choiceTitle = '';
     _prompt = '';
@@ -135,6 +183,8 @@ extension Campaign on Simulation {
     _emergencyUsed = false;
     nightEvent = day % 50 == 0
         ? 'Eclipse'
+        : day % 6 == 0
+        ? forecast
         : (difficulty == 'Caos' || day % 4 == 0)
         ? const ['Luna de sangre', 'Niebla', 'Frenesí', 'Fractura'][_roll(4)]
         : '';
@@ -145,7 +195,10 @@ extension Campaign on Simulation {
     final invasion = 10 + day * 3 + (day > 1 ? 4 : 0);
     _remaining = _totalWave = math.max(
       6,
-      (invasion * _danger * (nightEvent == 'Luna de sangre' ? 1.38 : 1))
+      (invasion *
+              _danger *
+              flamePressure *
+              (nightEvent == 'Luna de sangre' ? 1.38 : 1))
           .round(),
     );
     _spawnIn = .6;
@@ -194,7 +247,14 @@ extension Campaign on Simulation {
     final squad = day == 1 ? 1 : 2 + day ~/ 12 + (_remaining <= period ? 1 : 0);
     final burst = math.min(math.min(12, squad), _remaining);
     for (int i = 0; i < burst; i++) {
-      if (_remaining != _totalWave && _remaining % period == 0) _portals();
+      if (_remaining != _totalWave && _remaining % period == 0) {
+        _portals();
+        if (nightEvent == 'Marea ósea') {
+          for (final p in portals) {
+            _spawn('skeleton', p.$1.toDouble(), p.$2.toDouble(), rank: day);
+          }
+        }
+      }
       final wave = (_totalWave - _remaining) ~/ period;
       final p = portals[_roll(portals.length)];
       final available = [
@@ -210,6 +270,8 @@ extension Campaign on Simulation {
         if (day >= 8) 'bomber',
         if (day >= 9) 'sapper',
         if (day >= 11) 'summoner',
+        if (nightEvent == 'Asedio') ...['ram', 'sapper', 'ram', 'sapper'],
+        if (nightEvent == 'Cacería') ...['harpy', 'harpy', 'archer'],
       ];
       if (day >= 4) {
         if (structures.where((s) => s.trap).length >= 3)
@@ -233,7 +295,14 @@ extension Campaign on Simulation {
 
   void _dawn() {
     night = false;
+    _flameDawn();
     day++;
+    _villageDawn();
+    if (mastered('Domador')) {
+      for (final p in pets) {
+        p.hp = math.min(p.maxHp, p.hp + p.maxHp * .12);
+      }
+    }
     nightEvent = '';
     portals = [];
     phaseLeft = math.min(600, 150.0 + day * 6);

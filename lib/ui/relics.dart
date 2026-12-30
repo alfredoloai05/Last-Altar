@@ -85,6 +85,50 @@ const _powers = [
   'Poción',
 ];
 
+/// Reuse the hand-painted flask outline and move the red pigment to match
+/// the selected brew. Whites and dark edges stay neutral in the palette.
+class FlaskArt extends StatelessWidget {
+  const FlaskArt(this.slot, {super.key, this.size = 32});
+  final int slot;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final (r, g, b) = switch (slot) {
+      1 => (.12, 1.0, .31),
+      2 => (.05, .64, 1.0),
+      3 => (1.0, .39, .0),
+      4 => (1.0, .81, .14),
+      5 => (.68, .15, 1.0),
+      _ => (1.0, .0, .0),
+    };
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix([
+        r,
+        1 - r,
+        0,
+        0,
+        0,
+        g,
+        1 - g,
+        0,
+        0,
+        0,
+        b,
+        -b,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]),
+      child: SkillArt('Poción', size: size),
+    );
+  }
+}
+
 class SkillArt extends StatelessWidget {
   const SkillArt(this.name, {super.key, this.size = 32});
   final String name;
@@ -94,6 +138,14 @@ class SkillArt extends StatelessWidget {
     final index = _powers.indexOf(switch (name) {
       'Rayo' => 'Centella',
       'Bloquear' => 'Égida',
+      'Escarcha' => 'Esencia',
+      'Pira' => 'Furia',
+      'Jardín' => 'Aurora',
+      'Laberinto' => 'Bastión',
+      'Cadena' => 'Galope',
+      'Sangría' => 'Drenaje',
+      'Cataclismo' => 'Abismo',
+      'Apoteosis' => 'Halo',
       _ => name,
     });
     return index < 0

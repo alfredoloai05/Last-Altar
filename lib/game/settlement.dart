@@ -1,0 +1,276 @@
+part of 'simulation.dart';
+
+/// These keys are shared by construction, the shelter, and the renderer.
+const villagePlans = {
+  'house': (title: 'Casa', day: 1, benefit: '2 camas y una más por mejora'),
+  'farm': (title: 'Granja', day: 2, benefit: 'Cultiva raciones de día'),
+  'clinic': (title: 'Enfermería', day: 3, benefit: 'Cura al grupo al amanecer'),
+  'forge': (title: 'Herrería', day: 4, benefit: 'Reduce el desgaste al alba'),
+  'tavern': (title: 'Taberna', day: 4, benefit: 'Estira las raciones al alba'),
+  'barracks': (title: 'Cuartel', day: 6, benefit: 'Dispara flechas de noche'),
+};
+
+final workplaces = Map<String, String>.unmodifiable({
+  'sawmill': 'Aserradero',
+  'quarry': 'Cantera',
+  'mine': 'Mina',
+  'garden': 'Huerto',
+  'prism': 'Prisma',
+  for (final e in villagePlans.entries)
+    if (e.key != 'house') e.key: e.value.title,
+});
+
+/// Enum names are stable save keys. Identity is independent of coordinates,
+/// discovery order and where a building is moved.
+enum Settler {
+  irene('Irene', 'Agricultora', 'Los olivos también sobrevivieron al fuego.', [
+    'farm',
+    'garden',
+  ]),
+  damon(
+    'Damón',
+    'Carpintero',
+    'Rescaté el hacha de mi padre de entre las cenizas.',
+    ['sawmill', 'forge'],
+  ),
+  melia(
+    'Melia',
+    'Sanadora',
+    'Hasta la noche más larga acaba con una venda limpia.',
+    ['clinic', 'garden'],
+  ),
+  doros('Doros', 'Cantero', 'Estos muros volverán a tener puertas.', [
+    'quarry',
+    'mine',
+  ]),
+  thais('Tais', 'Arquera', 'Mi hermana y yo hacíamos guardia en el puerto.', [
+    'barracks',
+    'sawmill',
+  ]),
+  linus('Lino', 'Posadero', 'Aún recuerdo la receta del pan de higos.', [
+    'tavern',
+    'farm',
+  ]),
+  nera('Nera', 'Herrera', 'El yunque canta incluso cuando callan los dioses.', [
+    'forge',
+    'mine',
+  ]),
+  myron(
+    'Mirón',
+    'Vidriero',
+    'Un cristal bien tallado guarda la luz del alba.',
+    ['prism', 'quarry'],
+  ),
+  danae('Dánae', 'Boticaria', 'Todavía brota tomillo entre las grietas.', [
+    'garden',
+    'clinic',
+  ]),
+  alexis('Alexis', 'Hoplita', 'Dame un puesto y nadie pasará por esa puerta.', [
+    'barracks',
+    'forge',
+  ]),
+  clio('Clío', 'Orfebre', 'El brillo azul del prisma me recuerda al mar.', [
+    'prism',
+    'mine',
+  ]),
+  theon('Teón', 'Cocinero', 'Una mesa llena es una pequeña victoria.', [
+    'tavern',
+    'farm',
+  ]);
+
+  const Settler(this.title, this.profession, this.story, this.specialties);
+  final String title, profession, story;
+  final List<String> specialties;
+}
+
+extension Settlement on Simulation {
+  // Only the campaign owns this roster. Reopening the UI never adds residents,
+  // spends materials or changes the encounter sequence.
+  Data? _entry(Settler who) => extra['folk']?[who.name] as Data?;
+  bool rescued(Settler who) => _entry(who)?['bed'] != null;
+  List<Settler> get residents => [
+    for (final who in Settler.values)
+      if (rescued(who)) who,
+  ];
+  List<Settler> get refugees => [
+    for (final who in Settler.values)
+      if (_entry(who) != null && !rescued(who)) who,
+  ];
+
+  int get beds => structures.fold(
+    0,
+    (count, s) => s.type == 'house' && s.hp > 0 ? count + 1 + s.level : count,
+  );
+  int get rations => extra['rations'] ?? 0;
+  int get pantrySpace => 4 + 2 * beds;
+  bool sheltered(Settler who) =>
+      rescued(who) && (_entry(who)!['bed'] as int) <= beds;
+  int fedThrough(Settler who) => _entry(who)?['fed'] ?? 0;
+  bool nourished(Settler who) => fedThrough(who) >= day;
+
+  Structure? workplace(Settler who) =>
+      structures.where((s) => s.hp > 0 && s.worker == who.name).firstOrNull;
+
+  /// A new village brings one encounter. Extra arrivals every third dawn
+  /// ensure that staying close to home remains a viable play style.
+  Settler? _arrival() {
+    final pending = refugees;
+    if (pending.length >= 3) return null;
+    final free = Settler.values.where((s) => _entry(s) == null).toList();
+    if (free.isEmpty) return null;
+    final count = Settler.values.length - free.length;
+    final who = free[hashCell(count, 71, seed) % free.length];
+    (extra['folk'] ??= <String, dynamic>{})[who.name] = <String, dynamic>{};
+    return who;
+  }
+
+  Settler? _discoverRefugee(Cell tile) {
+    final camps = (extra['camps'] ??= <String>[]) as List;
+    final key = '${tile.$1},${tile.$2}';
+    if (camps.contains(key)) return null;
+    final visitor = _arrival();
+    if (visitor != null) camps.add(key);
+    return visitor;
+  }
+
+  bool get canManageVillage => !_locked && !night && !inDungeon && !showingBoss;
+  bool welcome(Settler who) {
+    final population = residents.length;
+    if (!canManageVillage || !refugees.contains(who) || population >= beds)
+      return false;
+    if (!_pay({'herb': 2, 'gold': 4})) return false;
+    _entry(who)!.addAll({'bed': population + 1, 'fed': day + 1});
+    message = '${who.title} se ha unido al refugio.';
+    return true;
+  }
+
+  bool serveMeal(Settler who) {
+    if (!canManageVillage || !sheltered(who) || nourished(who)) return false;
+    if (rations > 0) {
+      extra['rations'] = rations - 1;
+    } else if (!_pay({'herb': 1})) {
+      return false;
+    }
+    _entry(who)!['fed'] = day + 1;
+    return true;
+  }
+
+  bool setWork(Settler who, Structure? post) {
+    if (!canManageVillage || !rescued(who)) return false;
+    if (post != null &&
+        (!workplaces.containsKey(post.type) ||
+            !_modifiable(post) ||
+            post.wear >= 1 ||
+            post.worker != null ||
+            !sheltered(who) ||
+            !nourished(who)))
+      return false;
+    workplace(who)?.worker = null;
+    post?.worker = who.name;
+    return true;
+  }
+
+  /// 0 = unattended, 1 = helper, 2 = specialist. A lost house suspends the
+  /// shift and rebuilding it restores the assignment without extra payment.
+  int shift(Structure post, {int? capacity}) {
+    if (post.worker == null || post.hp <= 0 || post.wear >= 1) return 0;
+    final who = Settler.values.byName(post.worker!);
+    if (!nourished(who) || (_entry(who)!['bed'] as int) > (capacity ?? beds))
+      return 0;
+    return who.specialties.contains(post.type) ? 2 : 1;
+  }
+
+  // Use the same numbers for previews of vacant jobs and actual shifts.
+  int _outputBonus(Structure s, int skill) {
+    if (skill == 0) return 0;
+    return switch (s.type) {
+      'tavern' => skill,
+      'clinic' => 10 * skill + 5 * s.level,
+      'forge' => 5 * skill + 2 * s.level,
+      'barracks' => 4 + 4 * skill + 2 * s.level,
+      _ => skill == 2 ? 25 : 10,
+    };
+  }
+
+  String postBenefit(Structure s, Settler who) {
+    final value = _outputBonus(s, who.specialties.contains(s.type) ? 2 : 1);
+    return switch (s.type) {
+      'tavern' => 'Raciones de ${2 + value} días para ${1 + s.level} personas',
+      'clinic' => 'Cura $value de vida al alba',
+      'forge' => 'Reduce $value % de desgaste al alba',
+      'barracks' => 'Flecha de $value de daño cada 2 s',
+      _ => '+$value % de velocidad de producción',
+    };
+  }
+
+  void _villageDawn() {
+    final population = residents;
+    final capacity = beds;
+    if (capacity == 0 && population.isEmpty) return;
+    final town = population.where(sheltered).toList();
+    // First settle meals. Nobody's herbs are consumed without permission.
+    final hungry = town.where((s) => !nourished(s)).toList()
+      ..sort((a, b) => fedThrough(a).compareTo(fedThrough(b)));
+    final fed = hungry.take(rations).toList();
+    for (final who in fed) {
+      _entry(who)!['fed'] = day + 1;
+    }
+    if (fed.isNotEmpty) extra['rations'] = rations - fed.length;
+    final extraDays = <int>[];
+    var healing = 0, maintenance = 0;
+    for (final s in structures) {
+      final bonus = _outputBonus(s, shift(s, capacity: capacity));
+      if (bonus == 0) continue;
+      switch (s.type) {
+        case 'tavern':
+          extraDays.addAll(List.filled(1 + s.level, bonus));
+        case 'clinic':
+          healing = math.max(healing, bonus);
+        case 'forge':
+          maintenance = math.max(maintenance, bonus);
+      }
+    }
+    extraDays.sort((a, b) => b.compareTo(a));
+    for (var i = 0; i < math.min(extraDays.length, fed.length); i++) {
+      _entry(fed[i])!['fed'] = day + 1 + extraDays[i];
+    }
+    if (healing > 0) {
+      if (hp > 0 && respawn <= 0) hp = math.min(maxHp, hp + healing);
+      for (final pet in pets) {
+        pet.hp = math.min(pet.maxHp, pet.hp + healing);
+      }
+    }
+    if (maintenance > 0) {
+      for (final s in structures) {
+        if (s.factory && s.hp > 0 && s.wear < 1) {
+          s.wear = math.max(0, s.wear - maintenance / 100);
+        }
+      }
+    }
+    final next = capacity > 0 && day % 3 == 0 ? _arrival() : null;
+    if (population.length > capacity) {
+      notifyAction(
+        'Faltan camas. Reconstruye las casas.',
+        NoticeAction.settlement,
+      );
+    } else if (next != null) {
+      notifyAction('${next.title} pide refugio.', NoticeAction.settlement);
+    } else if (hungry.length > fed.length) {
+      notifyAction('Faltan raciones en el refugio.', NoticeAction.settlement);
+    }
+  }
+
+  void _sentinel(Structure s, double dt, int capacity) {
+    if (!night || s.worker == null) return;
+    s.cd -= dt;
+    if (s.cd > 0) return;
+    final skill = shift(s, capacity: capacity);
+    if (skill == 0) return;
+    final sx = s.x.toDouble(), sy = s.y.toDouble();
+    final target = _nearest(sx, sy, 5);
+    s.cd = target == null ? .25 : 2;
+    if (target == null) return;
+    shots.add(Shot('arrow', sx, sy, target.x, target.y));
+    _hit(target, _outputBonus(s, skill).toDouble(), element: 'arrow');
+  }
+}

@@ -10,6 +10,8 @@ import 'package:last_altar/game/simulation.dart';
 part 'pigments.dart';
 part 'livery.dart';
 part 'ground.dart';
+part 'weather.dart';
+part 'settlers.dart';
 part 'map_art.dart';
 part 'terrain.dart';
 part 'ruins.dart';
@@ -35,6 +37,7 @@ class AltarScene extends FlameGame {
 
   final Simulation sim;
   final _atlas = _Atlas();
+  final _wilds = _Wilds();
   final _seams = <_Seam>[];
   final _resample = Paint()
     ..isAntiAlias = false
@@ -45,7 +48,6 @@ class AltarScene extends FlameGame {
   Future<void> loadScenery() async {
     _landscapes ??= await images.loadAll([
       'wilds.webp',
-      'relics.webp',
       for (final sheet in _Sheet.values) sheet.asset,
       for (final animal in _Familiar.values) animal.asset,
       for (final group in _Host.values) group.asset,
@@ -73,6 +75,7 @@ class AltarScene extends FlameGame {
   final _muzzles = <(int, int), Offset>{};
   final _walls = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
+  final _residentHits = <({Rect rect, Settler who})>[];
   final _bossInk = Paint()
     ..filterQuality = FilterQuality.low
     ..isAntiAlias = false;
@@ -180,6 +183,7 @@ class AltarScene extends FlameGame {
     _layers.clear();
     _labels.clear();
     _hits.clear();
+    _residentHits.clear();
     _occupied.clear();
     _walls.clear();
     _muzzles.clear();
@@ -191,8 +195,10 @@ class AltarScene extends FlameGame {
         if (s.type == 'wall' || s.type == 'gate') _walls.add((s.x, s.y));
       }
     }
+    _wilds.prepare(sim, _t);
     _drawFloor(canvas, view);
     _drawEdges(canvas);
+    if (!sim.inDungeon) _traces(canvas);
     if (!sim.inDungeon) {
       for (final (x, y) in sim.portals) {
         final p = _project(x, y);
@@ -205,7 +211,9 @@ class AltarScene extends FlameGame {
         if (view.inflate(110).contains(p) && s.hp > 0) _structure(canvas, s, p);
       }
     }
+    if (!sim.inDungeon) _settlers(canvas, view);
     _atmosphere(canvas, view);
+    _activeAuras(canvas);
     final tx = sim.targetX, ty = sim.targetY;
     if (tx != null && ty != null) {
       final p = _project(tx, ty);
@@ -238,15 +246,18 @@ class AltarScene extends FlameGame {
       }
     }
     final target = preview == null ? sim.attackTarget : null;
+    final marked = preview == null ? sim.markedEnemy : null;
     for (final u in sim.units) {
       final p = _project(u.x, u.y);
       if (u.hp > 0 &&
           view.inflate(u.boss ? 170 : 80).contains(p) &&
           (u.friendly || sim.revealed(u.x.round(), u.y.round()))) {
         if (u == target) _markTarget(canvas, u, p);
+        if (u == marked) _showMark(canvas, u, p);
         _actor(canvas, u, p);
       }
     }
+    _combatEchoes(canvas, view);
     _player(canvas, playerAction);
     _layers.sort((a, b) => a.depth.compareTo(b.depth));
     for (final layer in _layers) {
@@ -260,6 +271,7 @@ class AltarScene extends FlameGame {
     }
     if (pending != null && preview != null && !sim.inDungeon)
       _construction(canvas, pending!, preview!);
+    if (!sim.inDungeon) _sky(canvas, view);
     _finish(canvas, view);
     canvas.restore();
     _atlas.trim();
@@ -324,6 +336,14 @@ class AltarScene extends FlameGame {
         final f = land == 'rock'
             ? (sim.inDungeon ? 'crypt' : 'rock')
             : sim.feature(x, y);
+        if (visible &&
+            !sim.inDungeon &&
+            _particles &&
+            preview == null &&
+            f.isEmpty &&
+            !_occupied.contains((x, y))) {
+          _liveTile(c, p, x, y, land, hash);
+        }
         if (f.isNotEmpty) {
           final volcanic =
               f == 'rock' &&
@@ -371,7 +391,7 @@ class AltarScene extends FlameGame {
     if (!_shadows) return;
     c.drawOval(
       Rect.fromCenter(
-        center: p + const Offset(3, 1),
+        center: p.translate(_wilds.sun * width, 1),
         width: width,
         height: width * .38,
       ),
@@ -401,6 +421,14 @@ class AltarScene extends FlameGame {
     bool portal = false,
     String land = 'grass',
   }) {
+    if (kind == 'bridge' || kind == 'ford' || kind == 'memorial') {
+      _wayside(c, kind, p, x, y);
+      return;
+    }
+    if (kind == 'legend') {
+      _monument(c, sim.legendAt(x, y)!, p, x, y);
+      return;
+    }
     final prop = _Prop.select(kind, variant, land);
     final natural =
         kind == 'wood' ||
@@ -516,11 +544,32 @@ class AltarScene extends FlameGame {
         ? sim.feature(sim.x.round(), sim.y.round())
         : null;
     final idle = !sim.moving || harvest != null;
-    final f = idle ? (_t * 5).floor() % 8 : _frame;
+    final slide = !sim.mounted && sim.dodging
+        ? (math.sin(math.pi * sim.dodgeProgress) * 4).round()
+        : 0;
+    final f = slide > 0
+        ? (sim.dodgeProgress * 8).floor() % 8
+        : idle
+        ? (_t * 5).floor() % 8
+        : _frame;
     var strike = 0;
     var dx = sim.facingX, dy = sim.facingY;
+    if (sim.dodging) {
+      dx = sim.dodgeX;
+      dy = sim.dodgeY;
+    }
+    if (sim.charging && action == null && !guarding && harvest == null) {
+      strike = 1;
+      final u = sim.attackTarget;
+      if (u != null) {
+        dx = u.x - sim.x;
+        dy = u.y - sim.y;
+      }
+    }
     if (action != null && !guarding) {
-      final t = (1 - action.life / action.total).clamp(0.0, 1.0);
+      final t = swing == null
+          ? (1 - action.life / action.total).clamp(0.0, 1.0)
+          : _swingProgress(swing);
       strike = 1 + (t * 4).floor().clamp(0, 3);
       if (harvest == null && (action.tx != action.x || action.ty != action.y)) {
         dx = action.tx - action.x;
@@ -545,6 +594,8 @@ class AltarScene extends FlameGame {
       paint: () {
         _shadow(c, Offset.zero, sim.mounted ? 50 : 29);
         _ring(c, Offset.zero, sim.mounted ? 22 : 17, 0xffffdc76);
+        if (sim.charging) _chargeHalo(c);
+        if (sim.dodging) _dodgeTrail(c);
         if (sim.mounted) {
           _stampAnimal(
             c,
@@ -570,6 +621,7 @@ class AltarScene extends FlameGame {
             particles,
             pitch,
             reverse,
+            slide,
           ),
           rider,
           (b) => _hero(
@@ -584,6 +636,7 @@ class AltarScene extends FlameGame {
             harvest: harvest,
             pitch: pitch,
             reverse: reverse,
+            slide: slide,
           ),
           mirror: mirror,
         );

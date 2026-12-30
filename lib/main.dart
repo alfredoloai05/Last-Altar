@@ -20,6 +20,8 @@ import 'ui/journal.dart';
 import 'ui/kit.dart';
 import 'ui/market.dart';
 import 'ui/menu.dart';
+import 'ui/sanctum.dart';
+import 'ui/settlement.dart';
 import 'ui/relics.dart';
 
 final archiveProvider = FutureProvider<Archive>((ref) async {
@@ -96,6 +98,8 @@ class _RealmState extends State<Realm>
   late final Ticker ticker;
   final pulse = ValueNotifier(0);
   int slot = 1, rate = 1;
+  int houseRequest = 0;
+  Settler? selectedResident;
   String page = 'title';
   bool busy = false, inactive = false, overlay = false;
   String? failure;
@@ -151,6 +155,7 @@ class _RealmState extends State<Realm>
   }
 
   void _profile() {
+    sim?.extra['haptics'] = config['haptics'] != false;
     final auto = config['auto'] != false;
     for (final k in ['style', 'outfit']) {
       sim?.extra[k] = config[k] ?? 0;
@@ -170,10 +175,13 @@ class _RealmState extends State<Realm>
     });
   }
 
-  void _show(String id) {
+  void _show(String id, {Settler? resident}) {
     if (page == 'journal' && sim != null) sim!.extra['journalDay'] = sim!.day;
     if (sim != null) sim!.move(0, 0);
-    setState(() => page = id);
+    setState(() {
+      page = id;
+      selectedResident = resident;
+    });
     if (id == 'play') pulse.value++;
   }
 
@@ -363,6 +371,8 @@ class _RealmState extends State<Realm>
                 ignoring: page != 'play',
                 child: GameHud(
                   key: ObjectKey(scene),
+                  houseRequest: houseRequest,
+                  onResident: (who) => _show('settlement', resident: who),
                   sim: s,
                   scene: scene,
                   refresh: pulse,
@@ -373,6 +383,7 @@ class _RealmState extends State<Realm>
                     if (widget.audio) sound.play('cut');
                   },
                   onBuilt: widget.audio ? () => sound.play('build') : null,
+                  onEffect: widget.audio ? sound.play : null,
                   onSpeed: (v) => setState(() => rate = v),
                   speed: rate,
                   onPause: (v) => overlay = v,
@@ -457,8 +468,28 @@ class _RealmState extends State<Realm>
               footer: Rune('Volver al menú', _exit, lit: true),
               width: 510,
             ),
-            'map' ||
-            'pets' => ExplorePanel(sim: s!, pets: page == 'pets', close: _back),
+            'map' || 'discovery' || 'pets' => ExplorePanel(
+              sim: s!,
+              pets: page == 'pets',
+              discoveries: page == 'discovery',
+              close: _back,
+            ),
+            'settlement' => SettlementPanel(
+              sim: s!,
+              close: _back,
+              initialResident: selectedResident,
+              buildHouse: () {
+                houseRequest++;
+                _show('play');
+              },
+            ),
+            'alchemy' || 'spells' || 'runes' || 'flame' || 'goals' => Sanctum(
+              sim: s!,
+              start: page,
+              close: _back,
+              open: _show,
+              onSuccess: widget.audio ? () => sound.play('gain') : null,
+            ),
             'journal' => Journal(sim: s!, close: _back),
             'hero' ||
             'equipment' ||
@@ -482,7 +513,12 @@ class _RealmState extends State<Realm>
                 _ => 0,
               },
             ),
-            'trade' || 'rituals' => Market(s!, page == 'rituals', _back),
+            'trade' || 'rituals' => Market(
+              s!,
+              page == 'rituals',
+              _back,
+              onRefuge: () => _show('settlement'),
+            ),
             _ => const IgnorePointer(child: SizedBox.shrink()),
           },
           if (busy)

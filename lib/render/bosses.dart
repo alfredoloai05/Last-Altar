@@ -297,6 +297,9 @@ extension _BossSignals on AltarScene {
       _dangerZone(c, origin, progress);
     }
     _dangerZone(c, target, progress);
+    for (final (x, y) in source.flanks) {
+      _dangerZone(c, _project(x, y), progress);
+    }
   }
 
   void _dangerZone(Canvas c, Offset center, double progress) {

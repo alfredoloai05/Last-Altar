@@ -113,8 +113,14 @@ class _Rune extends StatelessWidget {
     required this.action,
     this.cooldown = 0,
     this.percent,
+    this.badge,
+    this.flask,
+    this.hint,
   });
   final String label;
+  final String? hint;
+  final Widget? badge;
+  final int? flask;
   final Color color;
   final double size, cooldown;
   final double? percent;
@@ -133,6 +139,8 @@ class _Rune extends StatelessWidget {
       button: true,
       label: label,
       value: remaining,
+      hint: hint,
+      onTap: action,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
@@ -198,10 +206,14 @@ class _Rune extends StatelessWidget {
                   ),
                   Opacity(
                     opacity: remaining == null ? 1 : .32,
-                    child: SkillArt(label, size: size * .66),
+                    child: flask == null || flask == 0
+                        ? SkillArt(label, size: size * .66)
+                        : FlaskArt(flask!, size: size * .66),
                   ),
                   if (remaining != null)
                     Text(remaining, style: hudLetter(16, hudCream, true)),
+                  if (badge != null)
+                    Positioned(bottom: 0, right: 0, child: badge!),
                 ],
               ),
             ),

@@ -38,6 +38,7 @@ extension MapArt on AltarScene {
     };
     final scenery = <(Offset, _Prop, double)>[];
     final places = <(Offset, _Prop)>[];
+    final wayside = <(Offset, String)>[];
     final defenses = <(Offset, Structure)>[];
     // Traverse the chart in depth order, including the margin for panning
     // within the current cell and taller landmarks along the bottom edge.
@@ -78,10 +79,15 @@ extension MapArt on AltarScene {
         final kind = land == 'rock'
             ? (sim.inDungeon ? 'crypt' : 'rock')
             : sim.feature(x, y);
-        if (kind.isEmpty) continue;
+        if (kind.isEmpty || kind == 'bridge') continue;
+        if (kind == 'memorial' || kind == 'ford') {
+          wayside.add((p, kind));
+          continue;
+        }
         final prop = _Prop.select(kind, seed % 4, land);
         switch (kind) {
-          case 'village' ||
+          case 'legend' ||
+              'village' ||
               'shrine' ||
               'dungeon' ||
               'rift' ||
@@ -128,6 +134,9 @@ extension MapArt on AltarScene {
         prop.h * scale * rise,
       );
     }
+    for (final (p, kind) in wayside) {
+      paintWaysidePin(c, p.translate(0, -2), 8, kind);
+    }
     for (final (p, prop) in places) {
       final width = prop == _Prop.chest ? 7.0 : 10.0;
       stamp(sheets[prop.sheet], prop.crop, p, width, width * prop.h / prop.w);
@@ -167,4 +176,18 @@ extension MapArt on AltarScene {
       stamp(sheets[portal.sheet], portal.crop, pos, 8, 10);
     }
   }
+}
+
+/// Both maps show the same helmet and stacked bridge timbers as the world.
+void paintWaysidePin(Canvas canvas, Offset p, double width, String kind) {
+  canvas.save();
+  canvas.translate(p.dx, p.dy);
+  canvas.scale(width / 47);
+  canvas.translate(0, 13);
+  if (kind == 'memorial') {
+    _hoplite(_Brush(canvas));
+  } else {
+    _bank(_Brush(canvas));
+  }
+  canvas.restore();
 }

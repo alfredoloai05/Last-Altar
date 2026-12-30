@@ -6,10 +6,11 @@ import 'bronze.dart';
 import 'relics.dart';
 
 class Market extends StatefulWidget {
-  const Market(this.sim, this.ritual, this.close, {super.key});
+  const Market(this.sim, this.ritual, this.close, {super.key, this.onRefuge});
   final Simulation sim;
   final bool ritual;
   final VoidCallback close;
+  final VoidCallback? onRefuge;
   @override
   State<Market> createState() => _MarketState();
 }
@@ -172,6 +173,15 @@ class _MarketState extends State<Market> {
             'Mochila',
             '${w.bag.length} / ${w.space}',
           ),
+          if (widget.onRefuge != null &&
+              s.canManageVillage &&
+              s.refugees.isNotEmpty)
+            Rune(
+              'Refugio · ${s.refugees.length}',
+              widget.onRefuge,
+              art: const Sigil('temple', size: 22),
+              lit: true,
+            ),
         ],
       ],
     );

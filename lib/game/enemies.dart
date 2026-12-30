@@ -1,12 +1,32 @@
 part of 'simulation.dart';
 
+const _phaseNotices = {
+  2: 'Fase II · Vigila el flanco',
+  3: 'Furia · Esquiva los tres impactos',
+};
+
 extension Enemies on Simulation {
   bool _bossAction(Unit u, double dt) {
+    // Retain crossed thresholds through a charge even if the hydra heals
+    // before its next turn. The current telegraphed area remains unchanged.
+    final threshold = u.hp <= u.maxHp * .25
+        ? 3
+        : u.hp <= u.maxHp * .6
+        ? 2
+        : 1;
+    u.pendingPhase = math.max(u.pendingPhase, threshold);
     if (u.wind > 0) {
       u.wind -= dt;
       if (u.wind <= 0) {
         final damage = _damage(u);
         _areaStrike(u, u.tx, u.ty, 2, damage * 2.3);
+        // A perfect counter can end the fight mid-pattern. A fallen hydra
+        // must not heal itself or launch the remaining flank strikes.
+        if (u.hp <= 0) return true;
+        for (final (tx, ty) in u.flanks) {
+          _areaStrike(u, tx, ty, 2, damage * 1.2);
+          if (u.hp <= 0) return true;
+        }
         switch (u.type) {
           case 'minotaur':
             u.x = u.tx;
@@ -14,11 +34,13 @@ extension Enemies on Simulation {
           case 'hydra':
             u.hp = math.min(u.maxHp, u.hp + u.maxHp * .045);
           case 'medusa':
-            if (dist2(x, y, u.tx, u.ty) < 4) energy = math.max(0, energy - 32);
+            if (_invulnerable <= 0 && dist2(x, y, u.tx, u.ty) < 4) {
+              energy = math.max(0, energy - 32);
+            }
           case 'hades':
             if (units.length < 1000) _spawn('warlock', u.x, u.y, rank: u.rank);
           case 'abyss':
-            if (dist2(x, y, u.tx, u.ty) <= 4) {
+            if (_invulnerable <= 0 && dist2(x, y, u.tx, u.ty) <= 4) {
               energy = math.max(0, energy - 22);
               ultimate = math.max(0, ultimate - 15);
             }
@@ -26,9 +48,19 @@ extension Enemies on Simulation {
           case 'titan':
             _areaStrike(u, u.x, u.y, 2, damage);
         }
-        u.special = u.enraged ? 2.6 : 5;
+        u.special = u.enraged
+            ? 2.6
+            : u.phase == 2
+            ? 3.9
+            : 5;
       }
       return true;
+    }
+    final next = u.pendingPhase;
+    if (next > u.phase) {
+      u.phase = next;
+      u.special = math.min(u.special, .85);
+      if (noticeAction == null) message = _phaseNotices[next]!;
     }
     if (u.special > 0) return false;
     final heroInRange = respawn <= 0 && dist2(x, y, u.x, u.y) < 64;
@@ -38,7 +70,11 @@ extension Enemies on Simulation {
     u.tx = towardHero ? x : 0;
     u.ty = towardHero ? y : 0;
     u.pattern++;
-    u.wind = u.enraged ? .9 : 1.5;
+    u.wind = u.enraged
+        ? .9
+        : u.phase == 2
+        ? 1.25
+        : 1.5;
     u.state = 'charge';
     shots.add(Shot.fromUnit('warn', u, u.tx, u.ty, u.wind));
     return true;
@@ -162,6 +198,11 @@ extension Enemies on Simulation {
     Unit? ally;
     final heroD = dist2(u.x, u.y, x, y);
     double aggro = ignoreHero ? 0 : math.max(reach * reach, 7.8);
+    if (!inDungeon &&
+        nightEvent == 'Cacería' &&
+        (u.type == 'harpy' || u.type == 'archer')) {
+      aggro = 121;
+    }
     if (respawn <= 0 && (heroD <= aggro || inDungeon || u.guardian)) {
       target = null;
       aggro = heroD;
@@ -235,7 +276,9 @@ extension Enemies on Simulation {
       if (ally.hp <= 0) message = '${ally.title} ha caído en combate.';
     } else {
       _harmHero(u, damage);
-      if (u.type == 'warlock') energy = math.max(0, energy - 6);
+      if (u.type == 'warlock' && _invulnerable <= 0) {
+        energy = math.max(0, energy - 6);
+      }
     }
   }
 }

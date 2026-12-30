@@ -74,11 +74,23 @@ extension _Effects on AltarScene {
         _glow(
           c,
           altar,
-          134 + 5 * math.sin(_t * 6),
-          _tier < 0 ? 0x965f2cba : 0x9fffb730,
+          134 + (sim.flameLevel - 2) * 18 + 5 * math.sin(_t * 6),
+          _tier < 0
+              ? 0x965f2cba
+              : sim.flameLevel >= 4
+              ? 0xadff6e32
+              : 0x9fffb730,
         );
       }
       _glow(c, Offset.zero, 84, 0x5e67c1de);
+      if (_particles) {
+        for (final b in sim.structures) {
+          if (!villagePlans.containsKey(b.type) || b.hp <= 0) continue;
+          final p = _project(b.x, b.y).translate(0, -15);
+          if (!view.inflate(54).contains(p)) continue;
+          _glow(c, p, 41 + 3 * math.sin(_t * 4 + b.y), 0x83ffae4b);
+        }
+      }
     } else if (sim.phaseLeft < 23) {
       final dusk = 1 - (sim.phaseLeft / 23).clamp(0, 1);
       c.drawRect(
@@ -88,9 +100,32 @@ extension _Effects on AltarScene {
     }
   }
 
+  void _activeAuras(Canvas c) {
+    if (sim.respawn > 0) return;
+    final shield = sim.barrier > 0;
+    final fury = sim.arcaneMight > 0;
+    if (!shield && !fury && sim.brewRegen <= 0) return;
+    final tint = shield
+        ? 0xffffd05c
+        : fury
+        ? 0xffff7249
+        : 0xff59ffab;
+    final radius = 22 + 2 * math.sin(_t * 4);
+    _ring(c, Offset.zero, radius, tint);
+    if (!_particles) return;
+    _glow(c, const Offset(0, -12), 40, (0x5a000000 | (tint & 0xffffff)));
+    for (int i = 0; i < 3; i++) {
+      final t = _t * 1.8 + i * (2 * math.pi / 3);
+      _gem(c, Offset(math.cos(t) * radius, math.sin(t) * radius * .5), tint);
+    }
+  }
+
   void _finish(Canvas c, Rect view) {
     if (_particles) {
-      if (!sim.night && !sim.inDungeon) {
+      if (!sim.night &&
+          !sim.inDungeon &&
+          !_wilds.sky.wet &&
+          _wilds.sky != Weather.fog) {
         // Diagonal shafts of sunlight are held in screen space.
         final drift = math.cos(_t * .24) * 10;
         for (final stripe in [(0.76, .09), (.87, .02), (.93, .05)]) {

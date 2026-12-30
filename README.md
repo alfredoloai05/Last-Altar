@@ -7,9 +7,12 @@ Una llama, una fortaleza y un universo que solo sobrevive mientras el altar siga
 1. Elige uno de los tres espacios, crea el personaje y selecciona la dificultad con las flechas bajo el retrato. El diario guarda cada decisión.
 2. Durante el día, toca árboles, rocas y vetas. Puedes mover al héroe con el joystick y ajustar el zoom con dos dedos. Los recursos llegan al almacén sin viajes de regreso.
 3. Abre **Construir** y levanta una torre cerca de la llama. Toca una construcción para repararla, mejorarla, trasladarla o desmontarla. Después de resistir dos noches, podrás subir torres a nivel 2 o fusionar dos iguales. El juego muestra qué torre se consumirá antes de confirmar.
-4. Las campañas nuevas empiezan con una espada. Pulsa **Atacar** o la tecla **J** una vez por golpe. Puedes moverte mientras atacas. Las marcas doradas señalan al rival más cercano dentro del alcance. Conecta tres golpes seguidos para rematar el combo. Bloquea justo antes del impacto para contraatacar. Las torres y los compañeros actúan por su cuenta.
-5. La mochila, la huella y la bolsa de oro junto al joystick abren **Equipo**, **Compañeros** y **Comercio**. Los avisos de aldeas y santuarios llevan directamente a esas pantallas. Toca el minimapa para planificar tu ruta. Si sales a explorar durante la noche, la fortaleza sigue luchando. Dentro de una mazmorra o grieta, el exterior se congela.
-6. Usa **Pausa → Guardar y salir** para volver al título. Si el altar se destruye, la campaña termina y sus estadísticas se incorporan al legado. Ninguna mejora de combate se transfiere a otro universo.
+4. Pulsa la espada o **J** una vez por golpe. Toca a un rival para marcarlo. Mantén **Cargar** o **K** y suelta cuando brille. Pulsa el escudo para bloquear o desliza desde él para esquivar. Las torres y los compañeros actúan por su cuenta.
+5. Junto al joystick tienes **Equipo**, **Compañeros**, **Alquimia** y **Comercio**. El frasco de la izquierda abre el taller. El de la derecha consume la mezcla que llevas en el cinto. En **Objetivos** puedes consultar doce retos opcionales y cobrar sus recompensas en cualquier orden.
+6. Toca el minimapa para planificar tu ruta. Busca el Jardín de Perséfone en **Menú → Leyendas**. Si exploras de noche, la fortaleza sigue luchando. Dentro de una mazmorra o grieta, el exterior se congela.
+7. Usa **Pausa → Guardar y salir** para volver al título. Si el altar se destruye, la campaña termina y sus estadísticas se incorporan al legado. Ninguna mejora de combate se transfiere a otro universo.
+
+Consulta la [guía del hito 03](docs/aventura.md) para preparar combinaciones de hechizos, levantar el refugio y ajustar el riesgo de la invasión.
 
 ## Entorno
 

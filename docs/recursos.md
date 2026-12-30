@@ -156,3 +156,17 @@ Las pruebas de `test/ui/visions_test.dart` cubren el empaquetado, los capítulos
 Los paneles y los controles comparten el marco de `lib/ui/bronze.dart`. Los recortes se definen en `lib/ui/relics.dart`. En `assets/images`, los atlas de 512 × 512 usan 4 filas de 4 iconos cada una. El orden de las primeras 13 celdas de `armory.webp` corresponde a las clases de equipo del taller. `treasury.webp` reúne recursos e insignias, `talents.webp` contiene habilidades y acciones de combate y `regalia.webp` identifica acciones del menú y categorías de construcción. `caravan.webp` usa cuatro celdas de 320 × 320 para mercaderes, sacerdote y puesto vacío.
 
 Las líneas del árbol agrupan las especializaciones. Consultar un nodo muestra su rango y efecto. El jugador sigue obteniendo habilidades al elegir una de tres ofertas cuando sube de nivel. La ruta del mapa se calcula sobre terreno descubierto y puede cambiar durante el viaje.
+
+### Efectos del hito 03
+
+La iluminación de la aldea, las auras, el clima, los animales del terreno y las trayectorias de combate se dibujan a partir del estado de la escena. Los retratos y objetos reutilizan los atlas del proyecto. Los frascos cambian de color según la fórmula equipada. Las marcas y los avisos de daño se dibujan incluso si se reducen las partículas.
+
+Se añadieron cinco efectos de sonido originales, sintetizados con ruido filtrado, caídas de frecuencia y transitorios breves. Son WAV PCM mono a 22 050 Hz. El código de la interfaz solo reproduce el sonido si la simulación acepta la acción. La opción de efectos permite silenciarlos y la vibración del combate tiene un interruptor propio.
+
+| Archivo | Acción |
+|---|---|
+| `sip.wav` | Beber una mezcla o usar hierbas |
+| `frost.wav` | Escarcha |
+| `flame.wav` | Pira |
+| `bolt.wav` | Rayo, Cadena o Tempestad |
+| `rift.wav` | Laberinto, Sangría o Cataclismo |

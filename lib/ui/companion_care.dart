@@ -1,14 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:last_altar/game/simulation.dart';
 
 /// Bonds are run-local. Both the unfinished encounter and the challenger's order
 /// are part of the campaign save, so closing the menu cannot reroll an animal.
 extension CompanionCare on Simulation {
-  static const _kinds = ['wolf', 'eagle', 'lion', 'cerberus', 'phoenix'];
   int get shrines => (extra['taming'] as int?) ?? 0;
   int get _bonds => (extra['bonds'] as int?) ?? 0;
-  String get wildKind => _kinds[(seed + _bonds * 3) % _kinds.length];
+  String get wildKind =>
+      companionSpecies[(seed + _bonds * 3) % companionSpecies.length];
   bool get _available => !over && !inDungeon && respawn <= 0 && choices.isEmpty;
   bool get challengeActive =>
       units.any((u) => !u.friendly && u.order == 'Desafío' && u.hp > 0);
@@ -57,16 +55,6 @@ extension CompanionCare on Simulation {
     extra['bonds'] = _bonds + 1;
     extra.remove('challenge');
     extra.remove('trusted');
-    return true;
-  }
-
-  bool tend(Unit pet) {
-    if (!pets.contains(pet) ||
-        pet.hp >= pet.maxHp ||
-        (resources['herb'] ?? 0) < 1)
-      return false;
-    resources['herb'] = resources['herb']! - 1;
-    pet.hp = math.min(pet.maxHp, pet.hp + pet.maxHp * .35);
     return true;
   }
 

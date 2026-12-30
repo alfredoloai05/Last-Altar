@@ -1,6 +1,6 @@
 part of 'hud.dart';
 
-const _groups = [
+final _groups = [
   (
     label: 'Torres',
     icon: Icons.castle_outlined,
@@ -17,9 +17,14 @@ const _groups = [
     icon: Icons.agriculture,
     types: ['sawmill', 'quarry', 'mine', 'garden', 'prism'],
   ),
+  (
+    label: 'Aldea',
+    icon: Icons.grid_view_rounded,
+    types: villagePlans.keys.toList(growable: false),
+  ),
 ];
 
-const _blueprints = <String, String>{
+final _blueprints = <String, String>{
   'altar': 'Último altar',
   'archer': 'Arqueros',
   'catapult': 'Catapulta',
@@ -32,11 +37,8 @@ const _blueprints = <String, String>{
   'bomb': 'Explosivos',
   'frost': 'Escarcha',
   'gas': 'Gas',
-  'sawmill': 'Aserradero',
-  'quarry': 'Cantera',
-  'mine': 'Mina',
-  'garden': 'Huerto',
-  'prism': 'Prisma',
+  ...workplaces,
+  'house': villagePlans['house']!.title,
 };
 
 const _materials = <String, String>{
@@ -141,7 +143,8 @@ extension _HudPanels on _GameHudState {
       );
     }
     final types = _groups[_category].types.where(
-      (type) => type != 'prism' || sim.day >= 3,
+      (type) =>
+          sim.day >= (villagePlans[type]?.day ?? (type == 'prism' ? 3 : 1)),
     );
     return Center(
       child: SizedBox(
@@ -198,7 +201,7 @@ extension _HudPanels on _GameHudState {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Disponible / coste',
+                          villagePlans[_tool]?.benefit ?? 'Disponible / coste',
                           style: hudLetter(10, hudMuted),
                         ),
                         _Price(sim.cost(_tool!), sim.resources),
@@ -270,6 +273,14 @@ extension _HudPanels on _GameHudState {
                     '${s.hp.ceil()} / ${s.maxHp.ceil()}',
                     style: hudLetter(12),
                   ),
+                  if (villagePlans.containsKey(s.type) || s.factory)
+                    HudAction(
+                      'Refugio',
+                      Icons.grid_view_rounded,
+                      () => _panel('settlement'),
+                      tooltip: true,
+                      height: 36,
+                    ),
                   const SizedBox(width: 10),
                   HudAction(
                     'Cerrar estructura',
@@ -321,6 +332,14 @@ extension _HudPanels on _GameHudState {
                       s.hp < s.maxHp || s.wear > 0 ? () => sim.repair(s) : null,
                     ),
                   ),
+                  if (s.type == 'altar')
+                    Expanded(
+                      child: HudAction.illustrated(
+                        'Regular llama',
+                        const Sigil('flame', size: 26),
+                        () => _panel('flame'),
+                      ),
+                    ),
                   if (s.tower && (s.level < max || s.blessing != 'Quimera'))
                     Expanded(
                       child: HudAction(
@@ -372,7 +391,7 @@ extension _HudPanels on _GameHudState {
       _Sheet.commands => _commands(),
       _Sheet.help => _guide(),
       _Sheet.night => _confirm(
-        'Los edificios dejarán de producir y comenzará la invasión de la noche ${sim.day}.',
+        'Noche ${sim.day} · ${sim.forecast} · Llama ${sim.flameLevel}\n${sim.omenHint} La producción se detendrá hasta el alba.',
         'Iniciar la noche',
         sim.skipDay,
       ),
@@ -424,7 +443,27 @@ extension _HudPanels on _GameHudState {
                           () => _show(_Sheet.commands),
                           tooltip: true,
                         ),
-                      Expanded(child: Text(title, style: hudTitle(22))),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(title, style: hudTitle(22)),
+                          ),
+                        ),
+                      ),
+                      if (sheet == _Sheet.commands) ...[
+                        HudAction(
+                          'Cómo jugar',
+                          Icons.help_outline,
+                          () => _show(_Sheet.help),
+                        ),
+                        HudAction(
+                          'Pausa y guardado',
+                          Icons.pause,
+                          () => _panel('pause'),
+                        ),
+                      ],
                       HudAction(
                         'Cerrar',
                         Icons.close,
@@ -491,11 +530,18 @@ extension _HudPanels on _GameHudState {
       ('hero', 'Atributos', 'helmet'),
       ('equipment', 'Equipo', 'bag'),
       ('skills', 'Habilidades', 'star'),
+      ('spells', 'Hechizos', 'library'),
       ('pets', 'Compañeros', 'paw'),
+      ('settlement', 'Refugio', 'temple'),
       ('trade', 'Comercio', 'market'),
       ('forge', 'Forja', 'tools'),
       ('map', 'Mapa', 'map'),
+      ('discovery', 'Leyendas', 'scroll'),
       ('journal', 'Diario', 'book'),
+      ('goals', 'Objetivos', 'wreath'),
+      ('alchemy', 'Alquimia', 'heart'),
+      ('runes', 'Runas', 'shield'),
+      ('flame', 'Llama', 'flame'),
       ('rituals', 'Sacrificios', 'ritual'),
     ];
     return Column(
@@ -530,38 +576,22 @@ extension _HudPanels on _GameHudState {
             ],
           ),
         const SizedBox(height: 6),
-        for (int i = 0; i < panels.length; i += 3)
+        for (int i = 0; i < panels.length; i += 4)
           Row(
             children: [
-              for (final panel in panels.skip(i).take(3))
+              for (final panel in panels.skip(i).take(4))
                 Expanded(
                   child: HudAction.illustrated(
                     panel.$2,
-                    Sigil(panel.$3, size: 29),
+                    panel.$1 == 'alchemy'
+                        ? const SkillArt('Poción', size: 25)
+                        : Sigil(panel.$3, size: 25),
                     () => _panel(panel.$1),
+                    height: 38,
                   ),
                 ),
             ],
           ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: HudAction(
-                'Cómo jugar',
-                Icons.help_outline,
-                () => _show(_Sheet.help),
-              ),
-            ),
-            Expanded(
-              child: HudAction(
-                'Pausa y guardado',
-                Icons.pause,
-                () => _panel('pause'),
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -570,7 +600,7 @@ extension _HudPanels on _GameHudState {
     const lines = [
       (
         'Ataca',
-        'Cuando la espada brilla, las marcas doradas señalan al rival más cercano a tu alcance. Pulsa Atacar y espera a que se llene el aro para repetir. El tercer golpe seguido hace más daño.',
+        'Pulsa la espada para cada golpe. Toca a un rival para marcarlo. Mantén Cargar y suelta para un golpe fuerte. Desliza desde el escudo para esquivar o pulsa justo antes del impacto para contraatacar.',
       ),
       (
         'Explora',
@@ -581,8 +611,12 @@ extension _HudPanels on _GameHudState {
         'Pulsa Construir, elige una estructura y toca una casilla. Confirma con Colocar. Las torres disparan solas. Toca una torre para consultar costes y días de desbloqueo.',
       ),
       (
-        'Combate',
-        'Corte y Rayo dañan a los enemigos. Bálsamo y las pociones recuperan vida. Bloquea justo antes del golpe para contraatacar. El daño directo y tus bajas cargan Tempestad.',
+        'Poderes',
+        'Ataques y bajas cargan tu definitiva. Abre el frasco junto al joystick para preparar pociones y hechizos. El frasco junto a la espada consume la mezcla elegida. Combina Escarcha con Pira para duplicar el daño de fuego.',
+      ),
+      (
+        'Refugio',
+        'En Objetivos encontrarás pistas y recompensas opcionales. Resuelve Leyendas para obtener recetas, acoge supervivientes en Refugio y toca el altar para regular el riesgo de la siguiente noche.',
       ),
       (
         'Sobrevive',
@@ -590,7 +624,7 @@ extension _HudPanels on _GameHudState {
       ),
       (
         'Teclado',
-        'WASD o flechas para moverte · J atacar · 1–4 poderes · Espacio bloqueo · Q poción · B construir · I equipo · C compañeros · T comercio · M mapa · F velocidad · Esc pausa',
+        'WASD o flechas para moverte · J atacar · K cargar · Mayús esquivar · 1–4 poderes · Espacio bloqueo · Q poción · B construir · I equipo · C compañeros · T comercio · M mapa · F velocidad · Esc pausa',
       ),
     ];
     return Column(
@@ -696,6 +730,9 @@ class _Choices extends StatelessWidget {
     final icon = branch.isNotEmpty
         ? SkillArt(parts.first, size: 62)
         : switch (label.split(' ').first) {
+            'Reparar' || 'Reciclar' => const Sigil('tools', size: 62),
+            'Honrar' => const Sigil('wreath', size: 62),
+            'Dejar' || 'Rodear' => const Sigil('map', size: 62),
             'Provisiones' => const ResourceArt('wood', size: 62),
             'Hierro' => const ResourceArt('iron', size: 62),
             'Cristales' => const ResourceArt('crystal', size: 62),

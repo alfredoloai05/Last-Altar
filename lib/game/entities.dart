@@ -1,6 +1,37 @@
 typedef Data = Map<String, dynamic>;
 
+/// One bond per individual, including when two companions share a species.
+/// No ledger survives the death of a companion.
+class Bond {
+  String name = '';
+  int trust = 0, lastCare = 0, lastTraining = 0;
+  bool armor = false, charm = false;
+  double cooldown = 0;
+
+  Bond();
+
+  Bond.fromJson(Data data)
+    : name = data['name'],
+      trust = data['trust'],
+      lastCare = data['care'],
+      lastTraining = data['trained'],
+      armor = data['armor'],
+      charm = data['charm'],
+      cooldown = (data['cooldown'] as num).toDouble();
+
+  Data toJson() => {
+    'name': name,
+    'trust': trust,
+    'care': lastCare,
+    'trained': lastTraining,
+    'armor': armor,
+    'charm': charm,
+    'cooldown': cooldown,
+  };
+}
+
 class Unit {
+  Bond? bond;
   String type, order = 'Seguir', state = 'advance';
   bool active = true, guardian = false, friendly, boss;
   double x,
@@ -17,6 +48,20 @@ class Unit {
       tx = 0,
       ty = 0;
   int rank, pattern = 0;
+  int phase = 1, pendingPhase = 1;
+  // Warning and impact share their positions even after a mid-charge save.
+  Iterable<(double, double)> get flanks sync* {
+    if (!boss || phase < 2) return;
+    final side = pattern.isEven ? 4.1 : -4.1;
+    final (dx, dy) = switch (type) {
+      'hydra' || 'abyss' => (side * .707, side * .707),
+      'medusa' || 'hades' => (side * .707, -side * .707),
+      _ => pattern % 3 == 0 ? (0.0, side) : (side, 0.0),
+    };
+    yield (tx + dx, ty + dy);
+    if (phase >= 3) yield (tx - dx, ty - dy);
+  }
+
   Unit(
     this.type,
     this.x,
@@ -28,8 +73,9 @@ class Unit {
   }) : hp = health,
        maxHp = health;
   bool get flying => type == 'harpy';
-  bool get enraged => boss && hp < maxHp * .25;
-  String get title => names[type] ?? type;
+  bool get enraged => boss && (phase >= 3 || hp < maxHp * .25);
+  String get species => names[type] ?? type;
+  String get title => bond?.name.isNotEmpty == true ? bond!.name : species;
   static const names = {
     'wolf': 'Lobo',
     'eagle': 'Águila',
@@ -61,6 +107,7 @@ class Unit {
     'hp': hp,
     'maxHp': maxHp,
     'friendly': friendly,
+    if (bond != null) 'bond': bond!.toJson(),
     'boss': boss,
     'guardian': guardian,
     'rank': rank,
@@ -77,6 +124,8 @@ class Unit {
     'tx': tx,
     'ty': ty,
     'pattern': pattern,
+    if (phase > 1) 'phase': phase,
+    if (pendingPhase > phase) 'pendingPhase': pendingPhase,
   };
   factory Unit.fromJson(Data j) =>
       Unit(
@@ -89,6 +138,7 @@ class Unit {
           rank: j['rank'],
         )
         ..hp = j['hp']
+        ..bond = j['bond'] == null ? null : Bond.fromJson(j['bond'])
         ..guardian = j['guardian'] ?? false
         ..order = j['order']
         ..state = j['state']
@@ -102,11 +152,15 @@ class Unit {
         ..special = j['special']
         ..tx = j['tx']
         ..ty = j['ty']
+        ..phase = j['phase'] ?? 1
+        ..pendingPhase = j['pendingPhase'] ?? 1
         ..pattern = j['pattern'];
 }
 
 class Structure {
   String type, blessing = '';
+  // Keeping the post on the building releases its worker on destruction.
+  String? worker;
   final int x, y;
   int level = 1;
   double hp, maxHp, cd = 0, wear = 0;
@@ -115,8 +169,14 @@ class Structure {
       maxHp = health;
   bool get tower =>
       const {'archer', 'poison', 'catapult', 'divine', 'void'}.contains(type);
-  bool get factory =>
-      const {'sawmill', 'mine', 'quarry', 'garden', 'prism'}.contains(type);
+  bool get factory => const {
+    'sawmill',
+    'mine',
+    'quarry',
+    'garden',
+    'prism',
+    'farm',
+  }.contains(type);
   bool get trap => const {'gas', 'spikes', 'frost', 'bomb'}.contains(type);
   Data toJson() => {
     'type': type,
@@ -127,6 +187,7 @@ class Structure {
     'maxHp': maxHp,
     'cd': cd,
     'blessing': blessing,
+    if (worker != null) 'worker': worker,
     'wear': wear,
   };
   factory Structure.fromJson(Data j) =>
@@ -135,6 +196,7 @@ class Structure {
         ..level = j['level']
         ..cd = j['cd']
         ..blessing = j['blessing']
+        ..worker = j['worker']
         ..wear = j['wear'];
 }
 
@@ -203,6 +265,8 @@ class Shot {
             weapon: j['weapon'],
             combo: j['combo'],
             critical: j['critical'],
+            charged: j['charged'] ?? false,
+            execution: j['execution'] ?? false,
           );
     return shot..life = j['life'];
   }
@@ -213,9 +277,11 @@ class Shot {
 class HeroStrike extends Shot {
   final String weapon;
   final int combo;
-  final bool critical;
+  final bool critical, charged, execution;
   bool get landed => combo != 0;
   bool get melee => type == 'hit' || type == 'void';
+  bool get heavy =>
+      charged || execution || critical || combo == 3 || weapon == 'Martillo';
   HeroStrike(
     String type,
     double x,
@@ -226,6 +292,8 @@ class HeroStrike extends Shot {
     required this.weapon,
     required this.combo,
     required this.critical,
+    this.charged = false,
+    this.execution = false,
   }) : super.fromHero(type, x, y, tx, ty, seconds);
 
   @override
@@ -234,5 +302,30 @@ class HeroStrike extends Shot {
     'weapon': weapon,
     'combo': combo,
     'critical': critical,
+    if (charged) 'charged': true,
+    if (execution) 'execution': true,
   };
+}
+
+/// A short visual echo, never a projectile. It cannot deal damage or award a
+/// second kill. Storing coordinates instead of a Unit lets the target despawn.
+class CombatImpact {
+  const CombatImpact(
+    this.x,
+    this.y,
+    this.time,
+    this.room,
+    this.damage, {
+    this.critical = false,
+    this.execution = false,
+    this.hero = false,
+    this.corpse,
+    this.mirror = false,
+  });
+
+  final double x, y, time;
+  final int room, damage;
+  final bool critical, execution, hero, mirror;
+  final String? corpse;
+  static const lifetime = .72;
 }

@@ -1,0 +1,54 @@
+# LAST ALTAR · Guía de la campaña
+
+## Una primera noche
+
+Planta una torre cerca del altar. Busca hierbas para preparar Néctar y guarda un cristal para aprender Escarcha. Si encuentras hierro, extráelo para conseguir brasa. Cada tres rocas obtienes otra brasa. Con dos brasas y cinco de oro puedes aprender Pira. Intenta usarla justo después de Escarcha. El calor consume el frío y duplica el daño del fuego. Si tu compañero es un lobo, su aullido también puede iniciar la combinación.
+
+Antes de forzar la noche, comprueba el pronóstico al tocar el altar. Si prefieres practicar, elige **Rescoldo** y confirma. Los objetivos son opcionales. Puedes completar varios antes de cobrar y no tienen límite de tiempo.
+
+## Combate con dos pulgares
+
+- Mueve al héroe con el joystick izquierdo o toca el terreno. Toca a un rival para dar prioridad a ese blanco mientras esté a tu alcance. Una pulsación en **Atacar** da un golpe. El tercer golpe seguido es más potente.
+- Mantén **Cargar** y suelta al brillar. Si conectas, consume 12 de energía. Experimenta con el barrido de la espada, la línea de la lanza, el disparo cargado del arco o un ataque por la espalda con dagas.
+- Pulsa el escudo antes del impacto para contraatacar. Desliza desde él para esquivar en la dirección del gesto. La vibración al acertar se puede desactivar.
+- En **Hechizos**, cada técnica sustituye una posición fija. Puedes recuperar gratis las ya aprendidas. La recarga se mantiene en la posición. La cuarta usa la carga que generan tus golpes y bajas.
+- Los jefes pasan a la segunda fase al 60 % y a furia al 25 %. Con cada fase aparece un área de impacto adicional. Durante la carga puedes aprovechar la vulnerabilidad del jefe o interrumpirlo con Laberinto. Si cruza el umbral durante un ataque, se respetan las zonas que ya están señaladas.
+
+## Recetas y progresión
+
+| Material | Fuente habitual |
+|---|---|
+| Rocío sagrado | Hierbas o cada tres árboles |
+| Brasa | Hierro o cada tres rocas |
+| Polvo astral | Cristales o jefes |
+| Icor | Cada ocho bajas ordinarias según el contador total, y dos al vencer a un jefe |
+
+- **Alquimia** ofrece Néctar, Éter, Furia roja, Ámbar y Estigia. Una mezcla preparada va al cinto. Después de gastar la última dosis vuelves a usar dos hierbas por cura. Puedes cambiar la selección sin beber.
+- **Hechizos** permite alternar entre cuatro técnicas de partida y ocho que se aprenden durante la campaña. Algunos planos requieren un sello. La lluvia alarga la cadena de rayos y favorece la recolección de hierbas.
+- **Runas** permite inscribir el arma equipada. Invierno y Áspid activan un efecto cada tres impactos principales. Conducto recupera energía y Yunque consume frío o veneno para aumentar el daño. Al reemplazar una runa se pierde la anterior. Una pieza rota pierde sus bonificaciones hasta que la repares.
+- **Equipo** permite consagrar piezas a Atenea, Artemisa o Apolo a partir de los días 3, 4 y 6. La dedicación de la pieza es definitiva. Dos piezas del mismo conjunto activan una ventaja y la tercera completa el conjunto. Puedes seguir mejorando, reparando y cambiando las piezas.
+- **Habilidades** muestra la maestría de cada una de las seis ramas. Aprende las dos habilidades de una rama para activarla. Si sacrificas la última copia de una de ellas pierdes esa ventaja.
+
+## Explorar y cuidar el refugio
+
+En **Leyendas**, busca el jardín, el templo, la fragua, el lago, el laberinto, el cementerio y el trono. Lee las pistas antes de elegir runas, ofrecer materiales o retar a un guardián. La ruta sugerida se detiene en la zona conocida. Explora un poco más para descubrir el siguiente tramo. Los mapas de generación 2 también ofrecen puentes reparables y restos de hoplitas. Cada paso cuesta seis de madera y dos de piedra.
+
+Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requiere cama, dos hierbas y cuatro de oro. Hay doce habitantes con especialidades propias. Toca a quien esté trabajando para ver su ficha. La granja produce raciones y la taberna las aprovecha mejor. La enfermería y la herrería ayudan al alba. El cuartel protege de noche. La pérdida de una vivienda suspende los turnos de quienes se queden sin cama hasta que la reconstruyas.
+
+En **Compañeros** puedes asignar un nombre, alimentar, curar, entrenar y equipar a una criatura. El vínculo 2 activa su ventaja pasiva y el 5 permite usar su habilidad desde la ficha por 15 de energía. La recarga es de 32 segundos. El vínculo pertenece a ese individuo durante esa campaña.
+
+## Llama e invasiones
+
+La intensidad se elige una vez por día. Al amanecer vuelve a Equilibrio. Los porcentajes modifican la cantidad de invasores y el ritmo de producción, con redondeo para el número final de enemigos.
+
+| Nivel | Desde el día | Invasores | Producción | Extra al amanecer |
+|---|---:|---:|---:|---|
+| Rescoldo | 1 | −20 % | −25 % | Ninguno |
+| Equilibrio | 1 | Base | Base | Ninguno |
+| Hoguera | 2 | +18 % | +12 % | 1 brasa |
+| Incendio | 4 | +35 % | +22 % | 2 brasas y 1 polvo astral |
+| Sol negro | 6 | +60 % | +35 % | 3 brasas, 1 polvo astral y 1 icor |
+
+Cada seis noches puede haber Cacería, Marea ósea o Asedio. Las arpías y arqueros persiguen al héroe en Cacería. Marea ósea añade esqueletos al cambiar los portales. En Asedio hay más arietes y saboteadores. Un eclipse tiene prioridad sobre estos sucesos.
+
+La campaña sigue siendo local y se puede jugar sin conexión. Los materiales, compañeros, mejoras y objetivos pertenecen a la partida. Solo se conserva el legado estadístico cuando se destruye el altar.

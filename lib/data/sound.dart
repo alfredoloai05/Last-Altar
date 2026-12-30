@@ -32,7 +32,11 @@ class Soundscape {
     try {
       await (_effects ??= AudioPlayer()).play(
         AssetSource('audio/$event.wav'),
-        volume: .55,
+        volume: switch (event) {
+          'sip' || 'rift' => .29,
+          'frost' || 'flame' => .40,
+          _ => .55,
+        },
       );
     } catch (e) {
       debugPrint('Efecto no disponible · $e');

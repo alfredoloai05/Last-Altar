@@ -100,3 +100,29 @@ dart tool/survival.dart 240425 100 Pesadilla rangerRevive
 Todas las estrategias parten del inventario inicial. Las tres primeras siguen un recorrido fijo de nueve puntos y omiten las recompensas del diario, el comercio y los compañeros. Ninguna aprovecha las mazmorras ni las fusiones. El ataque anterior era automático y el plan de construcción cambió para priorizar la primera torre. La comparación mide el efecto conjunto del nuevo balance y los controles. Cinco semillas por estrategia sirven para detectar regresiones, pero no predicen las probabilidades de victoria de una persona.
 
 Las pruebas de [progresión](../test/game/progression_test.dart) cubren la espada, el prólogo, los cofres, los plazos, los costes y la persistencia. [La simulación de la primera noche](../test/game/headless.dart) comprueba por separado una torre de arqueros y un héroe quieto en doce semillas por dificultad.
+
+## Hito 03 · Llama y exploración
+
+En diez mundos probamos el horizonte de diez noches con el jugador automatizado de `tool/survival.dart`. En la estrategia activa, el jugador recolecta, construye y combate. En la pasiva prepara la fortaleza de día y deja las defensas actuar por la noche. El objetivo se alcanza si sobrevive el altar. El héroe puede morir y resucitar varias veces. Una partida termina antes de la décima noche si cae el altar.
+
+| Estrategia | Dificultad | Altares que llegaron a diez noches | Media de noches superadas, máximo diez | Muertes del héroe por campaña |
+|---|---|---:|---:|---:|
+| Activa | Aprendiz | 10/10 | 10,0 | 0,0 |
+| Activa | Héroe | 10/10 | 10,0 | 0,8 |
+| Pasiva | Héroe | 0/10 | 4,0 | 4,3 |
+| Activa | Pesadilla | 8/10 | 9,3 | 3,4 |
+| Activa | Caos | 7/10 | 9,4 | 2,0 |
+
+Al ampliar Pesadilla activa a cien noches con las mismas semillas se superaron 4, 9, 11, 14, 15, 19, 20, 24, 24 y 59 noches, ordenadas de menor a mayor. La mediana fue de 17. El resultado puede variar con la estrategia. El jugador simulado usa la llama en Equilibrio y sus habilidades habituales. Los datos no miden el dominio de las esquivas, los nuevos hechizos ni los tiempos de reacción de una persona en pantalla táctil.
+
+Para reproducir las campañas desde la raíz del proyecto con Flutter 3.50.4, tras instalar dependencias, ejecuta los siguientes comandos en Bash.
+
+```bash
+for seed in 143 7281 1307 240425 66492 65 127711 45576 673 12445; do
+  dart tool/survival.dart "$seed" 10
+  dart tool/survival.dart "$seed" 10 Héroe passive
+  dart tool/survival.dart "$seed" 100 Pesadilla active
+done
+```
+
+Para afinar la dificultad, interesa comparar estas estrategias con la de una persona que aprovecha los sellos, ataques cargados y la intensidad de la llama. También conviene registrar qué hizo perder cada campaña, especialmente ante los grupos de saboteadores.

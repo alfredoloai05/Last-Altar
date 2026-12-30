@@ -1,6 +1,8 @@
 part of 'scene.dart';
 
 enum _Sheet {
+  villa('relics.webp'),
+  caravan('caravan.webp'),
   altar('altars.webp'),
   siege('towers.webp'),
   works('workshops.webp'),
@@ -84,6 +86,13 @@ enum _Facade {
   bomb(_Sheet.works, Rect.fromLTRB(428, 842, 816, 1231), 38, 35, 10, 5, 6),
   frost(_Sheet.works, Rect.fromLTRB(831, 846, 1254, 1234), 41, 36, 10, 12),
 
+  house(_Sheet.villa, Rect.fromLTRB(1087, 362, 1448, 694), 58, 51, 10, 29),
+  farm(_Sheet.works, Rect.fromLTRB(2, 415, 415, 826), 57, 51, 12, 19),
+  clinic(_Sheet.villa, Rect.fromLTRB(384, 367, 680, 709), 51, 59, 10, 31),
+  forge(_Sheet.works, Rect.fromLTRB(1, 8, 416, 411), 61, 55, 12, 35),
+  tavern(_Sheet.caravan, Rect.fromLTRB(320, 322, 640, 640), 62, 56, 12, 28),
+  barracks(_Sheet.walls, Rect.fromLTRB(422, 418, 829, 833), 56, 60, 12, 24),
+
   palisade(_Sheet.walls, Rect.fromLTRB(10, 8, 407, 411), 43, 47, 11, 12),
   timberGate(_Sheet.walls, Rect.fromLTRB(429, 8, 827, 411), 46, 49, 11, 12),
   openTimber(_Sheet.walls, Rect.fromLTRB(844, 8, 1245, 411), 46, 49, 11, 12),
@@ -143,6 +152,12 @@ enum _Facade {
       'gas' => gas,
       'frost' => frost,
       'bomb' => bomb,
+      'house' => house,
+      'farm' => farm,
+      'clinic' => clinic,
+      'forge' => forge,
+      'tavern' => tavern,
+      'barracks' => barracks,
       _ => throw ArgumentError.value(kind, 'kind', 'Construcción desconocida'),
     };
   }
@@ -254,6 +269,7 @@ void _drawFacade(
     );
   }
   c.drawImageRect(image, art.crop, rect, paint);
+  _civicDetails(_Brush(c), art, light);
   if (style != _Livery.original &&
       light != _Lighting.spent &&
       (art.sheet == _Sheet.walls ||
@@ -278,9 +294,14 @@ void _drawFacade(
 }
 
 // Used both before the first campaign (appearance settings) and by the HUD.
-Widget fortressPortrait(int style, int affinity) {
+Widget fortressPortrait(
+  int style,
+  int affinity, {
+  String kind = 'altar',
+  int level = 5,
+}) {
   final tier = _stage(affinity).sign;
-  final art = _Facade.choose('altar', 5, tier, false);
+  final art = _Facade.choose(kind, level, tier, false);
   return FutureBuilder<ui.Image>(
     future: Flame.images.load(art.sheet.asset),
     builder: (context, snapshot) {
@@ -468,6 +489,14 @@ extension _Fortification on AltarScene {
         }
       case 'gas':
         if (_particles) _vapour(c, focus, phase);
+      case 'clinic':
+        _glow(c, focus, 12 + wave, 0x8b7fffcf);
+      case 'house':
+      case 'tavern':
+        if (sim.night) _glow(c, focus, 12 + wave, 0xbaffb052);
+      case 'forge':
+        _glow(c, focus.translate(-10, 2), 13 + wave, 0xbaff7024);
+        if (_particles) _embers(c, p.translate(13, -37), 0xffffad58, 4);
       case 'bomb':
         _glow(c, focus, 7 + wave * 2, 0xbcff8c2d);
       case 'frost':
