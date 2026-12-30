@@ -4,8 +4,12 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 45
     # Solo ejecución manual desde la rama seleccionada en Codemagic.
-    integrations:
-      app_store_connect: "Last Altar"
+    inputs: &apple_inputs
+      apple_integration:
+        type: string
+        description: Nombre de la integración de Apple Developer Portal en Codemagic (solo el nombre, nunca una clave)
+    integrations: &apple_connection
+      app_store_connect: '${{ inputs.apple_integration }}'
     environment:
       flutter: "3.50.4"
       xcode: latest
@@ -34,3 +38,27 @@ workflows:
         # Sube el IPA a App Store Connect sin revisión externa ni lanzamiento.
         submit_to_testflight: false
         submit_to_app_store: false
+
+  ios-comprobar:
+    name: LAST ALTAR · Comprobar iOS y registro de Apple
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    inputs: *apple_inputs
+    integrations: *apple_connection
+    environment:
+      flutter: "3.50.4"
+      xcode: latest
+      vars:
+        BUNDLE_ID: club.lastaltar.lastAltar
+    scripts:
+      - name: Consultar solo el identificador de LAST ALTAR en Apple Developer
+        script: |
+          app-store-connect bundle-ids list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier
+      - name: Consultar solo la ficha de LAST ALTAR en App Store Connect
+        script: |
+          app-store-connect apps list --bundle-id-identifier "$BUNDLE_ID" --strict-match-identifier
+      - name: Compilar para iOS sin publicar
+        script: |
+          set -eu
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign --no-pub
