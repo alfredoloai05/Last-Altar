@@ -1,0 +1,131 @@
+part of 'hud.dart';
+
+extension _FirstNightGuide on _GameHudState {
+  Widget _outingHint() {
+    final walk = sim.outingStep == OutingStep.walk;
+    return _hint(
+      key: 'outing-guide',
+      art: walk
+          ? const Sigil('map', size: 28)
+          : const ResourceArt('wood', size: 28),
+      title: walk ? 'Explora los alrededores' : 'Recoge madera  ·  0/1',
+      detail: walk
+          ? 'Toca el suelo y disipa la niebla.'
+          : 'Toca un árbol para talarlo.',
+    );
+  }
+
+  String _quantities(Map<String, int> amounts) => amounts.entries
+      .map((e) {
+        final name = switch (e.key) {
+          'dew' => 'Rocío',
+          'herb' when e.value == 1 => 'Hierba',
+          _ => sim.ingredientName(e.key),
+        };
+        return '$name ×${e.value}';
+      })
+      .join('  ·  ');
+
+  Widget _preparationHint() {
+    switch (sim.prepStep) {
+      case PrepStep.stone:
+        return _hint(
+          art: const ResourceArt('stone', size: 28),
+          title: 'Extrae piedra  ·  0/1',
+          detail: 'Toca una roca para picarla.',
+        );
+      case PrepStep.defense:
+        final plan = sim.prepPlan;
+        final needs = sim.prepNeeds;
+        if (needs.isNotEmpty) {
+          final wood = needs.containsKey('wood');
+          return _hint(
+            art: ResourceArt(wood ? 'wood' : 'stone', size: 28),
+            title: 'Reúne para la muralla',
+            detail: _quantities(needs),
+          );
+        }
+        return _hint(
+          art: _buildingThumb(plan, size: 30),
+          title: 'Abrir plano · ${_blueprints[plan]}',
+          detail: _quantities(sim.cost(plan)),
+          action: () => _toolMode(plan, fromGuide: true),
+        );
+      case PrepStep.herbs:
+        return _hint(
+          art: const ResourceArt('herb', size: 28),
+          title: 'Busca ${_quantities(sim.prepNeeds).toLowerCase()}',
+          detail: 'Toca las flores rojas.',
+        );
+      case PrepStep.nectar:
+        return _hint(
+          art: const FlaskArt(nectarSlot, size: 30),
+          title: 'Preparar Néctar',
+          detail: _quantities(brews[nectarSlot].price),
+          action: () => _panel('nectar'),
+        );
+      case PrepStep.done:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _hint({
+    String key = 'preparation-guide',
+    required Widget art,
+    required String title,
+    required String detail,
+    VoidCallback? action,
+  }) {
+    // Resource hints let taps on the landscape pass through. The dismiss
+    // target is separate from the action so closing never opens a panel.
+    final face = HudTablet(
+      highlight: action != null,
+      padding: const EdgeInsets.fromLTRB(9, 6, 46, 6),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          art,
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 184),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: hudLetter(13, hudGold, true)),
+                  Text(detail, style: hudLetter(12)),
+                ],
+              ),
+            ),
+          ),
+          if (action != null)
+            const Icon(Icons.chevron_right, color: hudGold, size: 19),
+        ],
+      ),
+    );
+    return Stack(
+      key: ValueKey(key),
+      alignment: Alignment.centerRight,
+      children: [
+        if (action == null)
+          IgnorePointer(child: face)
+        else
+          Semantics(
+            button: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: action,
+              child: face,
+            ),
+          ),
+        IconButton(
+          tooltip: 'Ocultar pistas',
+          icon: const Icon(Icons.close, size: 18, color: hudMuted),
+          onPressed: _hideGuide,
+        ),
+      ],
+    );
+  }
+}

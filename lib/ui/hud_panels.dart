@@ -151,6 +151,19 @@ extension _HudPanels on _GameHudState {
     final issue = tile == null
         ? null
         : sim.buildIssue(tool, tile.dx.round(), tile.dy.round());
+    final returnToHero =
+        _firstDefensePlaced && tile == null && !sim.outingHidden;
+    final guidePlacement =
+        tile != null && sim.showPreparation && sim.prepStep == PrepStep.defense;
+    final caption = switch (tile) {
+      null when returnToHero => 'Primera defensa lista',
+      null =>
+        villagePlans[tool]?.benefit ??
+            '${_blueprints[tool]} · Disponible / coste',
+      _ when guidePlacement =>
+        '${_blueprints[tool]} · Pulsa Colocar para confirmar',
+      _ => '${_blueprints[tool]} · Terreno válido',
+    };
     final close = HudAction(
       'Cerrar construcción',
       Icons.close,
@@ -225,11 +238,7 @@ extension _HudPanels on _GameHudState {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            issue ??
-                                (tile == null
-                                    ? (villagePlans[tool]?.benefit ??
-                                          '${_blueprints[tool]} · Disponible / coste')
-                                    : '${_blueprints[tool]} · Terreno válido'),
+                            issue ?? caption,
                             style: hudLetter(
                               11,
                               issue != null
@@ -241,11 +250,27 @@ extension _HudPanels on _GameHudState {
                             ),
                           ),
                         ),
-                        _Price(sim.cost(_tool!), sim.resources),
+                        if (returnToHero)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${_blueprints[tool]} en posición',
+                              style: hudLetter(14, hudGold, true),
+                            ),
+                          )
+                        else
+                          _Price(sim.cost(tool), sim.resources),
                       ],
                     ),
                   ),
-                  if (scene.pending == null)
+                  if (returnToHero)
+                    HudAction(
+                      'Volver al héroe',
+                      Icons.my_location,
+                      () => _toolMode(null),
+                      emphasis: true,
+                    )
+                  else if (tile == null)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: 10,

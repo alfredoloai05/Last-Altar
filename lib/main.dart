@@ -486,7 +486,12 @@ class _RealmState extends State<Realm>
                 _show('play');
               },
             ),
-            'alchemy' || 'spells' || 'runes' || 'flame' || 'goals' => Sanctum(
+            'alchemy' ||
+            'nectar' ||
+            'spells' ||
+            'runes' ||
+            'flame' ||
+            'goals' => Sanctum(
               sim: s!,
               start: page,
               close: _back,

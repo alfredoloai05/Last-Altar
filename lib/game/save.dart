@@ -223,6 +223,14 @@ Simulation _restore(Data j) {
   if (s.structures.isEmpty || s.structures.first.type != 'altar') {
     throw const FormatException('Falta el altar de la campaña.');
   }
+  // Older campaigns only have the current inventory, buildings and claimed
+  // vows. Remember that evidence before the last bottle or defense disappears.
+  if (!s.prepDefense &&
+      (s.extra['vow:outpost'] == true ||
+          s.structures.any((b) => b.defensive))) {
+    s.extra['prepDefense'] = true;
+  }
+  if (!s.prepNectar && s.bottles(nectarSlot) > 0) s.extra['prepNectar'] = true;
   s._looted.addAll(_positions(j['looted']));
   s._known
     ..clear()

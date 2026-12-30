@@ -86,4 +86,34 @@ void main() {
       expect(s.abilities.first, 'Corte');
     },
   );
+
+  testWidgets('La guía abre Néctar sin desequipar la mezcla que llevas', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(568, 320);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final s = Simulation(seed: 473, difficulty: 'Héroe');
+    s.gainIngredient('shard', 1);
+    expect(s.brew(2), isTrue);
+    s.gainIngredient('dew', 1);
+    final herbs = s.stock('herb');
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Sanctum(sim: s, start: 'nectar', open: (_) {}, close: () {}),
+        ),
+      ),
+    );
+    expect(s.brewSlot, 2);
+    expect(find.text(brews[nectarSlot].description), findsOneWidget);
+    await t.tap(find.text('Preparar y equipar'));
+    await t.pump();
+    expect(s.prepNectar, isTrue);
+    expect(s.brewSlot, nectarSlot);
+    expect(s.bottles(2), 1);
+    expect(s.stock('herb'), herbs - 2);
+    expect(s.stock('dew'), 0);
+    expect(t.takeException(), isNull);
+  });
 }

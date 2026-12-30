@@ -168,9 +168,7 @@ extension Omens on Simulation {
   bool earned(Vow v) =>
       fulfilled(v) ||
       switch (v.id) {
-        'outpost' => structures.any(
-          (s) => s.tower || s.trap || s.type == 'wall' || s.type == 'gate',
-        ),
+        'outpost' => structures.any((s) => s.defensive),
         'salve' => _count('distilled') > 0,
         'fire' => day >= 2,
         'rune' => _count('engraved') > 0,

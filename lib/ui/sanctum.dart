@@ -37,8 +37,9 @@ class Sanctum extends StatefulWidget {
 
 class _SanctumState extends State<Sanctum> {
   Simulation get s => widget.sim;
-  late String tab = widget.start;
-  late int index = _initial();
+  // The guide previews the Néctar recipe without replacing the equipped flask.
+  late String tab = widget.start == 'nectar' ? 'alchemy' : widget.start;
+  late int index = widget.start == 'nectar' ? nectarSlot : _initial();
   String? success;
   int? confirmed;
   late List<Vow> goals = _sortGoals();
@@ -54,7 +55,7 @@ class _SanctumState extends State<Sanctum> {
     _ => const [],
   };
   int _initial() => switch (tab) {
-    'alchemy' => s.brewSlot == 0 ? 1 : s.brewSlot,
+    'alchemy' => s.brewSlot == 0 ? nectarSlot : s.brewSlot,
     'flame' => s.flameLevel - 1,
     _ => 0,
   };
@@ -490,7 +491,7 @@ class _SanctumState extends State<Sanctum> {
               making
                   ? () => _act(
                       s.brew(index),
-                      '${f.name} preparada · ${s.brewCount} disponibles',
+                      '${f.name} en el cinto · ${s.brewCount} en reserva',
                     )
                   : null,
               emphasis: making,

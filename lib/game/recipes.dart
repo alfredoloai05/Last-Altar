@@ -39,8 +39,8 @@ class Formula {
   String get requirement => seal == null ? '' : legends[seal]!.title;
 }
 
-// Each spell has an immutable slot. Changing a spell never resets that slot's
-// cooldown, and every campaign starts with the same four free techniques.
+// Brew indices also identify bottles in existing campaign saves.
+const nectarSlot = 1;
 const brews = [
   Formula(
     'Hierbas',
@@ -75,6 +75,8 @@ const brews = [
   ),
 ];
 
+// Each spell has an immutable slot. Changing a spell never resets that slot's
+// cooldown, and every campaign starts with the same four free techniques.
 const grimoire = [
   Formula(
     'Escarcha',
@@ -270,6 +272,7 @@ extension Recipes on Simulation {
     if (i < 1 || i >= brews.length || !_make(brews[i])) return false;
     _increment('brew:$i');
     _increment('distilled');
+    if (i == nectarSlot) extra['prepNectar'] = true;
     extra['flask'] = i;
     return true;
   }

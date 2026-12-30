@@ -4,9 +4,13 @@
 
 La campaña solo termina cuando cae el altar. Mientras siga en pie puedes resucitar. Para empezar, toca el suelo o mueve la palanca para explorar. Luego toca un árbol. El héroe se acerca, tala y envía la madera al almacén. Si ya lo hiciste, el juego reconoce el paso. Durante el combate se retiran las pistas. Puedes ocultarlas y recuperarlas en **Menú → Diario → Guía**, donde queda anotado el resultado de la primera tala.
 
+Toca una roca para extraer piedra. La guía propone una defensa según lo que tengas. **Abrir plano** centra la cámara en el altar. Arrastra el mapa, toca una casilla libre y explorada y pulsa **Colocar**. También puedes confirmar tocando dos veces la misma casilla. **Volver al héroe** cierra los planos y devuelve la cámara al personaje.
+
+Para preparar **Néctar** necesitas dos hierbas y un rocío sagrado. Toca las flores rojas para recoger ambos. También consigues rocío cada tres árboles. La pista abre la receta de Alquimia. Pulsa **Preparar y equipar** para llevar la poción en el cinto. Bébela cuando necesites curarte. El diario recuerda la primera defensa y la primera poción aunque las hayas hecho antes de ver las pistas.
+
 Desde el segundo día puedes cruzarte con una patrulla al salir del refugio. Los encuentros nuevos aparecen de uno en uno, lejos del altar. También hay guardianes de tesoros y yacimientos. Si necesitas tiempo para organizarte, puedes quedarte cerca del altar. El [reloj de campaña](equilibrio.md) se amplía al sobrevivir más noches, independientemente de tu nivel.
 
-Planta una torre cerca del altar. Busca hierbas para preparar Néctar y guarda un cristal para aprender Escarcha. Si encuentras hierro, extráelo para conseguir brasa. Cada tres rocas obtienes otra brasa. Con dos brasas y cinco de oro puedes aprender Pira. Intenta usarla justo después de Escarcha. El calor consume el frío y duplica el daño del fuego. Si tu compañero es un lobo, su aullido también puede iniciar la combinación.
+Guarda un cristal para aprender Escarcha. Si encuentras hierro, extráelo para conseguir brasa. Cada tres rocas obtienes otra brasa. Con dos brasas y cinco de oro puedes aprender Pira. Intenta usarla justo después de Escarcha. El calor consume el frío y duplica el daño del fuego. Si tu compañero es un lobo, su aullido también puede iniciar la combinación.
 
 Antes de forzar la noche, comprueba el pronóstico al tocar el altar. Si prefieres practicar, elige **Rescoldo** y confirma. Los objetivos son opcionales. Puedes completar varios antes de cobrar y no tienen límite de tiempo.
 

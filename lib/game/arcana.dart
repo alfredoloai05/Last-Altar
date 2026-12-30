@@ -53,7 +53,7 @@ extension Arcana on Simulation {
         extra['flask'] = 0;
         return;
       }
-      if ((i == 1 && brewRegen > 0) ||
+      if ((i == nectarSlot && brewRegen > 0) ||
           (i == 3 && arcaneMight > 0) ||
           (i == 4 && barrier > 0) ||
           (i == 5 && _left('styxUntil') > 0)) {
@@ -67,7 +67,7 @@ extension Arcana on Simulation {
         return;
       }
       switch (i) {
-        case 1:
+        case nectarSlot:
           hp = math.min(maxHp, hp + maxHp * .2);
           extra['nectarUntil'] = elapsed + 8;
         case 2:

@@ -16,6 +16,7 @@ import 'relics.dart';
 import 'venue.dart';
 
 part 'hud_combat.dart';
+part 'hud_guide.dart';
 part 'hud_ornaments.dart';
 part 'hud_panels.dart';
 
@@ -63,10 +64,13 @@ class _GameHudState extends State<GameHud> {
   double _baseZoom = 1;
   Offset? _pinnedWorld;
   bool _paletteOpen = true;
+  bool _firstDefensePlaced = false;
   bool _shortcutsOpen = false;
   bool _pinnedSpells = false;
   void _toggleSpells() => setState(() => _pinnedSpells = !_pinnedSpells);
   void _togglePlans() => setState(() => _paletteOpen = !_paletteOpen);
+  void _hideGuide() =>
+      setState(() => sim.setOutingHidden(true, announce: true));
   int _category = 0;
   final Set<LogicalKeyboardKey> _held = {};
   final _keys = FocusNode(
@@ -192,10 +196,11 @@ class _GameHudState extends State<GameHud> {
     });
   }
 
-  void _toolMode(String? value, {Structure? moving}) {
+  void _toolMode(String? value, {Structure? moving, bool fromGuide = false}) {
     _stop();
     setState(() {
-      _paletteOpen = true;
+      _firstDefensePlaced = false;
+      _paletteOpen = !fromGuide;
       _shortcutsOpen = false;
       _pinnedWorld = null;
       _selection = null;
@@ -203,6 +208,10 @@ class _GameHudState extends State<GameHud> {
       scene.relocating = moving;
       scene.preview = value;
       scene.pending = null;
+      if (fromGuide) {
+        _category = _groups.indexWhere((g) => g.types.contains(value));
+        scene.focusBuild(Offset.zero);
+      }
     });
   }
 
@@ -216,11 +225,15 @@ class _GameHudState extends State<GameHud> {
         _toolMode(null);
       return;
     }
+    final first = sim.showPreparation && sim.prepStep == PrepStep.defense;
     final ok = sim.build(tool, tile.dx.round(), tile.dy.round());
     if (ok) {
       widget.onBuilt?.call();
       if (sim.extra['haptics'] != false) HapticFeedback.selectionClick();
-      setState(() => scene.pending = null);
+      setState(() {
+        _firstDefensePlaced = first && sim.prepDefense;
+        scene.pending = null;
+      });
     }
   }
 
@@ -551,8 +564,11 @@ class _GameHudState extends State<GameHud> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _fieldGuide(w),
-                if (!_shortcutsOpen && _sheet == null && sim.showOuting)
-                  _outingHint(),
+                if (!_shortcutsOpen && _sheet == null)
+                  if (sim.showOuting)
+                    _outingHint()
+                  else if (sim.showPreparation)
+                    _preparationHint(),
               ],
             ),
           ),
@@ -1076,55 +1092,6 @@ class _GameHudState extends State<GameHud> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _outingHint() {
-    final walk = sim.outingStep == OutingStep.walk;
-    return Stack(
-      key: const ValueKey('outing-guide'),
-      alignment: Alignment.centerRight,
-      children: [
-        IgnorePointer(
-          child: HudTablet(
-            padding: const EdgeInsets.fromLTRB(9, 6, 43, 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (walk)
-                  const Sigil('map', size: 28)
-                else
-                  const ResourceArt('wood', size: 28),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      walk
-                          ? 'Explora los alrededores'
-                          : 'Recoge madera  ·  0/1',
-                      style: hudLetter(13, hudGold, true),
-                    ),
-                    Text(
-                      walk
-                          ? 'Toca el suelo y disipa la niebla.'
-                          : 'Toca un árbol para talarlo.',
-                      style: hudLetter(12),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'Ocultar pistas',
-          icon: const Icon(Icons.close, size: 18, color: hudMuted),
-          onPressed: () =>
-              setState(() => sim.setOutingHidden(true, announce: true)),
-        ),
-      ],
     );
   }
 

@@ -772,4 +772,87 @@ void main() {
       expect(find.text('Confirmar traslado'), findsNothing);
     },
   );
+
+  testWidgets('El plano guiado centra el altar y solo cobra al confirmar', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final sim = game.sim;
+    final scene = game.scene;
+    sim.target(1, 4);
+    sim.step(10);
+    await game.mount(t, size: const Size(568, 320));
+    final guide = find.byKey(const ValueKey('preparation-guide'));
+    expect(find.textContaining('Extrae piedra'), findsOneWidget);
+    await t.tapAt(scene.worldToScreen(const Offset(3, -3)));
+    sim.step(10);
+    await game.repaint(t);
+    final hero = Offset(sim.x, sim.y);
+    final before = {...sim.resources};
+    final price = sim.cost('archer');
+    final hint = t.getRect(guide);
+    for (final key in ['minimap', 'movement-stick', 'basic-attack']) {
+      expect(hint.overlaps(t.getRect(find.byKey(ValueKey(key)))), isFalse);
+    }
+    await _tap(t, find.text('Abrir plano · Arqueros'));
+    expect(scene.viewFocus, Offset.zero);
+    expect(scene.preview, 'archer');
+    expect(guide, findsNothing);
+    await t.dragFrom(const Offset(430, 142), const Offset(-47, -14));
+    await t.pump();
+    expect(scene.viewFocus, isNot(Offset.zero));
+    await t.tapAt(scene.worldToScreen(Offset.zero));
+    await t.pump();
+    await _tap(t, find.text('Colocar'));
+    expect(sim.prepDefense, isFalse);
+    await t.tapAt(scene.worldToScreen(const Offset(2, 0)));
+    await t.pump();
+    expect(sim.resources, before);
+    await _tap(t, find.text('Colocar'));
+    expect(sim.prepDefense, isTrue);
+    expect(sim.structures.last.type, 'archer');
+    for (final e in price.entries) {
+      expect(sim.stock(e.key), before[e.key]! - e.value);
+    }
+    await _tap(t, find.text('Volver al héroe'));
+    expect(scene.preview, isNull);
+    expect(scene.viewFocus, hero);
+    sim.step(4);
+    await game.repaint(t);
+    expect(find.textContaining('rocío'), findsOneWidget);
+    await t.tapAt(scene.worldToScreen(const Offset(3, 2)));
+    sim.step(10);
+    await game.repaint(t);
+    await _tap(t, find.text('Preparar Néctar'));
+    expect(game.panels.single, 'nectar');
+    expect(sim.bottles(nectarSlot), 0);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('La pista se adapta al almacén y permite cerrar sin gastar', (
+    t,
+  ) async {
+    final game = _Campaign();
+    final s = game.sim;
+    s.target(1, 4);
+    s.step(7);
+    s.target(-4, 2);
+    s.step(7);
+    s.resources.updateAll((_, _) => 0);
+    await game.mount(t, size: const Size(915, 412));
+    expect(find.text('Madera ×4  ·  Piedra ×3'), findsOneWidget);
+    s.resources.addAll(s.cost('wall'));
+    await game.repaint(t);
+    final before = {...s.resources};
+    await _tap(t, find.text('Abrir plano · Muralla'));
+    expect(game.scene.preview, 'wall');
+    await _tap(t, find.text('Planos'));
+    expect(find.text('Puerta'), findsOneWidget);
+    await _tap(t, find.byTooltip('Cerrar construcción'));
+    await _tap(t, find.byTooltip('Ocultar pistas'));
+    expect(game.scene.preview, isNull);
+    expect(s.outingHidden, isTrue);
+    expect(s.resources, before);
+    expect(s.prepStep, PrepStep.defense);
+  });
 }

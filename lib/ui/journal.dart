@@ -289,17 +289,86 @@ class _JournalState extends State<Journal> {
   Widget _outing() {
     final sim = widget.sim;
     final step = sim.outingStep;
-    final done = step == OutingStep.done;
+    final wood = step == OutingStep.done;
+    final prep = sim.prepStep;
+    final needs = wood ? sim.prepNeeds : const <String, int>{};
+    final missing = needs.entries
+        .map((item) => '${sim.ingredientName(item.key)} ×${item.value}')
+        .join(' · ');
+    final nectar = brews[nectarSlot].price;
+    final returnHint = sim.outingHidden
+        ? 'Cierra con la X.'
+        : 'Pulsa Volver al héroe.';
+    final tasks = [
+      (
+        step != OutingStep.walk,
+        const Sigil('map', size: 26),
+        wood
+            ? 'Niebla despejada al explorar.'
+            : 'Toca el suelo o mueve la palanca para despejar la niebla.',
+      ),
+      (
+        wood,
+        const ResourceArt('wood', size: 26),
+        wood && sim.outingWood > 0
+            ? 'Primer árbol · +${sim.outingWood} de madera en el almacén central.'
+            : 'Toca un árbol para talarlo. La madera va al almacén central.',
+      ),
+      (
+        sim.prepStone,
+        const ResourceArt('stone', size: 26),
+        sim.prepStone
+            ? 'Piedra extraída de una roca.'
+            : 'Toca una roca para extraer piedra.',
+      ),
+      (
+        sim.prepDefense,
+        const Sigil('shield', size: 26),
+        sim.prepDefense
+            ? 'Primera defensa construida.'
+            : wood && prep == PrepStep.defense && needs.isNotEmpty
+            ? 'Reúne lo que falta para la muralla · $missing.'
+            : 'En Construir, elige una defensa. Arrastra el mapa, toca una casilla libre y pulsa Colocar. $returnHint',
+      ),
+      (
+        sim.prepNectar,
+        const FlaskArt(nectarSlot, size: 26),
+        sim.prepNectar
+            ? 'Preparaste tu primer Néctar en Alquimia.'
+            : wood && prep == PrepStep.herbs
+            ? 'Toca las flores rojas. Para el Néctar te falta reunir $missing.'
+            : 'En Alquimia, elige Néctar y pulsa Preparar y equipar. Necesitas ${nectar['herb']} hierbas y ${nectar['dew']} rocío sagrado.',
+      ),
+    ];
+    final active = tasks.indexWhere((task) => !task.$1);
+    final count = tasks.where((task) => task.$1).length;
+    final done = active < 0;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          runSpacing: 5,
+        Row(
           children: [
-            Text('La primera salida', style: _title),
-            if (!done)
+            Expanded(
+              child: FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  done
+                      ? 'Guía completada'
+                      : wood
+                      ? 'Preparar la defensa'
+                      : 'La primera salida',
+                  style: _title,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count/${tasks.length}',
+              style: _prose.copyWith(color: _gold),
+            ),
+            if (!done) ...[
+              const SizedBox(width: 10),
               Rune(
                 sim.outingHidden ? 'Mostrar pistas' : 'Ocultar pistas',
                 () => setState(() => sim.setOutingHidden(!sim.outingHidden)),
@@ -307,50 +376,55 @@ class _JournalState extends State<Journal> {
                     ? Icons.visibility
                     : Icons.visibility_off,
               ),
+            ],
           ],
         ),
         const SizedBox(height: 5),
-        const Text(
-          'Si caes, la llama te devuelve la vida. Tu partida solo termina si destruyen el altar.',
-          style: _prose,
-        ),
-        const SizedBox(height: 12),
-        for (final (complete, art, text) in [
-          (
-            step != OutingStep.walk,
-            const Sigil('map', size: 28),
-            'Toca el suelo o mueve la palanca. Al caminar despejas la niebla.',
+        if (!wood)
+          const Text(
+            'Si caes, la llama te devuelve la vida. Tu partida solo termina si destruyen el altar.',
+            style: _prose,
           ),
-          (
-            done,
-            const ResourceArt('wood', size: 28),
-            done && sim.outingWood > 0
-                ? 'Primer árbol · +${sim.outingWood} de madera en el almacén central.'
-                : 'Toca un árbol para acercarte y talarlo. La madera va al almacén central.',
-          ),
-        ])
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+        for (final (i, (complete, art, text)) in tasks.indexed)
+          Container(
+            color: i == active ? const Color(0x292a8ddd) : null,
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
             child: Row(
               children: [
                 art,
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(text, style: _prose.copyWith(fontSize: 14)),
+                  child: Text(
+                    text,
+                    style: _prose.copyWith(
+                      fontSize: 14,
+                      color: i == active
+                          ? _gold
+                          : complete
+                          ? _muted
+                          : _ivory,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Icon(
-                  complete ? Icons.check_circle : Icons.circle_outlined,
-                  color: complete ? _gold : _muted,
-                  semanticLabel: complete ? 'Completado' : 'Pendiente',
+                  complete
+                      ? Icons.check_circle
+                      : i == active
+                      ? Icons.play_arrow
+                      : Icons.circle_outlined,
+                  color: complete || i == active ? _gold : _muted,
+                  semanticLabel: complete
+                      ? 'Completado'
+                      : i == active
+                      ? 'Paso actual'
+                      : 'Pendiente',
                   size: 18,
                 ),
               ],
             ),
           ),
-        if (done)
-          Text('Guía completada', style: _prose.copyWith(color: _gold))
-        else if (!sim.outingHidden && sim.threatened)
+        if (!done && !sim.outingHidden && sim.threatened)
           const Text(
             'Las pistas volverán cuando estés a salvo de día.',
             style: _small,

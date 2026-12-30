@@ -181,6 +181,7 @@ extension Fortress on Simulation {
     _buildings[current] = s;
     _fieldDirty = true;
     built++;
+    if (s.defensive) extra['prepDefense'] = true;
     if (plan != null) {
       notifyAction('${plan.title} · ${plan.benefit}', NoticeAction.settlement);
     } else {

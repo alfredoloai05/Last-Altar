@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 1 de 13 · En revisión el paso 01.1 de 39**
+**Ruta de hito/03 · Etapa 1 de 13 · Paso 2 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -14,17 +14,17 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 - **Una ayuda a la vez.** Las lecciones se activan al poder practicar. Se pueden omitir, repetir desde el diario o completar por adelantado. La guía reconoce lo hecho y abre con un toque el panel o la acción que hace falta. No interrumpe un combate.
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
-## Primer punto para revisar · 01.1
+## Para revisar · 01.2 · Preparar la defensa
 
-La primera salida está en pruebas. El [ritmo B](equilibrio.md) se ha incorporado junto con el ajuste de experiencia y los encuentros ocasionales de día. Falta validar las pistas visuales antes de continuar con la preparación de la defensa.
+Se mantiene el [ritmo B](equilibrio.md) con el ajuste de experiencia y los encuentros ocasionales de día. La guía usa provisionalmente la misión breve de la primera salida. Queda pendiente elegir el formato visual definitivo.
 
 > La única condición de derrota definitiva es que destruyan tu altar. Mientras siga en pie, puedes resucitar.
 
-1. Presentar la regla al despertar. Dejar libres el joystick, la vista del altar y la espada.
-2. Al moverte, mostrar cómo se despeja la niebla. Una pista propone **Toca un árbol para recoger madera · 0/1**.
-3. Al tocarlo, el héroe se acerca y recoge. Mostrar la madera recibida y dónde quedó guardada. La pista se retira aunque hayas talado antes de leerla.
-4. Comprobar que se puede ocultar la guía y volver a abrirla. Guardar y reanudar antes y después de la recolección.
-5. Parar aquí. Revisar la escena en horizontal y la secuencia de acciones antes de empezar la construcción.
+1. Después de talar, toca una roca. Comprueba que la propuesta de defensa se ajusta al almacén. Si te faltan materiales para una muralla y tampoco puedes pagar una trampa, revisa las cantidades que te pide reunir.
+2. Toca la sugerencia para abrir el plano con la cámara sobre el altar. Arrastra el mapa. Prueba una casilla ocupada y después una libre. Comprueba que solo gastas al confirmar con **Colocar** o al tocar de nuevo la casilla elegida.
+3. Toca **Volver al héroe** para salir de la construcción. También puedes seguir colocando defensas o cambiar de plano.
+4. Toca las flores rojas para conseguir hierbas y rocío. Abre el Néctar desde la pista y comprueba que tu frasco actual se conserva hasta pulsar **Preparar y equipar**.
+5. Revisa los cinco pasos en **Menú → Diario → Guía**. Oculta las pistas, guarda y vuelve a entrar. Las tareas hechas por adelantado también cuentan.
 
 ## Índice de entregas
 
@@ -50,7 +50,7 @@ La primera salida está en pruebas. El [ritmo B](equilibrio.md) se ha incorporad
 
 Que alguien abra el juego sin explicaciones y sepa qué defender, qué tocar y por qué salir a explorar.
 
-- [ ] **01.1 · La primera salida.** Al despertar, la llama explica que el héroe puede volver y que la caída del altar acaba la campaña. Una pista discreta guía al caminar, despejar la niebla y recoger madera. Se puede ocultar o recuperar desde el diario.
+- [x] **01.1 · La primera salida.** Al despertar, la llama explica que el héroe puede volver y que la caída del altar acaba la campaña. Una pista discreta guía al caminar, despejar la niebla y recoger madera. Se puede ocultar o recuperar desde el diario.
 - [ ] **01.2 · Preparar la defensa.** Guía hasta la piedra y una defensa asequible. Enseña a mover la cámara de obra, confirmar, volver al héroe y preparar Néctar con dos hierbas y un rocío. Si faltan materiales se puede seguir jugando.
 - [ ] **01.3 · Resistir hasta el alba.** La primera amenaza enseña a marcar, atacar manualmente, cargar, bloquear y esquivar. Al amanecer propone una expedición. Las lecciones de forja, mascotas, empleos y milicia aparecen cuando se pueden practicar.
 

@@ -178,6 +178,7 @@ class Structure {
     'farm',
   }.contains(type);
   bool get trap => const {'gas', 'spikes', 'frost', 'bomb'}.contains(type);
+  bool get defensive => tower || trap || type == 'wall' || type == 'gate';
   Data toJson() => {
     'type': type,
     'x': x,

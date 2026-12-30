@@ -25,6 +25,8 @@ const _renew = {
 
 enum OutingStep { walk, wood, done }
 
+enum PrepStep { stone, defense, herbs, nectar, done }
+
 /// Progress belongs to the campaign even when a hint is hidden. A sawmill,
 /// purchase or gift can add wood but only chopping a tree counts here.
 extension FirstOuting on Simulation {
@@ -43,14 +45,55 @@ extension FirstOuting on Simulation {
   }
 
   int get outingWood => _count('outingWood');
-  bool get showOuting =>
+  bool get _canShowGuide =>
       !outingHidden &&
-      outingStep != OutingStep.done &&
       !_locked &&
       !showingBoss &&
       !gathering &&
       message.isEmpty &&
       !threatened;
+  bool get showOuting => outingStep != OutingStep.done && _canShowGuide;
+  bool get showPreparation =>
+      outingStep == OutingStep.done &&
+      prepStep != PrepStep.done &&
+      _canShowGuide;
+
+  bool get prepStone => _count('gather:stone') > 0;
+  bool get prepDefense => extra['prepDefense'] == true;
+  bool get prepNectar => extra['prepNectar'] == true;
+
+  PrepStep get prepStep {
+    if (!prepStone) return PrepStep.stone;
+    if (!prepDefense) return PrepStep.defense;
+    if (prepNectar) return PrepStep.done;
+    return canMake(brews[nectarSlot]) ? PrepStep.nectar : PrepStep.herbs;
+  }
+
+  String get prepPlan {
+    for (final type in const [
+      'archer',
+      'wall',
+      'spikes',
+      'bomb',
+      'gas',
+      'frost',
+    ]) {
+      if (cost(type).entries.every((e) => stock(e.key) >= e.value)) return type;
+    }
+    return 'wall';
+  }
+
+  Map<String, int> get prepNeeds {
+    final price = switch (prepStep) {
+      PrepStep.defense => cost(prepPlan),
+      PrepStep.herbs || PrepStep.nectar => brews[nectarSlot].price,
+      _ => const <String, int>{},
+    };
+    return {
+      for (final e in price.entries)
+        if (stock(e.key) < e.value) e.key: e.value - stock(e.key),
+    };
+  }
 }
 
 extension Exploration on Simulation {
