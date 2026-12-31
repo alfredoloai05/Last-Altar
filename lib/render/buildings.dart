@@ -411,20 +411,12 @@ extension _Fortification on AltarScene {
       ((x - sim.x).abs() < 1.2 && (y - sim.y).abs() < 1.2 ||
           _guardPassages.contains((x, y)));
 
-  bool _turn(String kind, int x, int y, {Structure? moving}) {
-    if (kind != 'wall' && kind != 'gate') return false;
-    bool has(int i, int j) =>
-        _walls.contains((i, j)) &&
-        !(moving != null && moving.x == i && moving.y == j);
-    return (has(x, y - 1) || has(x, y + 1)) && !has(x - 1, y) && !has(x + 1, y);
-  }
-
   void _stampBuilding(
     Canvas c,
     _Architecture model,
     Offset p,
     double alpha,
-    bool turn, {
+    _Facing facing, {
     bool spent = false,
   }) {
     if (_landscapes == null) return;
@@ -437,25 +429,25 @@ extension _Fortification on AltarScene {
         : _Lighting.day;
     _atlas.stamp(
       c,
-      (art, style, tier, light),
+      (art, style, tier, light, facing.joint),
       p,
       (b) {
         b.c.scale(2);
-        _drawFacade(
-          b.c,
-          images.fromCache(art.sheet.asset),
-          art,
-          style,
-          tier,
-          light,
-        );
+        final sheet = images.fromCache(art.sheet.asset);
+        void facade() => _drawFacade(b.c, sheet, art, style, tier, light);
+        final joint = facing.joint;
+        if (joint == null) {
+          facade();
+        } else {
+          _drawJoint(b.c, art, joint, facade);
+        }
       },
       w: (art.width.toInt() + 2) * 2,
       h: (art.height.toInt() + 2) * 2,
       foot: (art.foot.toInt() + 1) * 2,
       scale: model.scale * .5,
       alpha: alpha,
-      mirror: turn,
+      mirror: facing.mirror,
     );
   }
 
@@ -463,7 +455,7 @@ extension _Fortification on AltarScene {
     final kind = s.type;
     final open = _open(kind, s.x, s.y);
     final model = _Architecture(kind, s.level, _tier, open: open);
-    final turn = _turn(kind, s.x, s.y);
+    final facing = _facing(kind, s.x, s.y);
     final h = model.top, width = model.width;
     // A trap checks for targets every 120 ms even when fully armed.
     final spent = s.trap && s.cd > .12;
@@ -480,7 +472,7 @@ extension _Fortification on AltarScene {
         if (age < .55 && !site!.promoted && !s.trap) {
           // The translucent full silhouette remains selectable at every
           // instant. Masonry rises from the same footprint as the final art.
-          _stampBuilding(c, model, p, opacity * .32, turn, spent: spent);
+          _stampBuilding(c, model, p, opacity * .32, facing, spent: spent);
           c.save();
           c.clipRect(
             Rect.fromLTRB(
@@ -490,10 +482,10 @@ extension _Fortification on AltarScene {
               p.dy + model.art.foot + 3,
             ),
           );
-          _stampBuilding(c, model, p, opacity, turn, spent: spent);
+          _stampBuilding(c, model, p, opacity, facing, spent: spent);
           c.restore();
         } else {
-          _stampBuilding(c, model, p, opacity, turn, spent: spent);
+          _stampBuilding(c, model, p, opacity, facing, spent: spent);
         }
         _hit(p, s.x, s.y, width.clamp(30.0, 56.0), h);
         if (!blocked && !spent) {

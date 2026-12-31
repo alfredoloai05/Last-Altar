@@ -6,6 +6,8 @@ La campaña solo termina cuando cae el altar. Mientras siga en pie puedes resuci
 
 Toca una roca para extraer piedra. La guía propone una defensa según lo que tengas. **Abrir plano** centra la cámara en el altar. Arrastra el mapa, toca una casilla libre y explorada y pulsa **Colocar**. También puedes confirmar tocando dos veces la misma casilla. **Volver al héroe** cierra los planos y devuelve la cámara al personaje.
 
+Para doblar una muralla, coloca tres tramos en forma de L. La esquina aparece sola y cuesta lo mismo que un tramo normal. Añade otro ramal para formar una T o un cruce. Los tramos deben compartir un lado de la casilla. Puedes usar una puerta como tramo vecino y mantener libre el acceso. El plano anticipa cómo se unirán las piezas antes de confirmar. Al mover, desmontar o perder un muro, los vecinos se ajustan al nuevo trazado.
+
 Para preparar **Néctar** necesitas dos hierbas y un rocío sagrado. Toca las flores rojas para recoger ambos. También consigues rocío cada tres árboles. La pista abre la receta de Alquimia. Pulsa **Preparar y equipar** para llevar la poción en el cinto. Bébela cuando necesites curarte. El diario recuerda la primera defensa y la primera poción aunque las hayas hecho antes de ver las pistas.
 
 Desde el segundo día puedes cruzarte con una patrulla al salir del refugio. Los encuentros nuevos aparecen de uno en uno, lejos del altar. También hay guardianes de tesoros y yacimientos. Si necesitas tiempo para organizarte, puedes quedarte cerca del altar. El [reloj de campaña](equilibrio.md) se amplía al sobrevivir más noches, independientemente de tu nivel.

@@ -17,6 +17,7 @@ part 'map_art.dart';
 part 'terrain.dart';
 part 'ruins.dart';
 part 'buildings.dart';
+part 'wall_joints.dart';
 part 'hero.dart';
 part 'hero_pixels.dart';
 part 'hero_costume.dart';
@@ -239,9 +240,20 @@ class AltarScene extends FlameGame {
     if (!sim.inDungeon) {
       for (final s in sim.structures) {
         _occupied.add((s.x, s.y));
-        if (s.type == 'wall' || s.type == 'gate') _walls.add((s.x, s.y));
+        if (s.hp > 0 && (s.type == 'wall' || s.type == 'gate')) {
+          _walls.add((s.x, s.y));
+        }
       }
     }
+    final plan = !sim.inDungeon && pending != null && preview != null
+        ? (x: pending!.dx.round(), y: pending!.dy.round(), kind: preview!)
+        : null;
+    final moving = relocating;
+    final valid =
+        plan != null &&
+        (moving != null
+            ? sim.canRelocate(moving, plan.x, plan.y)
+            : sim.buildIssue(plan.kind, plan.x, plan.y) == null);
     _wilds.prepare(sim, _t);
     _drawFloor(canvas, view);
     _drawEdges(canvas);
@@ -255,6 +267,12 @@ class AltarScene extends FlameGame {
       }
       // Patrols identify occupied gates before we pick the gate sprite.
       _settlers(canvas, view);
+      // Preview neighbours against the proposed layout, after patrols have
+      // read the real gates. The next frame rebuilds this set from the world.
+      if (valid && (plan.kind == 'wall' || plan.kind == 'gate')) {
+        if (moving != null) _walls.remove((moving.x, moving.y));
+        _walls.add((plan.x, plan.y));
+      }
       for (final s in sim.structures) {
         final p = _project(s.x, s.y);
         if (view.inflate(110).contains(p) && s.hp > 0) _structure(canvas, s, p);
@@ -338,8 +356,7 @@ class AltarScene extends FlameGame {
     for (final label in _labels) {
       label();
     }
-    if (pending != null && preview != null && !sim.inDungeon)
-      _construction(canvas, pending!, preview!);
+    if (plan != null) _construction(canvas, plan.x, plan.y, plan.kind, valid);
     if (!sim.inDungeon) _sky(canvas, view);
     _finish(canvas, view);
     canvas.restore();
@@ -743,13 +760,9 @@ class AltarScene extends FlameGame {
     ));
   }
 
-  void _construction(Canvas c, Offset pos, String kind) {
-    final x = pos.dx.round(), y = pos.dy.round();
+  void _construction(Canvas c, int x, int y, String kind, bool valid) {
     final p = _project(x, y);
     final moving = relocating;
-    final valid = moving != null
-        ? sim.canRelocate(moving, x, y)
-        : sim.buildIssue(kind, x, y) == null;
     final color = valid ? 0xff83ffd0 : 0xffff4f3e;
     final level = moving?.level ?? 1;
     final range = switch (kind) {
@@ -763,6 +776,6 @@ class AltarScene extends FlameGame {
     if (range > 0) _ring(c, p, range * 32 * math.sqrt2, color);
     _tileOutline(c, p, color, fill: color & 0x66ffffff);
     final model = _Architecture(kind, level, _tier, open: _open(kind, x, y));
-    _stampBuilding(c, model, p, .70, _turn(kind, x, y, moving: moving));
+    _stampBuilding(c, model, p, .70, _facing(kind, x, y));
   }
 }

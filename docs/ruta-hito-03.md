@@ -29,8 +29,9 @@ Los pasos 6 a 19 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 17 · 06.2 | Cuartel → Órdenes de escuadra | En Formación, asigna una de tres escuadras y elige arqueros, infantería o guardianes. Haz que patrullen una puerta, da la orden de replegarse al altar en pleno asedio y revisa el recorrido en el mapa. Si la puerta cae, la patrulla regresa al cuartel. |
 | 18 · 06.3 | Atender → Formación y Diario → Crónicas | Tras la primera caída, deja al soldado en reposo o gasta dos hierbas. Prueba el regreso voluntario y cancela la confirmación. Al aceptar, comprueba que persiste el riesgo al guardar. Solo una nueva caída antes de sanar causa la baja. Revisa el parte al alba y las plazas disponibles. |
 | 19 · 07.1 | Altar o Refugio → Progreso | Con dos vecinos alojados y alimentados, un oficio productivo, una defensa y un objetivo cumplido, elige Talleres o Baluartes. Compara las bonificaciones en la mina y la puerta. Pierde una casa y revisa Servicios antes y después de reconstruirla. El rango y las mejoras se conservan. |
+| 20 · 07.2 (parcial) | Construir → Muros | Une tres tramos en L. Comprueba las cuatro orientaciones, añade un ramal en T y otro para cerrar una cruz. Prueba a mover, cancelar, desmontar y reconstruir un tramo junto a una puerta. Repite con piedra y mármol. |
 
-La siguiente entrega aborda **07.2 · Construir barrios**. Las nuevas apariencias se elegirán por separado. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
+El paso **07.2 · Construir barrios** comienza con las uniones de murallas. Faltan los distritos, sus rutinas y la vista de conjunto. Las nuevas apariencias se elegirán por separado. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -154,7 +155,7 @@ Que defender un flanco tenga un coste que se vea en la economía de la aldea.
 Que una captura de la noche cien cuente cómo construiste tu ciudad.
 
 - [ ] **07.1 · Crecer por logros.** Relacionar cada salto con población alojada, producción, seguridad, hitos y decisiones. Mostrar qué falta para crecer y qué cambia al lograrlo.
-- [ ] **07.2 · Construir barrios.** Ordenar viviendas, talleres, huertos, comercio, murallas y cuarteles por distritos. Introducir calles vivas, rutinas y vistas de conjunto para localizar problemas sin abrir cada casa.
+- [ ] **07.2 · Construir barrios.** Formar esquinas, uniones en T y cruces al conectar las murallas, también en la vista previa. Conservar las puertas y actualizar la forma al mover o perder tramos. Ordenar viviendas, talleres, huertos, comercio, murallas y cuarteles por distritos. Introducir calles vivas, rutinas y vistas de conjunto para localizar problemas sin abrir cada casa.
 - [ ] **07.3 · Elegir el destino.** Probar la transición de madera a mármol, luego la ruta divina o corrupta. Añadir monumentos, celebraciones y reconstrucción. Registrar vistas de la ciudad en sus grandes hitos.
 
 **Prueba de aceptación** · Compara dos partidas con el mismo número de noches y decisiones distintas. Deben diferir tanto la silueta como los servicios. Una ciudad dañada puede recuperarse mientras sobreviva el altar.
