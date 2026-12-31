@@ -26,11 +26,20 @@ const specialties = <String, RegionYield>{
 
 class World {
   static const side = 32;
-  static const latest = 4;
+  static const latest = 5;
+  // Both first expeditions lie on guaranteed walkable ground, beyond the
+  // initial view from (1,1). They never double as random region centres.
+  static const _entrances = <Cell, String>{
+    (13, -2): 'dungeon',
+    (-14, 3): 'rift',
+  };
+  static const _siteRolls = 31;
   final int seed;
   final int revision;
   final _chunks = LinkedHashMap<Cell, List<Tile>>();
   World(this.seed, {this.revision = latest});
+  Iterable<Cell> get firstEntrances =>
+      revision >= 5 ? _entrances.keys : const <Cell>[];
 
   Cell _key(int x, int y) => ((x / side).floor(), (y / side).floor());
   bool resident(int x, int y) => _chunks.containsKey(_key(x, y));
@@ -117,6 +126,10 @@ class World {
       final (x, y) = c;
       final ring = math.max(x.abs(), y.abs());
       if (ring < 24 || ring > 44 || _sites.containsKey(c)) return false;
+      // A suppressed landmark is deliberate breathing room. Don't refill
+      // its clearing with a quest deposit and a potential guardian.
+      if (revision >= 5 && hashCell(x, y, seed) % 1000 < _siteRolls)
+        return false;
       final t = _baseTile(x, y);
       if (!specialties.containsKey(t.land)) return false;
       if (t.feature == 'stone') return true;
@@ -290,13 +303,22 @@ class World {
     return sites;
   }
 
+  static Cell _hub(int region) => (13 + region % 7, 13 + (region ~/ 13) % 7);
+
+  bool _nearEntrance(int x, int y, int radius) {
+    for (final (i, j) in _entrances.keys) {
+      if (dist2(x, y, i, j) < radius * radius) return true;
+    }
+    return false;
+  }
+
   // Each bordering pair of chunks agrees on one crossing coordinate.
   // A road turns one axis at a time so the hero's four-way A* can follow it.
   void _landmarks(Cell key, List<Tile> tiles) {
     final (cx, cy) = key;
     final west = cx * side, north = cy * side;
     final region = hashCell(cx, cy, seed + 811);
-    final mx = 13 + region % 7, my = 13 + (region ~/ 13) % 7;
+    final (mx, my) = _hub(region);
     int index(int x, int y) => y * side + x;
     bool safe(int x, int y) =>
         math.max((west + x).abs(), (north + y).abs()) <= 14;
@@ -363,12 +385,14 @@ class World {
       final idx = index(mx, my);
       final tile = tiles[idx];
       final land = specialties.containsKey(tile.land) ? tile.land : 'grass';
-      final feature = const [
-        'village',
-        'dungeon',
-        'shrine',
-        'rift',
-      ][region % 4];
+      var feature = const ['village', 'dungeon', 'shrine', 'rift'][region % 4];
+      // The 32-cell regions keep their centres at least 26 cells apart.
+      // Only the two hand-placed expeditions can conflict with a centre.
+      if (revision >= 5 &&
+          (feature == 'dungeon' || feature == 'rift') &&
+          _nearEntrance(west + mx, north + my, 14)) {
+        feature = feature == 'dungeon' ? 'village' : 'shrine';
+      }
       tiles[idx] = (land: land, feature: feature);
     }
     route(mx, my, 0, border(cx, cy, 341));
@@ -405,6 +429,31 @@ class World {
         (n(i, j + 1) * (1 - a) + n(i + 1, j + 1) * a) * b;
   }
 
+  // Keep local maxima among potential villages, shrines and chests. Check
+  // hashes, never neighbouring chunks, so load order cannot alter the layout.
+  bool _minorSite(int x, int y, int h) {
+    bool candidate(int hash) {
+      final r = hash % 1000;
+      return r < 4 || (r >= 12 && r < _siteRolls);
+    }
+
+    if (!candidate(h) || _nearEntrance(x, y, 5)) return false;
+    final (cx, cy) = _key(x, y);
+    final (mx, my) = _hub(hashCell(cx, cy, seed + 811));
+    if (dist2(x % side, y % side, mx, my) < 25) return false;
+    for (var i = -4; i <= 4; i++) {
+      for (var j = -4; j <= 4; j++) {
+        if (i * i + j * j >= 25) continue;
+        final other = hashCell(x + i, y + j, seed);
+        if (candidate(other) &&
+            (other > h || other == h && (i < 0 || i == 0 && j < 0))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   Tile _make(int x, int y) {
     const starter = <Cell, String>{
       (-4, -1): 'wood',
@@ -428,8 +477,9 @@ class World {
         (x + math.sin(y / 5 + seed % 23) * 2).round() % 19 == 0 ||
         (y + math.cos(x / 5 + seed % 17) * 2).round() % 19 == 0;
     if (d <= 8) {
-      final f =
-          starter[(x, y)] ?? (d >= 6 && h % 7 == 0 && !road ? 'wood' : '');
+      final tree = revision < 5 ? d >= 6 && h % 7 == 0 : d == 8 && h % 13 == 0;
+      var f = starter[(x, y)] ?? (tree && !road ? 'wood' : '');
+      if (revision >= 5 && (f == 'dungeon' || f == 'rift')) f = '';
       return (
         land: d <= 1
             ? 'marble'
@@ -440,6 +490,10 @@ class World {
             : 'grass',
         feature: f,
       );
+    }
+    if (revision >= 5 && d <= 14) {
+      final entrance = _entrances[(x, y)];
+      if (entrance != null) return (land: 'grass', feature: entrance);
     }
     if (road && (revision < 2 || d <= 14)) return (land: 'road', feature: '');
     final elevation = _noise(x, y, 13, 1) * .76 + _noise(x, y, 5, 4) * .24;
@@ -464,6 +518,16 @@ class World {
         : 'forest';
     if (land == 'water' || land == 'rock') return (land: land, feature: '');
     final roll = h % 1000;
+    // Major entrances are reserved for hubs. Leave the starter ring to the
+    // tutorial and thin the surrounding canopies without moving mineral veins.
+    if (revision >= 5) {
+      if (roll < _siteRolls && (d <= 14 || !_minorSite(x, y, h))) {
+        return (land: land, feature: '');
+      }
+      if (d <= 12 && roll >= 141 && h % 3 != 0) {
+        return (land: land, feature: '');
+      }
+    }
     if (revision >= 2 && d > 14 && roll >= 207 && roll < 287) {
       return (land: land, feature: specialties[land]!.node);
     }
@@ -474,7 +538,7 @@ class World {
         < 9 => 'dungeon',
         < 12 => 'rift',
         < 18 => 'shrine',
-        < 31 => 'chest',
+        < _siteRolls => 'chest',
         < 43 => 'crystal',
         < 68 => 'iron',
         < 93 => 'herb',

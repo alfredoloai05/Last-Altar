@@ -157,7 +157,8 @@ extension Settlement on Simulation {
   // Only the campaign owns this roster. Reopening the UI never adds residents,
   // spends materials or changes the encounter sequence.
   Data? _entry(Settler who) => extra['folk']?[who.name] as Data?;
-  bool rescued(Settler who) => _entry(who)?['bed'] != null;
+  int? assignedBed(Settler who) => _entry(who)?['bed'] as int?;
+  bool rescued(Settler who) => assignedBed(who) != null;
   List<Settler> get residents => [
     for (final who in Settler.values)
       if (rescued(who)) who,
@@ -176,8 +177,11 @@ extension Settlement on Simulation {
   );
   int get rations => extra['rations'] ?? 0;
   int get pantrySpace => 4 + 2 * beds + cityPantryBonus;
-  bool sheltered(Settler who) =>
-      rescued(who) && (_entry(who)!['bed'] as int) <= beds;
+  bool sheltered(Settler who) {
+    final bed = assignedBed(who);
+    return bed != null && bed <= beds;
+  }
+
   int fedThrough(Settler who) => _entry(who)?['fed'] ?? 0;
   bool nourished(Settler who) => fedThrough(who) >= day;
 

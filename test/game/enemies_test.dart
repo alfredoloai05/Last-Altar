@@ -62,9 +62,9 @@ void main() {
 
   test('las trampas de la mazmorra conservan su cuenta al cargar', () {
     final s = arena()
-      ..x = 6
-      ..y = -5;
-    s.target(6, -5);
+      ..x = 13
+      ..y = -2;
+    s.target(13, -2);
     s.step(.1);
     s.units.clear();
     s.units.add(Unit('skeleton', -5, -5, 1e6)..cd = 30);

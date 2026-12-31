@@ -121,7 +121,7 @@ void main() {
       expect(mine.cd, before);
       s.repair(mine);
       expect(s.production(mine).pause, isNull);
-      s.target(6, -5);
+      s.target(13, -2);
       for (int i = 0; i < 80 && !s.inDungeon; i++) {
         s.step(.25);
       }

@@ -204,9 +204,9 @@ void main() {
 
   test('el ataque manual en una mazmorra no avanza el reloj exterior', () {
     final s = _game()
-      ..x = 6
-      ..y = -5
-      ..target(6, -5)
+      ..x = 13
+      ..y = -2
+      ..target(13, -2)
       ..step(.1);
     expect(s.inDungeon, isTrue);
     final remaining = s.phaseLeft;

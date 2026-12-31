@@ -778,7 +778,7 @@ void main() {
       expect(scene.relocating, isNull);
       expect(game.sim.structures.last.x, 2);
       await start();
-      game.sim.target(6, -5);
+      game.sim.target(13, -2);
       game.sim.step(6);
       expect(game.sim.inDungeon, isTrue);
       await game.repaint(tester);

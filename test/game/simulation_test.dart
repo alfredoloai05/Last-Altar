@@ -114,14 +114,14 @@ void main() {
         final s = game()..day = 12;
         s.build('sawmill', 2, 0);
         s.skipDay();
-        s.x = 6;
-        s.y = -5;
+        s.x = 13;
+        s.y = -2;
         s.altarHp = s.altarMax * .35;
         s.phaseLeft = 40;
         s.shots.add(Shot('arrow', 1, 0, 2, 3, .33));
         s.units.add(Unit('skeleton', 8, 8, 100));
         final portals = [...s.portals];
-        arrive(s, 6, -5);
+        arrive(s, 13, -2);
         expect(s.inDungeon, isTrue);
         final r = reload(s);
         r.step(1);
@@ -142,7 +142,7 @@ void main() {
       'cada ruta ofrece tres salas, un cofre por sala y una reliquia exclusiva',
       () {
         final s = game();
-        arrive(s, -8, 5);
+        arrive(s, -14, 3);
         expect(s.inDungeon, isTrue);
         expect(s.build('archer', 1, 0), isFalse);
         for (int room = 1; room <= 3; room++) {
@@ -158,7 +158,7 @@ void main() {
         expect(s.extra['relics'], 1);
         arrive(s, 0, 4);
         expect(s.inDungeon, isFalse);
-        expect(s.feature(-8, 5), '');
+        expect(s.feature(-14, 3), '');
       },
     );
   });

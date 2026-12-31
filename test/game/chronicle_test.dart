@@ -13,7 +13,7 @@ RunChronicle _archive(Simulation s) =>
     RunChronicle.fromJson(jsonDecode(jsonEncode(s.chronicle.toJson())));
 
 void _enterDungeon(Simulation s) {
-  s.target(6, -5);
+  s.target(13, -2);
   for (int i = 0; i < 100 && !s.inDungeon; i++) {
     s.step(.1);
   }
@@ -397,7 +397,7 @@ void main() {
   test(
     'La repetición conserva la revisión del mundo y rechaza versiones desconocidas',
     () {
-      for (final n in [1, 2, 3, World.latest]) {
+      for (final n in [1, 2, 3, 4, World.latest]) {
         final s = Simulation.fromJson(_new().toJson()..['worldRevision'] = n);
         final copy = _archive(s).restart();
         expect(copy.toJson()['worldRevision'], n);

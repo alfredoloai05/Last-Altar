@@ -293,6 +293,23 @@ void _drawFacade(
   }
 }
 
+/// The paused map shares the same loaded sheets as the game. Reuse one
+/// portrait per appearance even for a long row of identical walls.
+Future<Map<(String, int), CustomPainter>> fortressPins(Simulation sim) async {
+  final pins = <(String, int), CustomPainter>{};
+  final tier = _stage(sim.affinity).sign;
+  final style = _Livery.decode(sim.extra['style']);
+  if (sim.inDungeon) return pins;
+  for (final b in sim.structures) {
+    final key = (b.type, b.level);
+    if (b.hp <= 0 || pins.containsKey(key)) continue;
+    final art = _Facade.choose(b.type, b.level, tier, false);
+    final image = await Flame.images.load(art.sheet.asset);
+    pins[key] = _BuildingPortrait(image, art, style, tier);
+  }
+  return pins;
+}
+
 // Used both before the first campaign (appearance settings) and by the HUD.
 Widget fortressPortrait(
   int style,

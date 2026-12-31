@@ -46,6 +46,13 @@ Iterable<({double x, double y, bool atRisk})> guardMarkers(
   }
 }
 
+const _braziers = <Cell>{(-2, 2), (2, -2)};
+
+// Positions belong to the scene. A worker's output and bed never
+// depend on the route, the camera or the number of frames rendered.
+typedef _Journey = ({Structure post, Structure home, int lane, int layout});
+typedef _Commute = ({_Journey trip, List<Cell> path});
+
 extension VillageScene on AltarScene {
   /// Only visible people have targets. Reading from the last painted frame
   /// keeps hit areas aligned with the same walk cycle and zoom.
@@ -81,28 +88,122 @@ extension VillageScene on AltarScene {
     return anchor;
   }
 
+  /// Start on a free tile at the workplace and find a doorstep at home.
+  /// Enclosed, distant or unreachable posts never send people through walls.
+  List<Cell> _street(_Journey trip, Set<Cell> gates) {
+    bool clear(Cell p) {
+      if (!sim.revealed(p.$1, p.$2)) return false;
+      if (_occupied.contains(p)) return gates.contains(p);
+      if (_braziers.contains(p)) return false;
+      final land = sim.terrain(p.$1, p.$2);
+      if (land == 'water' || land == 'rock') return false;
+      final prop = sim.feature(p.$1, p.$2);
+      return prop.isEmpty || prop == 'bridge';
+    }
+
+    final x = trip.post.x, y = trip.post.y;
+    final doors = [
+      (x, y + 1),
+      (x + 1, y),
+      (x - 1, y),
+      (x, y - 1),
+    ].where((p) => !gates.contains(p) && clear(p)).toList();
+    if (doors.length <= trip.lane) return const [];
+    final start = doors[trip.lane];
+    final home = trip.home;
+    int distance(Cell p) => (p.$1 - home.x).abs() + (p.$2 - home.y).abs();
+    if (home == trip.post || distance(start) <= 1 || distance(start) > 10) {
+      return [start];
+    }
+    final walk = nearestPath(
+      start,
+      clear,
+      (p) => distance(p) == 1 && !gates.contains(p),
+      budget: 144,
+    );
+    return [start, if (walk.length <= 10) ...walk];
+  }
+
+  /// Stagger the trips, with a longer pause at work and a short one at
+  /// home. The campaign's daylight clock also freezes in menus and crypts.
+  ({Offset pos, bool walking, bool mirror, Cell? gate})? _dayShift(
+    Settler who,
+    _Journey trip,
+    Set<Cell> gates,
+    double clock,
+  ) {
+    var commute = _commutes[who];
+    if (commute == null || commute.trip != trip) {
+      commute = (trip: trip, path: _street(trip, gates));
+      _commutes[who] = commute;
+    }
+    final path = commute.path;
+    if (path.isEmpty) return null;
+    final steps = path.length - 1;
+    final period = 16 + 2 * steps;
+    final phase = reduceMotion ? 0.0 : (clock + who.index * 7) % period;
+    final back = phase >= 16 + steps;
+    final t = back ? period - phase : (phase - 12).clamp(0.0, steps.toDouble());
+    final i = back ? t.ceil() - 1 : t.floor();
+    final here = path[i], next = path[math.min(i + 1, steps)];
+    final from = _project(here.$1, here.$2), to = _project(next.$1, next.$2);
+    final walking = steps > 0 && (back || phase >= 12 && i < steps);
+    final mirror = walking ? (to.dx < from.dx) != back : trip.lane == 1;
+    final pos = Offset.lerp(from, to, t - i)!;
+    final gate = gates.contains(here)
+        ? here
+        : walking && gates.contains(next)
+        ? next
+        : null;
+    return (pos: pos, walking: walking, mirror: mirror, gate: gate);
+  }
+
   /// One sprite per resident. At night, mobile defenders use the simulation's
   /// coordinates. Civilians and off-duty guards remain indoors.
   void _settlers(Canvas c, Rect view) {
     if (sim.extra['folk'] == null || preview != null) return;
-    final homes = <Structure>[
-      for (final s in sim.structures)
-        if (s.type == 'house' && s.hp > 0)
-          for (var i = 0; i <= s.level; i++) s,
-    ];
+    if (!sim.night && sim.threatened) return;
+    final homes = <Structure>[];
+    final posts = <String, Structure>{};
+    final gates = <Cell>{};
+    for (final s in sim.structures) {
+      if (s.hp <= 0) continue;
+      if (s.type == 'house') {
+        for (var i = 0; i <= s.level; i++) {
+          homes.add(s);
+        }
+      }
+      if (s.type == 'gate') gates.add((s.x, s.y));
+      if (s.worker != null) posts[s.worker!] = s;
+    }
+    if (homes.isEmpty) return;
     final offsets = <Structure, int>{};
     // Keep the hero and the flame readable during a rally. In this projection
     // a guard one tile behind the altar would stand right inside the fire.
     final deployed = <Offset>[
       if (sim.respawn <= 0) Offset.zero,
-      if (sim.night) _project(0, 0).translate(0, -32),
+      _project(0, 0).translate(0, -32),
     ];
     final near = view.inflate(60);
-    var index = 0;
-    for (final who in sim.residents) {
-      if (!sim.sheltered(who) || index >= homes.length) continue;
-      final station = sim.workplace(who);
-      final home = homes[index++];
+    final catchment = near.inflate(360);
+    // One cache entry per resident, discarded when the street grid changes.
+    final layout = sim.night
+        ? 0
+        : Object.hash(sim.day, Object.hashAll(sim.structures));
+    final clock = sim.dayLength - sim.phaseLeft;
+    final limit = (_width * _height / 55000).round().clamp(3, 7);
+    final roster = sim.residents;
+    // A crowded town alternates the visible group each morning. A night
+    // watch always uses the full roster in its usual formation order.
+    final first = sim.night || roster.length <= limit ? 0 : sim.day - 1;
+    var shown = 0;
+    for (var i = 0; i < roster.length; i++) {
+      if (!sim.night && shown >= limit) break;
+      final who = roster[(first + i) % roster.length];
+      final bed = sim.assignedBed(who);
+      if (bed == null || bed <= 0 || bed > homes.length) continue;
+      final station = posts[who.name];
+      final home = homes[bed - 1];
       final working =
           station != null && sim.shift(station, capacity: homes.length) != 0;
       final ready = working && station.type == 'barracks';
@@ -111,8 +212,6 @@ extension VillageScene on AltarScene {
       final resting = wounded && !ready;
       final role = ready ? sim.guardRole(who) : null;
       final patrol = ready && sim.night ? sim.guardPosition(who) : null;
-      final phase = _t * .87 + who.index * 2.3;
-      final swing = math.sin(phase);
       final Offset pos;
       final bool walking;
       final bool mirror;
@@ -128,22 +227,32 @@ extension VillageScene on AltarScene {
         }
         walking = patrol.moving;
         mirror = patrol.mirror;
-      } else {
+      } else if (!sim.night) {
         final place = working ? station : home;
         final anchor = _project(place.x, place.y);
-        if (!near.contains(anchor)) continue;
+        if (!catchment.contains(anchor)) continue;
         final lane = offsets.update(place, (v) => v + 1, ifAbsent: () => 0);
-        // At busy doorways, draw a pair rather than stacking six silhouettes.
         if (lane > 1) continue;
-        walking = !resting && swing.abs() < .82 && !sim.night;
-        mirror = !sim.night && math.cos(phase) < 0;
-        pos = anchor.translate(
-          (lane == 0 ? -36 : 36) + (resting || sim.night ? 0 : swing * 5),
-          13 + lane * 2 + (resting || sim.night ? 0 : 2 * math.cos(phase * 2)),
+        final shift = _dayShift(
+          who,
+          (post: place, home: ready ? place : home, lane: lane, layout: layout),
+          gates,
+          clock,
         );
-        if (ready && sim.night) {
-          _muzzles[(place.x, place.y)] = (pos - anchor).translate(0, -16);
-        }
+        if (shift == null || !near.contains(shift.pos)) continue;
+        pos = shift.pos;
+        if (deployed.any((p) => (p - pos).distanceSquared < 26 * 26)) continue;
+        if (shift.gate case final gate?) _guardPassages.add(gate);
+        deployed.add(pos);
+        shown++;
+        walking = shift.walking;
+        mirror = shift.mirror;
+      } else {
+        final anchor = _project(station!.x, station.y);
+        if (!near.contains(anchor)) continue;
+        pos = anchor.translate(-36, 13);
+        walking = mirror = false;
+        _muzzles[(station.x, station.y)] = (pos - anchor).translate(0, -16);
       }
 
       final weapon = switch (role) {
@@ -152,9 +261,12 @@ extension VillageScene on AltarScene {
         GuardRole.guardian => 'Espada y escudo',
         null => resting ? 'Puños' : null,
       };
-      final frame = walking
-          ? (_frame + who.index) % 8
-          : ((_t * 3).floor() + who.index) % 8;
+      final animation = sim.night
+          ? _t
+          : reduceMotion
+          ? 0.0
+          : clock;
+      final frame = ((animation * (walking ? 9 : 3)).floor() + who.index) % 8;
       final attack = ready && sim.night ? sim.guardStrike(who) : null;
       final strike = attack == null
           ? 0

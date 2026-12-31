@@ -6,6 +6,8 @@ La campaña solo termina cuando cae el altar. Mientras siga en pie puedes resuci
 
 Toca una roca para extraer piedra. La guía propone una defensa según lo que tengas. **Abrir plano** centra la cámara en el altar. Arrastra el mapa, toca una casilla libre y explorada y pulsa **Colocar**. También puedes confirmar tocando dos veces la misma casilla. **Volver al héroe** cierra los planos y devuelve la cámara al personaje.
 
+Para aprovechar las ruinas, toca los escombros o una columna rota en el mundo. También puedes elegirlos en el mapa y pulsar **Despejar**. Deja que el héroe termine el trabajo para recuperar dos piedras. Los pórticos en ruinas que encuentres lejos del altar dan tres. Si te mueves antes de terminar, puedes volver a intentarlo. Los restos despejados desaparecen para siempre en esa campaña. Construir encima sin recogerlos no da piedra. Las leyendas y los santuarios permanecen intactos.
+
 Para doblar una muralla, coloca tres tramos en forma de L. La esquina aparece sola y cuesta lo mismo que un tramo normal. Añade otro ramal para formar una T o un cruce. Los tramos deben compartir un lado de la casilla. Puedes usar una puerta como tramo vecino y mantener libre el acceso. El plano anticipa cómo se unirán las piezas antes de confirmar. Al mover, desmontar o perder un muro, los vecinos se ajustan al nuevo trazado.
 
 Para preparar **Néctar** necesitas dos hierbas y un rocío sagrado. Toca las flores rojas para recoger ambos. También consigues rocío cada tres árboles. La pista abre la receta de Alquimia. Pulsa **Preparar y equipar** para llevar la poción en el cinto. Bébela cuando necesites curarte. El diario recuerda la primera defensa y la primera poción aunque las hayas hecho antes de ver las pistas.
@@ -71,6 +73,8 @@ Vuelve junto al altar y pulsa **Entregar el Ojo**. La ofrenda revela hasta cuatr
 
 ## Explorar y cuidar el refugio
 
+Las campañas nuevas de la generación 5 empiezan con un claro y tres restos de piedra. La primera cripta y el primer portal quedan fuera de la vista inicial. Los accesos de exploración guardan al menos 14 casillas de distancia entre sí. Fija **Hasta el fondo** en el diario para orientar la búsqueda. La ruta llega al borde explorado y se actualiza al descubrir una entrada. Las partidas anteriores conservan sus destinos. Las invasiones nocturnas siguen usando sus propios portales.
+
 En **Leyendas**, busca el jardín, el templo, la fragua, el lago, el laberinto, el cementerio y el trono. Lee las pistas antes de elegir runas, ofrecer materiales o retar a un guardián. La ruta sugerida se detiene en la zona conocida. Explora un poco más para descubrir el siguiente tramo. Los mapas de generación 2 también ofrecen puentes reparables y restos de hoplitas. Cada paso cuesta seis de madera y dos de piedra.
 
 Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requiere cama, dos hierbas y cuatro de oro. Puedes acoger a 24 habitantes. Los doce nuevos empiezan a llegar después de conocer a los primeros doce. Con cuatro residentes aparecen filtros para encontrar personas disponibles, con necesidades o en la guardia. La granja produce raciones y la taberna las aprovecha mejor. La enfermería y la herrería ayudan al alba. El cuartel protege de noche.
@@ -102,6 +106,16 @@ Estos son los valores iniciales de prueba. Las cifras indican totales de la camp
 | Ciudad | 9 | 3 | 9 | 3 | 6 | 6 | 4 | 4 | 1 |
 | Santuario | 12 | 4 | 12 | 3 | 8 | 8 | 8 | 7 | 3 |
 | Reino | 16 | 5 | 16 | 4 | 10 | 10 | 12 | 10 | 5 |
+
+### Barrios y oficios
+
+Abre **Altar → Progreso → Barrios**. Cada construcción aparece de forma automática en Viviendas, Talleres, Cultivos, Comercio o Defensa. Puedes seguir construyendo donde prefieras. La lista da prioridad a los problemas de cada barrio.
+
+- **Ubicar** centra el mapa en el edificio. Cierra el mapa para volver al mismo barrio. El tiempo permanece en pausa.
+- **Gestionar** abre el puesto. Puedes consultar a su responsable y asignar a otro vecino. **Atender** abre la ficha de una persona que necesita ayuda.
+- En **Comercio** puedes abrir la tienda durante una visita del mercader.
+
+Los vecinos hacen recorridos diurnos cortos entre la casa y el trabajo cuando hay paso. Usan las puertas y evitan obstáculos. Solo se muestra una parte de los vecinos a la vez. Todos conservan sus turnos aunque estén fuera de vista.
 
 ### La guardia nocturna
 

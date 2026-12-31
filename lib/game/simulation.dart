@@ -14,6 +14,7 @@ part 'recipes.dart';
 part 'discoveries.dart';
 part 'settlement.dart';
 part 'city.dart';
+part 'districts.dart';
 part 'guard.dart';
 part 'guard_combat.dart';
 part 'bond.dart';

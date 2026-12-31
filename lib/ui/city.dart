@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:last_altar/game/simulation.dart';
 
 import 'bronze.dart';
+import 'districts.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 import 'venue.dart';
@@ -9,18 +10,37 @@ import 'venue.dart';
 /// Growth and recovery are part of the shelter. The parent keeps its selected
 /// resident, building and filters while the player compares investments.
 class CityPanel extends StatefulWidget {
-  const CityPanel({super.key, required this.sim, required this.close});
+  const CityPanel({
+    super.key,
+    required this.sim,
+    required this.close,
+    this.locate,
+    this.manage,
+    this.trade,
+    this.initialDistrict,
+  });
 
   final Simulation sim;
   final VoidCallback close;
+  final ValueChanged<Structure>? locate;
+  final void Function(Structure?, Settler?)? manage;
+  final VoidCallback? trade;
+  final District? initialDistrict;
 
   @override
   State<CityPanel> createState() => _CityPanelState();
 }
 
+enum _CityPage { goals, services, districts }
+
 class _CityPanelState extends State<CityPanel> {
   Simulation get sim => widget.sim;
-  late bool services = sim.nextCityRank == null || sim.cityRepairs.isNotEmpty;
+  late District? district = widget.initialDistrict;
+  late _CityPage page = district != null
+      ? _CityPage.districts
+      : sim.nextCityRank == null || sim.cityRepairs.isNotEmpty
+      ? _CityPage.services
+      : _CityPage.goals;
   int? selectedNeed;
   CityPolicy? draft;
   String? notice;
@@ -33,22 +53,38 @@ class _CityPanelState extends State<CityPanel> {
       children: [
         Row(
           children: [
-            Expanded(child: _banner()),
+            Expanded(flex: 5, child: _banner()),
             const SizedBox(width: 7),
             if (target != null)
-              HudAction(
-                'Metas',
-                Icons.auto_awesome,
-                () => setState(() => services = false),
-                selected: !services,
-                emphasis: !services,
+              Expanded(
+                flex: 3,
+                child: HudAction(
+                  'Metas',
+                  Icons.auto_awesome,
+                  () => setState(() => page = _CityPage.goals),
+                  selected: page == _CityPage.goals,
+                  emphasis: page == _CityPage.goals,
+                ),
               ),
-            HudAction.illustrated(
-              'Servicios',
-              Sigil(repairs.isEmpty ? 'temple' : 'tools', size: 25),
-              () => setState(() => services = true),
-              selected: services,
-              emphasis: services,
+            Expanded(
+              flex: 3,
+              child: HudAction.illustrated(
+                'Servicios',
+                Sigil(repairs.isEmpty ? 'temple' : 'tools', size: 25),
+                () => setState(() => page = _CityPage.services),
+                selected: page == _CityPage.services,
+                emphasis: page == _CityPage.services,
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: HudAction.illustrated(
+                'Barrios',
+                const Sigil('map', size: 25),
+                () => setState(() => page = _CityPage.districts),
+                selected: page == _CityPage.districts,
+                emphasis: page == _CityPage.districts,
+              ),
             ),
             const SizedBox(width: 7),
             HudAction(
@@ -61,7 +97,16 @@ class _CityPanelState extends State<CityPanel> {
         ),
         const Divider(height: 10, color: Color(0x596D819E)),
         Expanded(
-          child: services || target == null
+          child: page == _CityPage.districts
+              ? DistrictsPanel(
+                  sim: sim,
+                  selected: district,
+                  onSelect: (value) => setState(() => district = value),
+                  locate: widget.locate,
+                  manage: widget.manage,
+                  trade: widget.trade,
+                )
+              : page == _CityPage.services || target == null
               ? _services(repairs, target)
               : _goals(target),
         ),
@@ -310,7 +355,7 @@ class _CityPanelState extends State<CityPanel> {
       selectedNeed = null;
       draft = null;
       notice = advanced ? 'Nuevo rango · ${target.label}' : null;
-      services = advanced || sim.cityRepairs.isNotEmpty;
+      if (advanced || sim.cityRepairs.isNotEmpty) page = _CityPage.services;
     });
   }
 

@@ -13,10 +13,10 @@ Simulation restored(Simulation s) =>
 
 void main() {
   test(
-    'las revisiones conservan el área inicial y los guardados anteriores',
+    'las revisiones 1 a 4 conservan el área inicial y los guardados anteriores',
     () {
       final previous = World(34, revision: 1);
-      final updated = World(34);
+      final updated = World(34, revision: 4);
       for (int i = -14; i <= 14; i++) {
         for (int j = -14; j <= 14; j++) {
           expect(updated.tile(i, j), previous.tile(i, j));
@@ -35,6 +35,123 @@ void main() {
       expect(() => Simulation.fromJson(data), throwsFormatException);
     },
   );
+
+  test(
+    'La primera expedición sale de la vista inicial sin perder el acceso',
+    () {
+      for (final seed in [0, 1, 34, 37, 144, 405, 417, 240425, 0x7fffffff]) {
+        final w = World(seed);
+        final s = campaign(seed);
+        expect(w.firstEntrances, unorderedEquals([(13, -2), (-14, 3)]));
+        expect(w.tile(13, -2).feature, 'dungeon');
+        expect(w.tile(-14, 3).feature, 'rift');
+        for (final point in w.firstEntrances) {
+          expect(s.revealed(point.$1, point.$2), isFalse);
+          final path = findPath(
+            (1, 1),
+            point,
+            (p) =>
+                p == (0, 0) ||
+                const {'rock', 'water'}.contains(w.tile(p.$1, p.$2).land),
+          );
+          expect(path.last, point);
+          expect(path.length, lessThanOrEqualTo(18));
+        }
+        final spots = <String>[];
+        final trees = <Cell>[];
+        for (var x = -10; x <= 12; x++) {
+          for (var y = -10; y <= 12; y++) {
+            if (!s.revealed(x, y)) continue;
+            final f = w.tile(x, y).feature;
+            if (const {
+              'shrine',
+              'village',
+              'chest',
+              'dungeon',
+              'rift',
+            }.contains(f)) {
+              spots.add(f);
+            }
+            if (x.abs() < 8 && y.abs() < 8 && f == 'wood') trees.add((x, y));
+          }
+        }
+        expect(spots, unorderedEquals(['shrine', 'village', 'chest']));
+        expect(trees, unorderedEquals([(-4, -1), (-3, -3), (1, 4), (-6, 4)]));
+        expect(s.canVisit('shrine'), isTrue);
+        expect(s.canVisit('village'), isTrue);
+        for (final (x, y) in [(-5, 0), (4, 4), (-2, 2), (2, -2)]) {
+          expect(w.tile(x, y).feature, isEmpty);
+        }
+      }
+    },
+  );
+
+  test('Cargar o repetir un mundo conserva las entradas de su revisión', () {
+    for (int revision = 1; revision <= World.latest; revision++) {
+      final loaded = Simulation.fromJson(
+        campaign().toJson()..['worldRevision'] = revision,
+      );
+      for (final s in [loaded, restored(loaded), loaded.chronicle.restart()]) {
+        expect(s.toJson()['worldRevision'], revision);
+        if (revision < 5) {
+          expect(s.feature(6, -5), 'dungeon');
+          expect(s.feature(-8, 5), 'rift');
+          expect(World(s.seed, revision: revision).firstEntrances, isEmpty);
+        } else {
+          expect(s.feature(6, -5), isEmpty);
+          expect(s.feature(-8, 5), isEmpty);
+          expect(s.feature(13, -2), 'dungeon');
+          expect(s.feature(-14, 3), 'rift');
+        }
+      }
+    }
+  });
+
+  test('Los accesos y hallazgos mantienen su distancia entre regiones', () {
+    const landmarks = {'village', 'shrine', 'dungeon', 'rift', 'chest'};
+    const doors = {'dungeon', 'rift'};
+    for (final seed in [0, 37, 417, 240425]) {
+      Map<Cell, String> places({required bool reverse}) {
+        final w = World(seed);
+        final found = <Cell, String>{};
+        for (var i = -64; i < 64; i++) {
+          for (var j = -64; j < 64; j++) {
+            final (x, y) = reverse ? (-1 - j, -1 - i) : (i, j);
+            final kind = w.tile(x, y).feature;
+            if (landmarks.contains(kind)) found[(x, y)] = kind;
+          }
+        }
+        return found;
+      }
+
+      final found = places(reverse: false);
+      expect(places(reverse: true), found);
+      final entries = found.keys
+          .where((p) => doors.contains(found[p]))
+          .toList();
+      expect(entries.length, greaterThan(2));
+      for (final p in found.keys) {
+        for (final q in found.keys) {
+          if (p == q) continue;
+          final distance = dist2(p.$1, p.$2, q.$1, q.$2);
+          if (doors.contains(found[p]) && doors.contains(found[q])) {
+            expect(
+              distance,
+              greaterThanOrEqualTo(14 * 14),
+              reason: '$seed · $p y $q',
+            );
+          }
+          if (p.$1.abs() > 14 || p.$2.abs() > 14) {
+            expect(
+              distance,
+              greaterThanOrEqualTo(5 * 5),
+              reason: '$seed · $p y $q',
+            );
+          }
+        }
+      }
+    }
+  });
 
   test('precarga frontal y diagonal con una caché acotada', () {
     final w = World(114);

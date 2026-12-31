@@ -1,27 +1,8 @@
 part of 'scene.dart';
 
-/// Scenery around the original temenos. These props never affect navigation or
-/// yields. Construction clears them and interactable objects take precedence.
-const _temenos = <(int, int), String>{
-  (-6, 1): 'portico',
-  (-5, 0): 'ruin',
-  (-4, 6): 'ruin',
-  (-3, 6): 'stela',
-  (-2, -6): 'stela',
-  (-2, -5): 'ruin',
-  (2, -6): 'portico',
-  (4, -6): 'ruin',
-  (1, 7): 'stela',
-  (0, 7): 'ruin',
-  (6, -1): 'ruin',
-  (6, 0): 'stela',
-  (-2, 2): 'brazier',
-  (2, -2): 'brazier',
-  (6, 6): 'portico',
-  (4, 4): 'ruin',
-};
-
-const _ornaments = {'portico', 'stela', 'ruin', 'brazier', 'brush', 'amphora'};
+// Ruins come from Simulation.feature so they can be targeted and cleared.
+// These small, non-interactive details never cover a harvest or a building.
+const _ornaments = {'brazier', 'brush', 'amphora'};
 
 // Crops in the two 1448 × 1086 source sheets. Foot is the number of pixels
 // below each prop's logical tile centre. The trunk, not the canopy, anchors a

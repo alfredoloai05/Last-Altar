@@ -29,6 +29,9 @@ class SettlementPanel extends StatefulWidget {
     this.initialResident,
     this.initialPost,
     this.initialGrowth = false,
+    this.initialDistrict,
+    this.locate,
+    this.trade,
   });
 
   final Simulation sim;
@@ -37,6 +40,9 @@ class SettlementPanel extends StatefulWidget {
   final Settler? initialResident;
   final Structure? initialPost;
   final bool initialGrowth;
+  final District? initialDistrict;
+  final ValueChanged<Structure>? locate;
+  final VoidCallback? trade;
 
   @override
   State<SettlementPanel> createState() => _SettlementState();
@@ -321,8 +327,27 @@ class _SettlementState extends State<SettlementPanel> {
     );
   }
 
+  void _manage(Structure? building, Settler? who) {
+    growth = false;
+    filter = _Roster.all;
+    if (building != null) {
+      _visitPost(building, who);
+    } else if (who != null) {
+      post = null;
+      pinned = who;
+      _select(who);
+    }
+  }
+
   Widget _subpanel() => growth
-      ? CityPanel(sim: sim, close: () => setState(() => growth = false))
+      ? CityPanel(
+          sim: sim,
+          close: () => setState(() => growth = false),
+          locate: widget.locate,
+          initialDistrict: widget.initialDistrict,
+          manage: _manage,
+          trade: widget.trade,
+        )
       : GuardOrders(
           sim: sim,
           initial: commander!,

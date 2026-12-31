@@ -11,6 +11,14 @@ const _labels = {
   'iron': 'Hierro',
 };
 const _yields = {'wood': 8, 'stone': 6, 'herb': 2, 'crystal': 1, 'iron': 3};
+// Salvage never rolls mining bonuses or XP. A cleared site stays empty
+// in the same regional ledger as a resolved roadside memorial.
+const salvageStone = {'ruin': 2, 'stela': 2, 'portico': 3};
+const _remains = <Cell, String>{
+  (-5, 0): 'ruin',
+  (4, 4): 'ruin',
+  (2, -6): 'stela',
+};
 const _renew = {
   'wood': 3,
   'stone': 5,
@@ -164,7 +172,14 @@ extension Exploration on Simulation {
     final tile = _world.tile(tx, ty);
     if (tile.feature.isNotEmpty) return tile.feature;
     if (legendAt(tx, ty) != null) return 'legend';
-    return _roadside(tx, ty, tile.land);
+    final wayside = _roadside(tx, ty, tile.land);
+    if (wayside.isNotEmpty) return wayside;
+    if (tx.abs() <= 14 && ty.abs() <= 14) return _remains[c] ?? '';
+    if (_worldRevision >= 5 && tile.land == 'marble') {
+      final roll = hashCell(tx, ty, seed + 1709);
+      if (roll % 67 == 0) return roll.isEven ? 'ruin' : 'portico';
+    }
+    return '';
   }
 
   bool revealed(int tx, int ty) => inDungeon || _known.contains((tx, ty));
@@ -311,18 +326,22 @@ extension Exploration on Simulation {
             return;
           }
           final node = feature(c.$1, c.$2);
-          if (!inDungeon && _yields.containsKey(node)) {
+          final salvage = salvageStone[node];
+          if (!inDungeon && (_yields.containsKey(node) || salvage != null)) {
             // Keep the destination until the action resolves. A new movement
             // cancels the action without consuming the deposit.
             final base = switch (node) {
               'herb' => .40,
               'wood' => .78,
               'stone' => .90,
+              'ruin' || 'stela' || 'portico' => 1.25,
               _ => 1.08,
             };
             _harvest = math.max(.12, base / (1 + _mod('tools') * .35));
             shots.add(Shot.fromHero('hit', x, y, x, y, _harvest));
-            message = isQuarry(c.$1, c.$2)
+            message = salvage != null
+                ? 'Despejando ruinas · Piedra +$salvage'
+                : isQuarry(c.$1, c.$2)
                 ? 'Extrayendo el Ojo de Mármol'
                 : 'Recogiendo · ${_labels[node]}';
           } else {
@@ -417,6 +436,13 @@ extension Exploration on Simulation {
     }
     if (kind == 'dungeon' || kind == 'rift') {
       _enter(c, kind);
+      return;
+    }
+    final salvage = salvageStone[kind];
+    if (salvage != null) {
+      _used[c] = 0x7fffffff;
+      gain('stone', salvage);
+      message = 'Terreno despejado · Piedra +$salvage';
       return;
     }
     _used[c] = day + (_renew[kind] ?? 1);

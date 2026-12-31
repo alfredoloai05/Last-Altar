@@ -213,10 +213,14 @@ extension VowTracking on Simulation {
     // Use the same clue as the Legends panel. An unknown site only guides
     // the choice of frontier. Its cell and name stay out of the preview.
     Cell? bearing;
-    if (kind == 'ashIron' || kind == 'forge' || kind == 'quarry') {
+    if (kind == 'ashIron' ||
+        kind == 'forge' ||
+        kind == 'quarry' ||
+        kind == 'dungeon') {
       // Use the guaranteed destinations only to choose a direction. A closer
       // natural vein in explored Ceniza is just as good as a starter seam.
       final sites = switch (kind) {
+        'dungeon' => _world.firstEntrances,
         'quarry' => [if (_world.quarry case final p?) p],
         'forge' => [if (legendSite(v.id) case final p?) p],
         _ => _world.ashVeins,

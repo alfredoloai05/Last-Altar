@@ -27,6 +27,22 @@ void main() {
     await archive.open();
   }
 
+  test('Las ruinas despejadas solo desaparecen en su propia campaña', () async {
+    final s = campaign(417);
+    final stock = s.stock('stone');
+    s.target(-5, 0);
+    s.step(5);
+    expect(s.feature(-5, 0), isEmpty);
+    await archive.save(1, s);
+    await archive.save(2, campaign(417));
+    await reopen();
+    final a = await archive.load(1), b = await archive.load(2);
+    expect(a.stock('stone'), stock + 2);
+    expect(a.feature(-5, 0), isEmpty);
+    expect(b.stock('stone'), stock);
+    expect(b.feature(-5, 0), 'ruin');
+  });
+
   test(
     'Dos aldeas de la misma semilla conservan mejoras independientes',
     () async {
@@ -318,14 +334,14 @@ void main() {
     () async {
       final s = campaign(91)
         ..day = 12
-        ..x = 6
-        ..y = -5;
+        ..x = 13
+        ..y = -2;
       s.skipDay();
       s.phaseLeft = 40;
       s.altarHp = 350;
       s.shots.add(Shot('arrow', -1, 2, -2, 4, .37));
       s.units.add(Unit('ram', -6, -5, 80));
-      s.target(6, -5);
+      s.target(13, -2);
       s.step(.1);
       expect(s.inDungeon, isTrue);
       await archive.save(3, s);

@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flame/flame.dart' show Flame;
 import 'package:flame/game.dart' show FlameGame, Vector2;
 import 'package:flutter/widgets.dart' hide Simulation;
-import 'package:last_altar/game/navigation.dart' show dist2;
+import 'package:last_altar/game/navigation.dart' show Cell, dist2, nearestPath;
 import 'package:last_altar/game/simulation.dart';
 
 part 'pigments.dart';
@@ -80,6 +80,7 @@ class AltarScene extends FlameGame {
   final _guardPassages = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
   final _residentHits = <({Rect rect, Settler who})>[];
+  final _commutes = <Settler, _Commute>{};
   final _bossInk = Paint()
     ..filterQuality = FilterQuality.low
     ..isAntiAlias = false;
@@ -431,6 +432,9 @@ class AltarScene extends FlameGame {
           _liveTile(c, p, x, y, land, hash);
         }
         if (f.isNotEmpty) {
+          if (salvageStone.containsKey(f) &&
+              (preview != null || _occupied.contains((x, y))))
+            continue;
           final volcanic =
               f == 'rock' &&
               const [(0, -1), (0, 1), (-1, 0), (1, 0)].any(
@@ -442,18 +446,15 @@ class AltarScene extends FlameGame {
         } else if (!sim.inDungeon &&
             !_occupied.contains((x, y)) &&
             preview == null) {
-          final detail =
-              _temenos[(x, y)] ??
-              switch (land) {
-                'forest' when hash % 3 == 0 => 'brush',
-                'grass' when hash % 17 == 0 => 'brush',
-                'marble' || 'grass'
-                    when (x.abs() > 2 || y.abs() > 2) && hash % 37 == 0 =>
-                  'amphora',
-                'marble' when (x.abs() > 2 || y.abs() > 2) && hash % 13 == 0 =>
-                  'ruin',
-                _ => '',
-              };
+          final detail = switch ((x, y)) {
+            _ when _braziers.contains((x, y)) => 'brazier',
+            _ when x.abs() <= 7 && y.abs() <= 7 => '',
+            _ when land == 'forest' && hash % 6 == 0 => 'brush',
+            _ when land == 'grass' && hash % 29 == 0 => 'brush',
+            _ when (land == 'marble' || land == 'grass') && hash % 71 == 0 =>
+              'amphora',
+            _ => '',
+          };
           if (detail.isNotEmpty) _decoration(c, detail, p, x, y, hash % 4);
         }
       }

@@ -122,7 +122,7 @@ extension _FirstNightGuide on _GameHudState {
         }
         return _hint(
           art: _buildingThumb(plan, size: 30),
-          title: 'Abrir plano · ${_blueprints[plan]}',
+          title: 'Abrir plano · ${buildingNames[plan]}',
           detail: _quantities(sim.cost(plan)),
           action: () => _toolMode(plan, fromGuide: true),
         );

@@ -24,23 +24,6 @@ final _groups = [
   ),
 ];
 
-final _blueprints = <String, String>{
-  'altar': 'Último altar',
-  'archer': 'Arqueros',
-  'catapult': 'Catapulta',
-  'divine': 'Divina',
-  'void': 'Vacío',
-  'poison': 'Venenosa',
-  'wall': 'Muralla',
-  'gate': 'Puerta',
-  'spikes': 'Pinchos',
-  'bomb': 'Explosivos',
-  'frost': 'Escarcha',
-  'gas': 'Gas',
-  ...workplaces,
-  'house': villagePlans['house']!.title,
-};
-
 const _materials = <String, String>{
   'wood': 'Madera',
   'stone': 'Piedra',
@@ -112,7 +95,7 @@ extension _HudPanels on _GameHudState {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${_blueprints[moving.type]!} · Nv. ${moving.level}',
+                        '${buildingNames[moving.type]!} · Nv. ${moving.level}',
                         style: hudTitle(16),
                       ),
                       Text(
@@ -159,10 +142,15 @@ extension _HudPanels on _GameHudState {
       null when returnToHero => 'Primera defensa lista',
       null =>
         villagePlans[tool]?.benefit ??
-            '${_blueprints[tool]} · Disponible / coste',
+            '${buildingNames[tool]} · Disponible / coste',
+      _
+          when salvageStone.containsKey(
+            sim.feature(tile.dx.round(), tile.dy.round()),
+          ) =>
+        'Cubre las ruinas · Tócalas sin el plano para recuperar piedra',
       _ when guidePlacement =>
-        '${_blueprints[tool]} · Pulsa Colocar para confirmar',
-      _ => '${_blueprints[tool]} · Terreno válido',
+        '${buildingNames[tool]} · Pulsa Colocar para confirmar',
+      _ => '${buildingNames[tool]} · Terreno válido',
     };
     final close = HudAction(
       'Cerrar construcción',
@@ -203,7 +191,7 @@ extension _HudPanels on _GameHudState {
                     for (final t in types)
                       Expanded(
                         child: HudAction.illustrated(
-                          _blueprints[t]!,
+                          buildingNames[t]!,
                           _buildingThumb(t, size: 30),
                           () => _toolMode(t),
                           selected: t == _tool,
@@ -254,7 +242,7 @@ extension _HudPanels on _GameHudState {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              '${_blueprints[tool]} en posición',
+                              '${buildingNames[tool]} en posición',
                               style: hudLetter(14, hudGold, true),
                             ),
                           )
@@ -338,7 +326,7 @@ extension _HudPanels on _GameHudState {
 
   Widget _structure(Structure s) {
     final max = s.type == 'altar' ? 10 : 5;
-    final name = _blueprints[s.type]!;
+    final name = buildingNames[s.type]!;
     final upgradeDay = sim.upgradeDay(s);
     final fusionDay = s.tower ? sim.fusionDay(s) : 0;
     final canUpgrade = s.level < max && sim.day >= upgradeDay;
@@ -641,8 +629,8 @@ extension _HudPanels on _GameHudState {
       );
     }
     final result = plan.blessing.isEmpty
-        ? 'Subirás ${_blueprints[base.type]} al nivel ${base.level + 1}.'
-        : 'Descubrirás una fusión especial para ${_blueprints[base.type]}.';
+        ? 'Subirás ${buildingNames[base.type]} al nivel ${base.level + 1}.'
+        : 'Descubrirás una fusión especial para ${buildingNames[base.type]}.';
     return Column(
       children: [
         for (final tower in plan.consume)
@@ -652,7 +640,7 @@ extension _HudPanels on _GameHudState {
               _buildingThumb(tower.type, level: tower.level, size: 40),
               const SizedBox(width: 8),
               Text(
-                '${_blueprints[tower.type]} · Nv. ${tower.level} · (${tower.x}, ${tower.y})',
+                '${buildingNames[tower.type]} · Nv. ${tower.level} · (${tower.x}, ${tower.y})',
                 style: hudLetter(15, hudGold, true),
               ),
             ],

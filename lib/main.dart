@@ -204,6 +204,8 @@ class _RealmState extends State<Realm>
         _exit();
       case 'memory':
         _show('chronicles');
+      case 'map' when selectedPost != null:
+        _show('city', post: selectedPost);
       case 'chronicles':
         _show('stats');
       default:
@@ -514,6 +516,7 @@ class _RealmState extends State<Realm>
               pets: page == 'pets',
               discoveries: page == 'discovery' || page == 'hephaestus',
               initialLegend: page == 'hephaestus' ? page : null,
+              initialBuilding: page == 'map' ? selectedPost : null,
               open: _show,
               close: _back,
             ),
@@ -522,7 +525,12 @@ class _RealmState extends State<Realm>
               close: _back,
               initialGrowth: page == 'city',
               initialResident: selectedResident,
-              initialPost: selectedPost,
+              initialPost: page == 'settlement' ? selectedPost : null,
+              initialDistrict: page == 'city' && selectedPost != null
+                  ? District.of(selectedPost!)
+                  : null,
+              locate: (building) => _show('map', post: building),
+              trade: () => _show('trade'),
               buildHouse: () {
                 houseRequest++;
                 _show('play');

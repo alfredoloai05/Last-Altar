@@ -186,7 +186,7 @@ void main() {
       final chart = _Chart();
       await tester.runAsync(chart.scene.loadScenery);
       final s = chart.sim;
-      s.target(6, -5);
+      s.target(13, -2);
       s.step(6);
       expect(s.inDungeon, isTrue);
       s.units.clear();

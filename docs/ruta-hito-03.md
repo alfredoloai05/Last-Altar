@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 7 de 13 · Hasta el paso 19 de 39 en revisión**
+**Ruta de hito/03 · Etapa 7 de 13 · Hasta el paso 20 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -16,7 +16,7 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 
 ## Para revisar · De la cantera al reino
 
-Los pasos 6 a 19 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
+Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
 
 | Paso | Dónde probarlo | Qué comprobar |
 |---|---|---|
@@ -29,9 +29,11 @@ Los pasos 6 a 19 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 17 · 06.2 | Cuartel → Órdenes de escuadra | En Formación, asigna una de tres escuadras y elige arqueros, infantería o guardianes. Haz que patrullen una puerta, da la orden de replegarse al altar en pleno asedio y revisa el recorrido en el mapa. Si la puerta cae, la patrulla regresa al cuartel. |
 | 18 · 06.3 | Atender → Formación y Diario → Crónicas | Tras la primera caída, deja al soldado en reposo o gasta dos hierbas. Prueba el regreso voluntario y cancela la confirmación. Al aceptar, comprueba que persiste el riesgo al guardar. Solo una nueva caída antes de sanar causa la baja. Revisa el parte al alba y las plazas disponibles. |
 | 19 · 07.1 | Altar o Refugio → Progreso | Con dos vecinos alojados y alimentados, un oficio productivo, una defensa y un objetivo cumplido, elige Talleres o Baluartes. Compara las bonificaciones en la mina y la puerta. Pierde una casa y revisa Servicios antes y después de reconstruirla. El rango y las mejoras se conservan. |
-| 20 · 07.2 (parcial) | Construir → Muros | Une tres tramos en L. Comprueba las cuatro orientaciones, añade un ramal en T y otro para cerrar una cruz. Prueba a mover, cancelar, desmontar y reconstruir un tramo junto a una puerta. Repite con piedra y mármol. |
+| 20 · 07.2 | Construir → Muros | Une tres tramos en L. Comprueba las cuatro orientaciones, añade un ramal en T y otro para cerrar una cruz. Prueba a mover, cancelar, desmontar y reconstruir un tramo junto a una puerta. Repite con piedra y mármol. |
+| 20 · 07.2 | Mundo → Mapa | Inicia una campaña y comprueba que no haya criptas ni portales en la zona revelada. Toca escombros para recuperar piedra, construye en su lugar y vuelve a cargar. Fija Hasta el fondo y sigue la pista hasta descubrir un acceso. Las partidas anteriores conservan sus entradas. |
+| 20 · 07.2 | Altar → Progreso → Barrios | Observa los trayectos diurnos entre casas y puestos. Revisa los cinco barrios, ubica una mina dañada en el mapa, vuelve y gestiona su turno. Comprueba que el reloj se mantiene en pausa. |
 
-El paso **07.2 · Construir barrios** comienza con las uniones de murallas. Faltan los distritos, sus rutinas y la vista de conjunto. Las nuevas apariencias se elegirán por separado. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
+El siguiente paso es **07.3 · Elegir el destino**. Antes de incorporar nuevas apariencias compararemos tres propuestas con el mismo encuadre. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -155,7 +157,7 @@ Que defender un flanco tenga un coste que se vea en la economía de la aldea.
 Que una captura de la noche cien cuente cómo construiste tu ciudad.
 
 - [ ] **07.1 · Crecer por logros.** Relacionar cada salto con población alojada, producción, seguridad, hitos y decisiones. Mostrar qué falta para crecer y qué cambia al lograrlo.
-- [ ] **07.2 · Construir barrios.** Formar esquinas, uniones en T y cruces al conectar las murallas, también en la vista previa. Conservar las puertas y actualizar la forma al mover o perder tramos. Ordenar viviendas, talleres, huertos, comercio, murallas y cuarteles por distritos. Introducir calles vivas, rutinas y vistas de conjunto para localizar problemas sin abrir cada casa.
+- [ ] **07.2 · Construir barrios.** Formar esquinas, uniones en T y cruces al conectar las murallas, también en la vista previa. Conservar las puertas y actualizar la forma al mover o perder tramos. Ordenar viviendas, talleres, huertos, comercio, murallas y cuarteles por distritos. Despejar el entorno del altar, separar los accesos de exploración y permitir recuperar piedra de las ruinas. Mostrar los recorridos diurnos y localizar problemas sin abrir cada casa.
 - [ ] **07.3 · Elegir el destino.** Probar la transición de madera a mármol, luego la ruta divina o corrupta. Añadir monumentos, celebraciones y reconstrucción. Registrar vistas de la ciudad en sus grandes hitos.
 
 **Prueba de aceptación** · Compara dos partidas con el mismo número de noches y decisiones distintas. Deben diferir tanto la silueta como los servicios. Una ciudad dañada puede recuperarse mientras sobreviva el altar.
@@ -292,8 +294,8 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Catorce objetivos opcionales en mundos nuevos y siete leyendas | Más encargos por bioma y efectos en la ciudad | [Objetivos](../lib/game/omens.dart) · [Mundo](../lib/game/world.dart) · [Diario](../lib/ui/journal.dart) |
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
-| 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes, comercios y barrios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
-| Siete rangos, metas, recuperación de servicios y mejoras acumulables | Barrios, evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) |
+| 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes y ampliación de comercios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
+| Siete rangos, cinco barrios, avisos de servicios y mejoras acumulables | Evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

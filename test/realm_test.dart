@@ -50,6 +50,71 @@ class _Memory extends Fake implements Archive {
 }
 
 void main() {
+  testWidgets('Despejar ruinas desde el mundo y ubicar la mina desde Barrios', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(852, 393);
+    t.view.padding = const FakeViewPadding(left: 50, right: 50, bottom: 19);
+    addTearDown(t.view.reset);
+    final archive = _Memory();
+    final s = Simulation(seed: 417, difficulty: 'Héroe')
+      ..extra['journalDay'] = 1
+      ..setOutingHidden(true);
+    s.resources.addAll({'wood': 50, 'stone': 50, 'iron': 10});
+    expect(s.build('mine', -3, 0), isTrue);
+    s.dismissNotice();
+    await archive.save(1, s);
+    await t.pumpWidget(
+      MaterialApp(home: Scaffold(body: Realm(archive, audio: false))),
+    );
+    await t.tap(find.text('Continuar'));
+    await pumpUntil(
+      t,
+      find.byWidgetPredicate((w) => w is GameHud && w.scene.isLoaded),
+    );
+    final hud = t.widget<GameHud>(find.byType(GameHud));
+    final game = hud.sim;
+    await t.tapAt(hud.scene.worldToScreen(Offset.zero));
+    await t.pump();
+    await t.tap(find.text('Progreso'));
+    await t.pump();
+    await t.tap(find.text('Barrios'));
+    await t.pump();
+    await t.tap(find.text('Talleres'));
+    await t.pump();
+    expect(find.text('Mina · Nv. 1'), findsOneWidget);
+    final time = game.elapsed;
+    await t.tap(find.text('Ubicar'));
+    await t.pump();
+    expect(find.text('Mina  ·  -3, 0'), findsOneWidget);
+    expect(find.textContaining('Nivel 1 · Vida'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.byTooltip('Cerrar'));
+    await t.pump();
+    expect(find.text('Mina · Nv. 1'), findsOneWidget);
+    expect(game.elapsed, time);
+    await t.tap(find.text('Ubicar'));
+    await t.pump();
+    final map = find.byKey(const ValueKey('world-map'));
+    await t.tapAt(t.getCenter(map) + const Offset(-52, 0));
+    await t.pump();
+    await t.tap(find.text('Despejar · +2 piedra'));
+    await t.pump();
+    expect(map, findsNothing);
+    expect(find.byType(CityPanel), findsNothing);
+    expect(game.moving, isTrue);
+    // Tap the sprite directly to confirm it resolves to the same tile.
+    final stone = game.stock('stone');
+    await t.tapAt(
+      hud.scene.worldToScreen(const Offset(-5, 0)).translate(0, -9),
+    );
+    game.step(5);
+    expect(game.stock('stone'), stone + 2);
+    expect(game.feature(-5, 0), isEmpty);
+    await t.pumpWidget(const SizedBox.shrink());
+    expect(t.takeException(), isNull);
+  });
   testWidgets(
     'El altar abre el progreso directamente y congela la simulación',
     (t) async {

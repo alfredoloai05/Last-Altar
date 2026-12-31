@@ -5,6 +5,68 @@ import 'package:last_altar/ui/companion_care.dart';
 import 'package:last_altar/ui/explore.dart';
 
 void main() {
+  testWidgets(
+    'El mapa permite despejar una ruina sin cobrar al seleccionarla',
+    (t) async {
+      t.view.physicalSize = const Size(568, 320);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final sim = Simulation(seed: 417, difficulty: 'Héroe');
+      final stone = sim.stock('stone');
+      var closed = false;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExplorePanel(
+              sim: sim,
+              pets: false,
+              close: () => closed = true,
+            ),
+          ),
+        ),
+      );
+      final center = t.getCenter(find.byKey(const ValueKey('world-map')));
+      await t.tapAt(center + const Offset(-90, -15));
+      await t.pump();
+      expect(find.text('Escombros  ·  -5, 0'), findsOneWidget);
+      expect(sim.moving, isFalse);
+      await t.tap(find.text('Despejar · +2 piedra'));
+      await t.pump();
+      expect(closed, isTrue);
+      expect(sim.stock('stone'), stone);
+      sim.step(5);
+      expect(sim.stock('stone'), stone + 2);
+      expect(sim.feature(-5, 0), isEmpty);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Ubicar una puerta conserva la opción de caminar hasta ella', (
+    t,
+  ) async {
+    final sim = Simulation(seed: 417, difficulty: 'Héroe');
+    final gate = Structure('gate', -3, 0, 150);
+    sim.structures.add(gate);
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ExplorePanel(
+            sim: sim,
+            pets: false,
+            initialBuilding: gate,
+            close: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Puerta  ·  -3, 0'), findsOneWidget);
+    expect(sim.moving, isFalse);
+    await t.tap(find.text('Ir hasta aquí'));
+    sim.step(4);
+    expect((sim.x.round(), sim.y.round()), (-3, 0));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('El panel vacío dirige al santuario ya explorado', (t) async {
     final sim = Simulation(seed: 405, difficulty: 'Héroe');
     t.view.devicePixelRatio = 1;

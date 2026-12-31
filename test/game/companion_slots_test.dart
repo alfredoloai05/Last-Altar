@@ -113,7 +113,7 @@ void main() {
       lion.active = true;
       lion.order = 'Atacar';
       if (underground) {
-        s.target(6, -5);
+        s.target(13, -2);
         for (int i = 0; i < 80 && !s.inDungeon; i++) {
           s.step(.25);
         }

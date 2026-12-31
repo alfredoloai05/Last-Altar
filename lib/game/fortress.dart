@@ -1,5 +1,22 @@
 part of 'simulation.dart';
 
+final buildingNames = Map<String, String>.unmodifiable({
+  'altar': 'Último altar',
+  'archer': 'Arqueros',
+  'catapult': 'Catapulta',
+  'divine': 'Divina',
+  'void': 'Vacío',
+  'poison': 'Venenosa',
+  'wall': 'Muralla',
+  'gate': 'Puerta',
+  'spikes': 'Pinchos',
+  'bomb': 'Explosivos',
+  'frost': 'Escarcha',
+  'gas': 'Gas',
+  ...workplaces,
+  'house': villagePlans['house']!.title,
+});
+
 const _materials = <String, Map<String, int>>{
   'archer': {'wood': 24, 'stone': 9},
   'catapult': {'wood': 28, 'stone': 22, 'iron': 6},
@@ -104,9 +121,16 @@ extension Fortress on Simulation {
         !_blocked(cell) &&
         !_occupiedByGuard(cell) &&
         !_buildings.containsKey(cell) &&
-        feature(tx, ty).isEmpty &&
+        _buildableGround(tx, ty) &&
         !portals.contains(cell) &&
         (x.round(), y.round()) != cell;
+  }
+
+  // Salvage is optional. A building covers rubble just as it did when the
+  // rubble was scenery. Moving a free blueprint cannot harvest the map.
+  bool _buildableGround(int tx, int ty) {
+    final kind = feature(tx, ty);
+    return kind.isEmpty || salvageStone.containsKey(kind);
   }
 
   bool canRelocate(Structure s, int tx, int ty) =>

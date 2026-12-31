@@ -7,7 +7,7 @@ import 'package:last_altar/game/navigation.dart' show Cell, findPath;
 import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/game/world.dart' show hashCell;
 import 'package:last_altar/render/scene.dart'
-    show guardMarkers, petPortrait, paintWaysidePin;
+    show fortressPins, guardMarkers, petPortrait, paintWaysidePin;
 
 import 'companion_care.dart';
 import 'forge_progress.dart';
@@ -28,6 +28,7 @@ class ExplorePanel extends StatefulWidget {
     this.discoveries = false,
     this.survey = false,
     this.initialLegend,
+    this.initialBuilding,
     this.open,
     required this.close,
   });
@@ -35,6 +36,7 @@ class ExplorePanel extends StatefulWidget {
   final Simulation sim;
   final bool pets, discoveries, survey;
   final String? initialLegend;
+  final Structure? initialBuilding;
   final ValueChanged<String>? open;
   final VoidCallback close;
   @override
@@ -45,6 +47,16 @@ class _ExplorePanelState extends State<ExplorePanel> {
   late bool pets = widget.pets;
   late bool discoveries = widget.discoveries && !widget.sim.inDungeon;
   late String? selectedLegend = widget.initialLegend;
+
+  // Closing a lookup takes the player back to the district. An explicit
+  // travel or combat order must resume the world instead of pausing it there.
+  void _resumeWorld() {
+    if (widget.initialBuilding != null && widget.open != null) {
+      widget.open!('play');
+    } else {
+      widget.close();
+    }
+  }
 
   void _openGoalPanel(String route) {
     // The app may already be on the 'pets' page with the map tab selected.
@@ -139,21 +151,22 @@ class _ExplorePanelState extends State<ExplorePanel> {
                 const Divider(height: 11, color: Color(0x596D819E)),
                 Expanded(
                   child: pets
-                      ? _Companions(widget.sim, widget.close)
+                      ? _Companions(widget.sim, _resumeWorld)
                       : discoveries
                       ? _Legends(
                           widget.sim,
                           selectedLegend,
-                          widget.close,
+                          _resumeWorld,
                           () => setState(() {}),
                           widget.open,
                         )
                       : _WorldMap(
                           widget.sim,
-                          widget.close,
+                          _resumeWorld,
                           showLegends,
                           widget.open == null ? null : _openGoalPanel,
                           widget.survey,
+                          widget.initialBuilding,
                         ),
                 ),
               ],
@@ -189,6 +202,9 @@ const _pins = {
     Color(0xFF80EAAB),
   ),
   'stone': ('Piedra', 0, Rect.fromLTRB(0, 384, 352, 676), Color(0xFFC9D0D8)),
+  'ruin': ('Escombros', 1, Rect.fromLTRB(751, 98, 1070, 347), hudCream),
+  'stela': ('Columna rota', 1, Rect.fromLTRB(439, 0, 653, 359), hudCream),
+  'portico': ('Pórtico en ruinas', 1, Rect.fromLTRB(27, 0, 337, 351), hudCream),
   'iron': ('Hierro', 0, Rect.fromLTRB(373, 399, 721, 674), Color(0xFFF4AC8A)),
   'crystal': ('Cristal', 0, Rect.fromLTRB(743, 379, 1073, 675), hudCyan),
   'chest': ('Cofre', 1, Rect.fromLTRB(0, 402, 358, 693), hudGold),
@@ -217,6 +233,9 @@ const _outdoors = [
 ];
 const _indoors = ['chest', 'rift', 'exit'];
 
+typedef _StructurePins = Map<(String, int), CustomPainter>;
+typedef _AtlasArt = (List<ui.Image>, _StructurePins);
+
 class _WorldMap extends StatefulWidget {
   const _WorldMap(
     this.sim,
@@ -224,7 +243,9 @@ class _WorldMap extends StatefulWidget {
     this.showLegend,
     this.open,
     this.survey,
+    this.initialBuilding,
   );
+  final Structure? initialBuilding;
   final bool survey;
   final ValueChanged<String>? open;
   final ValueChanged<String> showLegend;
@@ -242,11 +263,10 @@ class _WorldMapState extends State<_WorldMap> {
   double firstZoom = 15;
   Offset? pin;
   List<Cell> route = const [];
-  late final sheets = Flame.images.loadAll([
-    'wilds.webp',
-    'relics.webp',
-    'altars.webp',
-  ]);
+  late final sheets = (
+    Flame.images.loadAll(['wilds.webp', 'relics.webp', 'altars.webp']),
+    fortressPins(sim),
+  ).wait;
   late final buildings = <(int, int), Structure>{
     if (!sim.inDungeon)
       for (final s in sim.structures)
@@ -260,6 +280,15 @@ class _WorldMapState extends State<_WorldMap> {
   @override
   void initState() {
     super.initState();
+    final focus = widget.initialBuilding;
+    if (focus != null &&
+        buildings[(focus.x, focus.y)] == focus &&
+        sim.revealed(focus.x, focus.y)) {
+      // Looking up a post neither changes the tracked vow nor moves the hero.
+      pin = center = Offset(focus.x.toDouble(), focus.y.toDouble());
+      zoom = 26;
+      return;
+    }
     if (widget.survey && !sim.inDungeon && sim.marbleVeins.isNotEmpty) {
       center = Offset.zero;
       zoom = 7;
@@ -319,7 +348,7 @@ class _WorldMapState extends State<_WorldMap> {
   void _zoom(double scale) => setState(() => zoom = scale.clamp(6, 42));
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<ui.Image>>(
+  Widget build(BuildContext context) => FutureBuilder<_AtlasArt>(
     future: sheets,
     builder: (_, data) => LayoutBuilder(
       builder: (context, box) {
@@ -339,7 +368,7 @@ class _WorldMapState extends State<_WorldMap> {
         );
         return Row(
           children: [
-            Expanded(child: _map(data.data)),
+            Expanded(child: _map(data.data?.$1, data.data?.$2)),
             SizedBox(width: wide ? 14 : 8),
             SizedBox(
               width: wide ? 232 : 193,
@@ -378,7 +407,9 @@ class _WorldMapState extends State<_WorldMap> {
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Expanded(child: _legend(data.data, compact)),
+                  Expanded(
+                    child: _legend(data.data?.$1, data.data?.$2, compact),
+                  ),
                   if (!sim.inDungeon && !compact)
                     SizedBox(width: double.infinity, child: altar),
                 ],
@@ -390,7 +421,7 @@ class _WorldMapState extends State<_WorldMap> {
     ),
   );
 
-  Widget _map(List<ui.Image>? art) => LayoutBuilder(
+  Widget _map(List<ui.Image>? art, _StructurePins? pins) => LayoutBuilder(
     builder: (context, c) {
       final origin = c.biggest.center(Offset.zero);
       return ClipRect(
@@ -411,7 +442,16 @@ class _WorldMapState extends State<_WorldMap> {
           child: RepaintBoundary(
             child: CustomPaint(
               size: c.biggest,
-              painter: _AtlasMap(sim, center, zoom, pin, route, buildings, art),
+              painter: _AtlasMap(
+                sim,
+                center,
+                zoom,
+                pin,
+                route,
+                buildings,
+                art,
+                pins,
+              ),
             ),
           ),
         ),
@@ -558,7 +598,7 @@ class _WorldMapState extends State<_WorldMap> {
     ),
   );
 
-  Widget _legend(List<ui.Image>? art, bool compact) {
+  Widget _legend(List<ui.Image>? art, _StructurePins? pins, bool compact) {
     final goal = sim.pinnedVow;
     final selected = pin;
     final x = selected?.dx.round() ?? sim.x.round();
@@ -575,9 +615,15 @@ class _WorldMapState extends State<_WorldMap> {
     final far = distance > 80;
     final biome = _terrain[land]?.$1 ?? 'Terreno';
     final site = tag == 'legend' ? sim.legendAt(x, y) : null;
-    final label = sim.isQuarry(x, y)
+    final label = structure != null
+        ? buildingNames[structure.type] ?? 'Estructura'
+        : sim.isQuarry(x, y)
         ? 'Cantera de Mármol'
         : site?.title ?? _pins[tag]?.$1 ?? biome;
+    final portrait = structure == null
+        ? null
+        : pins?[(structure.type, structure.level)];
+    final salvage = salvageStone[tag];
     final survey =
         !sim.inDungeon && widget.survey && sim.marbleVeins.isNotEmpty;
     final locations = sim.inDungeon ? _indoors : _outdoors;
@@ -609,7 +655,13 @@ class _WorldMapState extends State<_WorldMap> {
                   children: [
                     Row(
                       children: [
-                        if (_pins.containsKey(tag)) ...[
+                        if (portrait != null) ...[
+                          CustomPaint(
+                            painter: portrait,
+                            size: const Size.square(34),
+                          ),
+                          const SizedBox(width: 6),
+                        ] else if (_pins.containsKey(tag)) ...[
                           icon(tag, 34),
                           const SizedBox(width: 6),
                         ],
@@ -658,6 +710,11 @@ class _WorldMapState extends State<_WorldMap> {
                         'Desliza el mapa y elige una casilla explorada.',
                         style: hudLetter(12, hudMuted),
                       )
+                    else if (structure != null && tag == 'building' && blocked)
+                      Text(
+                        'Nivel ${structure.level} · Vida ${structure.hp.ceil()}/${structure.maxHp.ceil()}',
+                        style: hudLetter(13, hudCream),
+                      )
                     else if (sim.marbleVeins.contains((x, y)) &&
                         route.isEmpty &&
                         distance > 1 &&
@@ -676,10 +733,17 @@ class _WorldMapState extends State<_WorldMap> {
                         style: hudLetter(13, hudRose),
                       )
                     else
-                      HudAction('Ir hasta aquí', Icons.near_me_outlined, () {
-                        sim.target(selected.dx, selected.dy);
-                        widget.close();
-                      }, emphasis: true),
+                      HudAction(
+                        salvage != null
+                            ? 'Despejar · +$salvage piedra'
+                            : 'Ir hasta aquí',
+                        Icons.near_me_outlined,
+                        () {
+                          sim.target(selected.dx, selected.dy);
+                          widget.close();
+                        },
+                        emphasis: true,
+                      ),
                   ],
                 ),
               ),
@@ -811,6 +875,7 @@ class _AtlasMap extends CustomPainter {
     this.route,
     this.buildings,
     this.art,
+    this.pins,
   );
   final Simulation sim;
   final Offset center;
@@ -818,6 +883,7 @@ class _AtlasMap extends CustomPainter {
   final Offset? selected;
   final List<Cell> route;
   final Map<(int, int), Structure> buildings;
+  final _StructurePins? pins;
   final List<ui.Image>? art;
   static const _ink = Color(0xff081427);
   static const _sides = [(0, -1), (1, 0), (0, 1), (-1, 0)];
@@ -829,7 +895,8 @@ class _AtlasMap extends CustomPainter {
       old.route != route ||
       old.selected != selected ||
       old.sim != sim ||
-      old.art != art;
+      old.art != art ||
+      old.pins != pins;
 
   @override
   void paint(Canvas c, Size size) {
@@ -842,6 +909,7 @@ class _AtlasMap extends CustomPainter {
     final sites = <(Offset, String, bool)>[];
     final marks = sim.inDungeon ? const <Cell>[] : sim.marbleVeins;
     final details = <(Offset, String)>[];
+    final structures = <(Offset, CustomPainter)>[];
     final edges = <(Offset, int)>[];
     final mapRect = Offset.zero & size;
     c.drawRect(
@@ -886,6 +954,13 @@ class _AtlasMap extends CustomPainter {
         if (land == 'water') water.add((x, y));
         if (land == 'road') roads.add((x, y));
         final b = buildings[(x, y)];
+        if (b != null && b.type != 'altar') {
+          final portrait = pins?[(b.type, b.level)];
+          if (portrait != null) {
+            structures.add((pos, portrait));
+            continue;
+          }
+        }
         final tag = b == null
             ? sim.feature(x, y)
             : b.type == 'altar'
@@ -1009,6 +1084,12 @@ class _AtlasMap extends CustomPainter {
       } else {
         _Landmark(art, kind).stamp(c, pos, zoom * 1.18, brush);
       }
+    }
+    for (final (pos, portrait) in structures) {
+      c.save();
+      c.translate(pos.dx - half, pos.dy - half);
+      portrait.paint(c, Size.square(zoom));
+      c.restore();
     }
     final hero = at(sim.x, sim.y);
     final target = selected == null ? null : at(selected!.dx, selected!.dy);

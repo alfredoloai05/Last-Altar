@@ -44,7 +44,7 @@ void main() {
   test('El afloramiento conserva caminos, lugares y mapas anteriores', () {
     for (final seed in [9, 34, 87, 144, 405]) {
       final original = World(seed, revision: 2);
-      final w = World(seed);
+      final w = World(seed, revision: 4);
       expect(original.ashVeins, isEmpty);
       expect(World(seed, revision: 1).ashVeins, isEmpty);
       expect(w.myths, original.myths);
