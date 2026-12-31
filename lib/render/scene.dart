@@ -17,6 +17,7 @@ part 'map_art.dart';
 part 'terrain.dart';
 part 'ruins.dart';
 part 'buildings.dart';
+part 'city_plan.dart';
 part 'wall_joints.dart';
 part 'hero.dart';
 part 'hero_pixels.dart';

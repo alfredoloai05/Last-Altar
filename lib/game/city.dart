@@ -107,6 +107,83 @@ class CityNeed {
   bool get met => current >= target;
 }
 
+/// A foundation plan keeps values, never references to live buildings.
+typedef CitySite = ({String type, int x, int y, int level});
+
+class CityMilestone {
+  const CityMilestone._({
+    required this.rank,
+    required this.policy,
+    required this.day,
+    required this.population,
+    required this.buildings,
+    required this.affinity,
+    required this.style,
+    required this.sites,
+  });
+
+  static const radius = 8;
+  static const _capacity = (2 * radius + 1) * (2 * radius + 1);
+  final CityRank rank;
+  final CityPolicy policy;
+  final int day, population, buildings, affinity, style;
+  // Only the plan is cropped. Population and building counts are citywide.
+  final List<CitySite> sites;
+
+  // A missing or damaged plan should never affect the charter or fabricate
+  // an earlier layout using this campaign's current buildings.
+  static CityMilestone? _read(CityRank rank, CityPolicy policy, Object? data) {
+    if (data case {
+      'day': int day,
+      'population': int population,
+      'buildings': int buildings,
+      'affinity': int affinity,
+      'style': int style,
+      'sites': List rows,
+    }) {
+      if (day < 1 ||
+          population < 0 ||
+          population > Settler.values.length ||
+          affinity.abs() > 100 ||
+          buildings < rows.length ||
+          rows.length > _capacity) {
+        return null;
+      }
+      final occupied = <Cell>{};
+      final sites = <CitySite>[];
+      for (final row in rows) {
+        if (row case [String type, int x, int y, int level]) {
+          if (x.abs() > radius ||
+              y.abs() > radius ||
+              !buildingNames.containsKey(type) ||
+              (type == 'altar') != (x == 0 && y == 0) ||
+              !occupied.add((x, y)) ||
+              level < 1 ||
+              level > (type == 'altar' ? 10 : 5)) {
+            return null;
+          }
+          sites.add((type: type, x: x, y: y, level: level));
+        } else {
+          return null;
+        }
+      }
+      if (occupied.contains((0, 0))) {
+        return CityMilestone._(
+          rank: rank,
+          policy: policy,
+          day: day,
+          population: population,
+          buildings: buildings,
+          affinity: affinity,
+          style: style,
+          sites: List.unmodifiable(sites),
+        );
+      }
+    }
+    return null;
+  }
+}
+
 extension CityGrowth on Simulation {
   // A single, ordered receipt per promotion. Bonuses derive from the same
   // receipts on every load, so reopening a slot cannot reapply a reward.
@@ -131,6 +208,56 @@ extension CityGrowth on Simulation {
   }
 
   int get citySince => extra['citySince'] as int? ?? 1;
+
+  /// Only actual snapshots, oldest first. Earlier saves may have choices
+  /// without any plan. The ordered charter remains the sole rank authority.
+  List<CityMilestone> get cityMilestones {
+    final views = extra['cityViews'];
+    if (views is! Map) return const [];
+    final result = <CityMilestone>[];
+    for (final (index, policy) in cityChoices.indexed) {
+      final rank = CityRank.values[index + 1];
+      final view = CityMilestone._read(rank, policy, views[rank.name]);
+      if (view != null && view.day <= day) result.add(view);
+    }
+    return List.unmodifiable(result);
+  }
+
+  void _recordCityView(CityRank rank) {
+    final nearby = <Cell, Structure>{};
+    int count = 0;
+    for (final b in structures) {
+      if (b.hp <= 0) continue;
+      count++;
+      if (b.x.abs() <= CityMilestone.radius &&
+          b.y.abs() <= CityMilestone.radius) {
+        nearby[(b.x, b.y)] = b;
+      }
+    }
+    // Isometric depth first, independent of construction or chunk load order.
+    final ordered = nearby.values.toList()
+      ..sort((a, b) {
+        final depth = (a.x + a.y).compareTo(b.x + b.y);
+        return depth != 0 ? depth : a.x.compareTo(b.x);
+      });
+    final old = extra['cityViews'];
+    extra['cityViews'] = {
+      if (old is Map)
+        for (final prior in CityRank.values.skip(1).take(rank.index - 1))
+          if (old.containsKey(prior.name)) prior.name: old[prior.name],
+      rank.name: {
+        'day': day,
+        'population': residents.length,
+        'buildings': count,
+        'affinity': affinity,
+        'style': extra['style'] ?? 0,
+        'sites': [
+          for (final b in ordered) [b.type, b.x, b.y, b.level],
+        ],
+      },
+    };
+  }
+
   // Damage and production use this path during simulation, without building
   // the menu list on every strike. Even edited data is capped at six ranks.
   int _policyCount(CityPolicy policy) {
@@ -323,6 +450,7 @@ extension CityGrowth on Simulation {
       choice.name,
     ];
     extra['citySince'] = day;
+    _recordCityView(target);
     recordMilestone(
       'El refugio alcanzó el rango de ${target.label} · ${choice.label}.',
     );

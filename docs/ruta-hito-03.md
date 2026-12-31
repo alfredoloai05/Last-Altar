@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 7 de 13 · Hasta el paso 20 de 39 en revisión**
+**Ruta de hito/03 · Etapa 7 de 13 · Paso 21 de 39 en curso**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -16,7 +16,7 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 
 ## Para revisar · De la cantera al reino
 
-Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
+Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional. En el paso 21 ya se puede recorrer el historial de ascensos.
 
 | Paso | Dónde probarlo | Qué comprobar |
 |---|---|---|
@@ -32,8 +32,9 @@ Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 20 · 07.2 | Construir → Muros | Une tres tramos en L. Comprueba las cuatro orientaciones, añade un ramal en T y otro para cerrar una cruz. Prueba a mover, cancelar, desmontar y reconstruir un tramo junto a una puerta. Repite con piedra y mármol. |
 | 20 · 07.2 | Mundo → Mapa | Inicia una campaña y comprueba que no haya criptas ni portales en la zona revelada. Toca escombros para recuperar piedra, construye en su lugar y vuelve a cargar. Fija Hasta el fondo y sigue la pista hasta descubrir un acceso. Las partidas anteriores conservan sus entradas. |
 | 20 · 07.2 | Altar → Progreso → Barrios | Observa los trayectos diurnos entre casas y puestos. Revisa los cinco barrios, ubica una mina dañada en el mapa, vuelve y gestiona su turno. Comprueba que el reloj se mantiene en pausa. |
+| 21 · 07.3 (en curso) | Altar → Progreso → Servicios → Ver recuerdos | Asciende a Aldea. Cambia una construcción y alcanza Fuerte. Compara los dos planos, amplíalos y vuelve a cargar. Comprueba que el primero conserva el trazado anterior y que consultar el historial no modifica la partida. |
 
-El siguiente paso es **07.3 · Elegir el destino**. Antes de incorporar nuevas apariencias compararemos tres propuestas con el mismo encuadre. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
+Para **07.3 · Elegir el destino**, la primera comparación de estilo incluye un campamento, su aldea y una mina. Las tres propuestas de prueba usan la misma cámara y distribución, al sol y durante la noche. A (Olivar) combina paja y enredaderas, B (Egeo) usa tejas y piedra clara y C (Eclipse) combina pizarra y bronce. Se mantiene el arte actual hasta elegir. Quedan las siguientes etapas de arquitectura, los monumentos, la celebración y la reconstrucción visual. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -295,7 +296,7 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
 | 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes y ampliación de comercios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
-| Siete rangos, cinco barrios, avisos de servicios y mejoras acumulables | Evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) |
+| Siete rangos, cinco barrios, planos de ascenso, avisos de servicios y mejoras acumulables | Evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) · [Recuerdos](../lib/ui/city_history.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

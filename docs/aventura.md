@@ -107,6 +107,14 @@ Estos son los valores iniciales de prueba. Las cifras indican totales de la camp
 | Santuario | 12 | 4 | 12 | 3 | 8 | 8 | 8 | 7 | 3 |
 | Reino | 16 | 5 | 16 | 4 | 10 | 10 | 12 | 10 | 5 |
 
+### Memoria del altar
+
+Después de tu primer ascenso registrado, abre **Progreso → Servicios → Ver recuerdos**. Usa las flechas para comparar los planos de Aldea, Fuerte y los rangos posteriores. Pellizca con dos dedos para ampliar. Puedes arrastrar la vista ampliada sin mover al héroe.
+
+Cada plano muestra las construcciones que estaban en pie alrededor del altar al confirmar ese ascenso. Conserva la posición y el nivel de las estructuras en un cuadrado de 17 × 17 casillas. Las cifras de habitantes y estructuras incluyen toda la población y los edificios más alejados. También verás el día, la afinidad y la mejora que elegiste para ese rango.
+
+El historial forma parte de esa campaña. Si retomas una partida anterior, verás los nuevos ascensos a partir del siguiente que consigas. Se conservan los rangos y beneficios anteriores. Volver a jugar la misma semilla empieza una historia nueva.
+
 ### Barrios y oficios
 
 Abre **Altar → Progreso → Barrios**. Cada construcción aparece de forma automática en Viviendas, Talleres, Cultivos, Comercio o Defensa. Puedes seguir construyendo donde prefieras. La lista da prioridad a los problemas de cada barrio.

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:last_altar/game/simulation.dart';
 
 import 'bronze.dart';
+import 'city_history.dart';
 import 'districts.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
@@ -44,9 +45,13 @@ class _CityPanelState extends State<CityPanel> {
   int? selectedNeed;
   CityPolicy? draft;
   String? notice;
+  List<CityMilestone>? memories;
 
   @override
   Widget build(BuildContext context) {
+    if (memories case final views?) {
+      return CityHistory(views, () => setState(() => memories = null));
+    }
     final target = sim.nextCityRank;
     final repairs = sim.cityRepairs;
     return Column(
@@ -408,6 +413,7 @@ class _CityPanelState extends State<CityPanel> {
 
   Widget _services(List<CityNeed> repairs, CityRank? next) {
     final choices = sim.cityChoices;
+    final views = sim.cityMilestones;
     return _columns(
       SingleChildScrollView(
         child: Column(
@@ -415,6 +421,12 @@ class _CityPanelState extends State<CityPanel> {
           children: [
             Text('Camino al reino', style: hudTitle(18)),
             const SizedBox(height: 5),
+            if (views.isNotEmpty)
+              HudAction(
+                'Ver recuerdos',
+                Icons.menu_book,
+                () => setState(() => memories = views),
+              ),
             for (final rank in CityRank.values.skip(1)) _rank(rank, choices),
           ],
         ),

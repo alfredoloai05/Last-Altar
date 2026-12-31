@@ -6,22 +6,24 @@ typedef _Arms = ({bool nw, bool ne, bool sw, bool se});
 typedef _Facing = ({bool mirror, _Arms? joint});
 
 extension _WallLayout on AltarScene {
-  _Facing _facing(String kind, int x, int y) {
-    if (kind != 'wall' && kind != 'gate') {
-      return const (mirror: false, joint: null);
-    }
-    final nw = _walls.contains((x - 1, y)), se = _walls.contains((x + 1, y));
-    final ne = _walls.contains((x, y - 1)), sw = _walls.contains((x, y + 1));
-    if (kind == 'wall' && (nw || se) && (ne || sw)) {
-      return (mirror: false, joint: (nw: nw, ne: ne, sw: sw, se: se));
-    }
-    // A gate always keeps its opening. Prefer the axis with a wall on
-    // both sides over a single side branch.
-    return (
-      mirror: (ne || sw) && ((!nw && !se) || (ne && sw && !(nw && se))),
-      joint: null,
-    );
+  _Facing _facing(String kind, int x, int y) => _wallFacing(_walls, kind, x, y);
+}
+
+_Facing _wallFacing(Set<Cell> walls, String kind, int x, int y) {
+  if (kind != 'wall' && kind != 'gate') {
+    return const (mirror: false, joint: null);
   }
+  final nw = walls.contains((x - 1, y)), se = walls.contains((x + 1, y));
+  final ne = walls.contains((x, y - 1)), sw = walls.contains((x, y + 1));
+  if (kind == 'wall' && (nw || se) && (ne || sw)) {
+    return (mirror: false, joint: (nw: nw, ne: ne, sw: sw, se: se));
+  }
+  // A gate always keeps its opening. Prefer the axis with a wall on
+  // both sides over a single side branch.
+  return (
+    mirror: (ne || sw) && ((!nw && !se) || (ne && sw && !(nw && se))),
+    joint: null,
+  );
 }
 
 // Reuse the same planks, cornices and end post as the straight section.
