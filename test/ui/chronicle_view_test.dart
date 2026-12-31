@@ -93,6 +93,7 @@ void main() {
       expect(starts, 0);
       await t.tap(find.text('Hitos y cifras'));
       await t.pump();
+      expect(find.textContaining('Rango alcanzado'), findsNothing);
       await t.ensureVisible(find.textContaining('Argos'));
       await t.pump();
       expect(find.textContaining('Argos').hitTestable(), findsOneWidget);
@@ -107,4 +108,41 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets('Legado detalla el rango y las mejoras del asentamiento', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(568, 320);
+    addTearDown(t.view.reset);
+    final s = Simulation(seed: 417, difficulty: 'Héroe')
+      ..extra['cityCharter'] = ['bastions', 'bastions', 'workshops'];
+    final saved = RunChronicle.fromJson(s.chronicle.toJson());
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChroniclePage(
+            run: saved,
+            close: () {},
+            repeat: (_) {},
+            newWorld: () {},
+            archived: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Rango alcanzado'), findsNothing);
+    await t.tap(find.text('Hitos y cifras'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Rango alcanzado · ${CityRank.town.label}'),
+      findsOneWidget,
+    );
+    final details = find.textContaining('Talleres · 1');
+    await t.ensureVisible(details);
+    await t.pumpAndSettle();
+    expect(details.hitTestable(), findsOneWidget);
+    expect(find.textContaining('Baluartes · 2').hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }

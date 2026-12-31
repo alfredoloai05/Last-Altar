@@ -439,7 +439,9 @@ extension Fortress on Simulation {
           }
           s.lastBatch = (amount: amount, day: day);
           s.wear +=
-              (day >= 11 ? .015 : .025) * (mastered('Ingeniero') ? .75 : 1);
+              (day >= 11 ? .015 : .025) *
+              (mastered('Ingeniero') ? .75 : 1) *
+              (1 - cityWearReduction / 100);
           if (s.wear >= 1) message = 'Producción detenida. Repara el edificio.';
         }
         continue;

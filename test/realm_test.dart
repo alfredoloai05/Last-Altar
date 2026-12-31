@@ -4,6 +4,7 @@ import 'package:last_altar/data/archive.dart';
 import 'package:last_altar/ui/hud.dart';
 import 'package:last_altar/ui/hero_sheet.dart';
 import 'package:last_altar/ui/journal.dart';
+import 'package:last_altar/ui/city.dart';
 import 'package:last_altar/ui/market.dart';
 import 'package:last_altar/game/simulation.dart';
 import 'package:material_ui/material_ui.dart' hide Simulation;
@@ -49,6 +50,41 @@ class _Memory extends Fake implements Archive {
 }
 
 void main() {
+  testWidgets(
+    'El altar abre el progreso directamente y congela la simulación',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(568, 320);
+      addTearDown(t.view.reset);
+      final a = _Memory();
+      final original = Simulation(seed: 417, difficulty: 'Héroe')
+        ..extra['journalDay'] = 1;
+      await a.save(1, original);
+      await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: Realm(a, audio: false))),
+      );
+      await t.tap(find.text('Continuar'));
+      await pumpUntil(
+        t,
+        find.byWidgetPredicate((w) => w is GameHud && w.scene.isLoaded),
+      );
+      final game = t.widget<GameHud>(find.byType(GameHud));
+      await t.tapAt(game.scene.worldToScreen(Offset.zero));
+      await t.pump();
+      await t.tap(find.text('Progreso'));
+      await t.pump();
+      expect(find.byType(CityPanel), findsOneWidget);
+      expect(find.text('Próximo rango · Aldea'), findsOneWidget);
+      final time = game.sim.elapsed;
+      await t.pump(const Duration(seconds: 1));
+      expect(game.sim.elapsed, time);
+      await t.tap(find.byTooltip('Volver al refugio'));
+      await t.pump();
+      expect(find.text('Refugio'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    },
+  );
   for (final size in [const Size(568, 320), const Size(852, 393)]) {
     testWidgets('Caída, legado y segunda oportunidad en ${size.width}', (
       t,

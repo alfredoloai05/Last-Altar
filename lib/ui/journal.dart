@@ -583,6 +583,20 @@ class _JournalState extends State<Journal> {
               sim.extra['guideOpened:${lesson.id}'] = true;
               widget.open!(lesson.route, resident: lesson.resident);
             }),
+        if (widget.open != null &&
+            sim.extra['folk'] != null &&
+            !sim.inDungeon &&
+            !sim.threatened)
+          _guideAction(
+            'wreath',
+            'Progreso',
+            sim.cityRepairs.isNotEmpty
+                ? 'Revisa qué servicios necesita recuperar tu refugio.'
+                : sim.nextCityRank == null
+                ? 'Consulta los servicios de tu reino.'
+                : 'Consulta los requisitos para llegar a ${sim.nextCityRank!.label}.',
+            () => widget.open!('city'),
+          ),
         if (combatFirst) practice,
         _checklist(
           ready

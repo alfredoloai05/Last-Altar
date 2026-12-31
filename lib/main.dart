@@ -517,9 +517,10 @@ class _RealmState extends State<Realm>
               open: _show,
               close: _back,
             ),
-            'settlement' => SettlementPanel(
+            'settlement' || 'city' => SettlementPanel(
               sim: s!,
               close: _back,
+              initialGrowth: page == 'city',
               initialResident: selectedResident,
               initialPost: selectedPost,
               buildHouse: () {

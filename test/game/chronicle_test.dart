@@ -33,6 +33,46 @@ void main() {
     expect(report.milestones, isEmpty);
     expect(report.lastDecision, isNull);
     expect(report.heroName, isNull);
+    expect(report.cityRank, isNull);
+    expect(report.toJson(), isNot(contains('cityRank')));
+    expect(report.workshops, 0);
+    expect(report.bastions, 0);
+  });
+
+  test('El rango sobrevive al asedio y no se hereda al repetir la semilla', () {
+    final s = _new()
+      ..extra['folk'] = <String, dynamic>{
+        Settler.doros.name: <String, dynamic>{},
+        Settler.irene.name: <String, dynamic>{},
+      };
+    s.resources.updateAll((k, v) => 200);
+    expect(s.build('house', 2, 0), isTrue);
+    final house = s.structures.last;
+    expect(s.welcome(Settler.doros), isTrue);
+    expect(s.welcome(Settler.irene), isTrue);
+    expect(s.build('mine', 3, 0), isTrue);
+    expect(s.setWork(Settler.doros, s.structures.last), isTrue);
+    expect(s.build('wall', -2, 0), isTrue);
+    expect(s.advanceCity(CityRank.village, CityPolicy.workshops), isTrue);
+    house.hp = 0;
+    s.step(.05);
+    expect(s.cityRepairs, isNotEmpty);
+    for (int i = 0; i < 15; i++) {
+      s.recordMilestone('Recuerdo $i.');
+    }
+    final restored = _reload(s)..altarHp = 0;
+    restored.step(.05);
+    expect(restored.over, isTrue);
+    final run = _archive(restored);
+    expect(run.cityRank, CityRank.village.label);
+    expect(run.workshops, 1);
+    expect(run.bastions, 0);
+    expect(run.decisions, 0);
+    final retry = run.restart();
+    expect(retry.cityRank, CityRank.camp);
+    expect(retry.workshops, 0);
+    expect(retry.bastions, 0);
+    expect(retry.chronicle.cityRank, isNull);
   });
 
   test(

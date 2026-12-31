@@ -13,6 +13,7 @@ part 'arcana.dart';
 part 'recipes.dart';
 part 'discoveries.dart';
 part 'settlement.dart';
+part 'city.dart';
 part 'guard.dart';
 part 'guard_combat.dart';
 part 'bond.dart';

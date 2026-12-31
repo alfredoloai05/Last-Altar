@@ -20,6 +20,8 @@ class RunChronicle {
   final bool hasAchievement;
   final String difficulty, achievement, tip, summary;
   final String? lastAttack, lastAttackType, lastDecision;
+  final String? cityRank;
+  final int workshops, bastions;
   final List<String> milestones, fallenCompanions, fallenGuards;
   final Data appearance;
   String? get heroName => appearance['name'] as String?;
@@ -61,6 +63,9 @@ class RunChronicle {
       lastAttack = j['lastAttack'],
       lastAttackType = j['lastAttackType'],
       lastDecision = j['lastDecision'],
+      cityRank = j['cityRank'],
+      workshops = j['workshops'] ?? 0,
+      bastions = j['bastions'] ?? 0,
       milestones = List<String>.unmodifiable(
         j['milestones'] as List? ?? const [],
       ),
@@ -99,6 +104,11 @@ class RunChronicle {
     if (lastAttack != null) 'lastAttack': lastAttack,
     if (lastAttackType != null) 'lastAttackType': lastAttackType,
     if (lastDecision != null) 'lastDecision': lastDecision,
+    if (cityRank != null) ...{
+      'cityRank': cityRank,
+      'workshops': workshops,
+      'bastions': bastions,
+    },
     'milestones': milestones,
     'fallenGuards': fallenGuards,
     'fallenCompanions': fallenCompanions,
@@ -259,6 +269,7 @@ extension CampaignMemory on Simulation {
         .whereType<Map>();
     final recent = events.lastOrNull?['event'];
     final summary = recent is String ? '$recent $context' : context;
+    final rank = cityRank;
     return RunChronicle.fromJson({
       'seed': seed,
       'worldRevision': _worldRevision,
@@ -284,6 +295,13 @@ extension CampaignMemory on Simulation {
       'lastAttack': attacker,
       'lastAttackType': type,
       'lastDecision': decision is String ? decision : null,
+      // The settlement can be in ruins. Keep its earned rank and choices
+      // independently of the last twelve milestones and surviving buildings.
+      if (rank != CityRank.camp) ...{
+        'cityRank': rank.label,
+        'workshops': workshops,
+        'bastions': bastions,
+      },
       'milestones': [
         for (final e in events)
           "${e['night'] == true ? 'Noche' : 'Día'} ${e['day']} · ${e['event']}",

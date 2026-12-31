@@ -716,7 +716,8 @@ extension Combat on Simulation {
       }
     } else {
       final oldWeight = (target.hp / 36).ceil();
-      target.hp -= amount;
+      final fortified = target.type == 'wall' || target.type == 'gate';
+      target.hp -= fortified ? amount * (1 - cityWallReduction / 100) : amount;
       if (oldWeight != (target.hp / 36).ceil()) _fieldDirty = true;
       if (target.type == 'wall' && target.level >= 2) _hit(u, amount * .28);
     }

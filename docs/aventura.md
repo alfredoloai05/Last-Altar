@@ -75,6 +75,32 @@ Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requi
 
 De día, toca una mina libre y pulsa **Asignar** o elige la mina desde la ficha de un habitante en **Refugio**. Compara el tiempo por lote antes de confirmar. Un ayudante aumenta la velocidad un 10 % y un especialista un 25 %. La mina produce mientras exploras el exterior. Si falta cama o comida, vuelve a su ritmo base. Para relevar a alguien, abre **Puesto** y pulsa **Dejar el puesto**.
 
+### Del campamento al reino
+
+Toca el **altar → Progreso** o entra desde **Refugio**. En **Metas**, toca un requisito para ver cómo cumplirlo. Tu campamento crece por lo que has conseguido. Puedes quedarte en el mismo rango tantas noches como quieras.
+
+Para fundar una **Aldea**, aloja y alimenta a dos vecinos, pon a uno a trabajar en un edificio productivo, levanta una defensa y cumple un objetivo del diario. El premio puede esperar. Para el siguiente rango, dos minas siguen siendo un único oficio. Si ya tienes una mina, asigna a otra persona a una granja, por ejemplo.
+
+Cuando cumplas todas las metas, elige una mejora y confirma de día, en el exterior. El ascenso no gasta materiales. Cada elección dura el resto de esa campaña. Puedes repetirlas o combinarlas en ascensos sucesivos.
+
+- **Talleres** añade espacio para dos raciones en la despensa y reduce un 5 % el desgaste por lote de los edificios productivos. Aún tienes que producir la comida.
+- **Baluartes** reduce un 3 % el daño que reciben los muros y las puertas. El altar y las viviendas siguen necesitando protección.
+
+En **Servicios** puedes repasar las decisiones tomadas y ver qué recuperar tras un asedio. Si pierdes una casa, los vecinos sin cama conservan sus puestos, pero se suspenden sus turnos. Recupera las camas y comprueba que tengan comida. Mantienes el rango y sus mejoras aunque falte un servicio. Si el altar cae, la crónica de **Legado** recuerda hasta dónde llegaste. Cada nueva campaña vuelve a empezar en Campamento.
+
+#### Requisitos de cada ascenso
+
+Estos son los valores iniciales de prueba. Las cifras indican totales de la campaña. Cuentan los vecinos con cama y comida, los oficios distintos con turno activo, las defensas en pie, los guardias en servicio y las decisiones de historia diferentes. A partir de Villa amurallada hace falta también una puerta. Los muros y las puertas forman parte del total de defensas.
+
+| Rango | Vecinos | Oficios | Defensas | Guardias | Muros | Objetivos | Jefes | Decisiones | Sellos |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Aldea | 2 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Fuerte | 4 | 2 | 3 | 1 | 0 | 4 | 1 | 0 | 0 |
+| Villa amurallada | 6 | 2 | 6 | 2 | 4 | 5 | 2 | 2 | 0 |
+| Ciudad | 9 | 3 | 9 | 3 | 6 | 6 | 4 | 4 | 1 |
+| Santuario | 12 | 4 | 12 | 3 | 8 | 8 | 8 | 7 | 3 |
+| Reino | 16 | 5 | 16 | 4 | 10 | 10 | 12 | 10 | 5 |
+
 ### La guardia nocturna
 
 El **Cuartel** se desbloquea el día 6. Tócalo y pulsa **Guardia**. Elige a un vecino y revisa el beneficio que perderá su puesto de origen. Cada cuartel admite un guardia. Necesita cama y comida para luchar. Si el cuartel se destruye, el vecino queda libre. Para devolverlo al trabajo, elige un edificio vacío desde su ficha durante el día.

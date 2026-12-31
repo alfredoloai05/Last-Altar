@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 6 de 13 · Hasta el paso 18 de 39 en revisión**
+**Ruta de hito/03 · Etapa 7 de 13 · Hasta el paso 19 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -14,9 +14,9 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 - **Una ayuda a la vez.** Las lecciones se activan al poder practicar. Se pueden omitir, repetir desde el diario o completar por adelantado. La guía reconoce lo hecho y abre con un toque el panel o la acción que hace falta. No interrumpe un combate.
 - **Pruebas proporcionales.** Revisar solo la regla, el guardado o la pantalla que cambia en cada paso. Usar partidas reproducibles y comparar móvil pequeño y grande. Las pruebas completas y la compilación se reservan para el cierre.
 
-## Para revisar · De la cantera a la guardia
+## Para revisar · De la cantera al reino
 
-Los pasos 6 a 18 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
+Los pasos 6 a 19 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
 
 | Paso | Dónde probarlo | Qué comprobar |
 |---|---|---|
@@ -28,8 +28,9 @@ Los pasos 6 a 18 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 16 · 06.1 | Cuartel → Guardia | Desde el día 6 puedes movilizar a un vecino por cuartel. Compara el bono civil que pierde antes de confirmar. Durante la noche defiende el entorno del edificio si tiene cama y comida. De día puede volver a un puesto libre. |
 | 17 · 06.2 | Cuartel → Órdenes de escuadra | En Formación, asigna una de tres escuadras y elige arqueros, infantería o guardianes. Haz que patrullen una puerta, da la orden de replegarse al altar en pleno asedio y revisa el recorrido en el mapa. Si la puerta cae, la patrulla regresa al cuartel. |
 | 18 · 06.3 | Atender → Formación y Diario → Crónicas | Tras la primera caída, deja al soldado en reposo o gasta dos hierbas. Prueba el regreso voluntario y cancela la confirmación. Al aceptar, comprueba que persiste el riesgo al guardar. Solo una nueva caída antes de sanar causa la baja. Revisa el parte al alba y las plazas disponibles. |
+| 19 · 07.1 | Altar o Refugio → Progreso | Con dos vecinos alojados y alimentados, un oficio productivo, una defensa y un objetivo cumplido, elige Talleres o Baluartes. Compara las bonificaciones en la mina y la puerta. Pierde una casa y revisa Servicios antes y después de reconstruirla. El rango y las mejoras se conservan. |
 
-La siguiente entrega aborda **07.1 · Crecer por logros**. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
+La siguiente entrega aborda **07.2 · Construir barrios**. Las nuevas apariencias se elegirán por separado. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -291,6 +292,7 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
 | 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes, comercios y barrios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
+| Siete rangos, metas, recuperación de servicios y mejoras acumulables | Barrios, evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

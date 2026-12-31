@@ -3,6 +3,7 @@ import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart'
     show settlerPortrait, fortressPortrait;
 
+import 'city.dart';
 import 'guard_orders.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
@@ -27,6 +28,7 @@ class SettlementPanel extends StatefulWidget {
     this.buildHouse,
     this.initialResident,
     this.initialPost,
+    this.initialGrowth = false,
   });
 
   final Simulation sim;
@@ -34,6 +36,7 @@ class SettlementPanel extends StatefulWidget {
   final VoidCallback? buildHouse;
   final Settler? initialResident;
   final Structure? initialPost;
+  final bool initialGrowth;
 
   @override
   State<SettlementPanel> createState() => _SettlementState();
@@ -48,6 +51,7 @@ class _SettlementState extends State<SettlementPanel> {
   late Settler? pinned = selected;
   _Roster filter = _Roster.all;
   Settler? commander;
+  late bool growth = widget.initialGrowth;
 
   Settler? _suggest(Structure building, [List<Settler>? candidates]) {
     final assigned = sim.workerAt(building);
@@ -143,21 +147,22 @@ class _SettlementState extends State<SettlementPanel> {
               highlight: true,
               background: hudInk,
               padding: const EdgeInsets.all(10),
-              commander != null
-                  ? GuardOrders(
-                      sim: sim,
-                      initial: commander!,
-                      close: () => setState(() => commander = null),
-                    )
+              commander != null || growth
+                  ? _subpanel()
                   : Column(
                       children: [
                         Row(
                           children: [
                             const Sigil('temple', size: 35),
                             const SizedBox(width: 7),
-                            Expanded(
-                              child: Text('Refugio', style: hudTitle(25)),
+                            Expanded(child: _heading()),
+                            HudAction.illustrated(
+                              'Progreso',
+                              const Sigil('wreath', size: 25),
+                              () => setState(() => growth = true),
+                              emphasis: sim.cityReady,
                             ),
+                            const SizedBox(width: 12),
                             _stat(
                               'Camas',
                               '${residents.length}/${sim.beds}',
@@ -315,6 +320,28 @@ class _SettlementState extends State<SettlementPanel> {
       ),
     );
   }
+
+  Widget _subpanel() => growth
+      ? CityPanel(sim: sim, close: () => setState(() => growth = false))
+      : GuardOrders(
+          sim: sim,
+          initial: commander!,
+          close: () => setState(() => commander = null),
+        );
+
+  Widget _heading() => Align(
+    alignment: Alignment.centerLeft,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Refugio', style: hudTitle(22)),
+          Text(sim.cityRank.label, style: hudLetter(12, hudCyan, true)),
+        ],
+      ),
+    ),
+  );
 
   Widget _stat(String caption, String value, bool danger) => Column(
     children: [

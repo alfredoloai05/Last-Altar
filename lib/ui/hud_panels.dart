@@ -373,7 +373,14 @@ extension _HudPanels on _GameHudState {
                     '${s.hp.ceil()} / ${s.maxHp.ceil()}',
                     style: hudLetter(12),
                   ),
-                  if (workplaces.containsKey(s.type))
+                  if (s.type == 'altar')
+                    HudAction.illustrated(
+                      'Progreso',
+                      const Sigil('wreath', size: 24),
+                      () => _panel('city'),
+                      height: 38,
+                    )
+                  else if (workplaces.containsKey(s.type))
                     HudAction(
                       s.type == 'barracks'
                           ? 'Guardia'
@@ -405,6 +412,16 @@ extension _HudPanels on _GameHudState {
                 ],
               ),
               if (s.factory) _outputSummary(s),
+              if (s.factory && sim.workshops > 0)
+                Text(
+                  'Talleres · −${sim.cityWearReduction} % de desgaste por lote',
+                  style: hudLetter(12, hudCyan),
+                ),
+              if ((s.type == 'wall' || s.type == 'gate') && sim.bastions > 0)
+                Text(
+                  'Baluartes · −${sim.cityWallReduction} % de daño recibido',
+                  style: hudLetter(12, hudCyan),
+                ),
               if (s.level < max || s.hp < s.maxHp || s.wear > 0)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),

@@ -291,6 +291,12 @@ class _ChroniclePageState extends State<ChroniclePage> {
             ],
           ),
           const SizedBox(height: 10),
+          if (run.cityRank case final rank?)
+            _entry(
+              'Rango alcanzado · $rank',
+              'Talleres · ${run.workshops}     Baluartes · ${run.bastions}',
+              hudCyan,
+            ),
           if (run.lastDecision case final choice?)
             _entry('Última decisión', choice, hudTwilight),
           Text('Hitos de la campaña', style: hudLetter(14, hudGold, true)),

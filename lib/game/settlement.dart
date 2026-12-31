@@ -175,7 +175,7 @@ extension Settlement on Simulation {
     (count, s) => s.type == 'house' && s.hp > 0 ? count + 1 + s.level : count,
   );
   int get rations => extra['rations'] ?? 0;
-  int get pantrySpace => 4 + 2 * beds;
+  int get pantrySpace => 4 + 2 * beds + cityPantryBonus;
   bool sheltered(Settler who) =>
       rescued(who) && (_entry(who)!['bed'] as int) <= beds;
   int fedThrough(Settler who) => _entry(who)?['fed'] ?? 0;

@@ -28,6 +28,47 @@ void main() {
   }
 
   test(
+    'Dos aldeas de la misma semilla conservan mejoras independientes',
+    () async {
+      final s = campaign(417)..day = 7;
+      s.extra['folk'] = <String, dynamic>{
+        'doros': <String, dynamic>{},
+        'irene': <String, dynamic>{},
+      };
+      s.resources.updateAll((key, value) => 200);
+      expect(s.build('house', -2, 2), isTrue);
+      expect(s.welcome(Settler.doros), isTrue);
+      expect(s.welcome(Settler.irene), isTrue);
+      expect(s.build('mine', -3, 0), isTrue);
+      expect(s.setWork(Settler.doros, s.structures.last), isTrue);
+      expect(s.build('wall', 0, -4), isTrue);
+      final b = Simulation.fromJson(jsonDecode(jsonEncode(s.toJson())));
+      expect(s.advanceCity(CityRank.village, CityPolicy.workshops), isTrue);
+      expect(b.advanceCity(CityRank.village, CityPolicy.bastions), isTrue);
+      await archive.save(1, s);
+      await archive.save(2, b);
+      await reopen();
+      final first = await archive.load(1);
+      final second = await archive.load(2);
+      expect(first.cityChoices, [CityPolicy.workshops]);
+      expect(second.cityChoices, [CityPolicy.bastions]);
+      expect(first.cityRepairs, isEmpty);
+      expect(first.pantrySpace, second.pantrySpace + 2);
+      expect(second.cityWallReduction, 3);
+      expect(second.citySince, 7);
+      expect(
+        second.advanceCity(CityRank.village, CityPolicy.bastions),
+        isFalse,
+      );
+      expect(second.workplace(Settler.doros)!.type, 'mine');
+      await archive.save(2, second);
+      await reopen();
+      expect((await archive.load(2)).cityWallReduction, 3);
+      expect((await archive.load(1)).cityWallReduction, 0);
+    },
+  );
+
+  test(
     'Hefesto conserva el 2/4, la veta agotada y el siguiente destino en disco',
     () async {
       final s = campaign(240425)..pinVow(hephaestusVow);
