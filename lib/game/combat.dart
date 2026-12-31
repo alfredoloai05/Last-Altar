@@ -743,6 +743,11 @@ extension Combat on Simulation {
       if (dist2(p.x, p.y, cx, cy) <= r2) _harmAlly(p, u, damage);
     }
     if (!inDungeon) {
+      for (final g in _deployed) {
+        if (dist2(g.duty.x ?? g.post.x, g.duty.y ?? g.post.y, cx, cy) <= r2) {
+          _guardHurt(g, u, damage);
+        }
+      }
       for (final s in structures) {
         if (dist2(s.x, s.y, cx, cy) <= r2) _harmStructure(s, u, damage * 1.4);
       }

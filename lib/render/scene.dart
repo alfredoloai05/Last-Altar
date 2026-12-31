@@ -76,6 +76,7 @@ class AltarScene extends FlameGame {
   final _aimLeft = Expando<bool>();
   final _muzzles = <(int, int), Offset>{};
   final _walls = <(int, int)>{};
+  final _guardPassages = <(int, int)>{};
   final _hits = <({Rect rect, Offset tile})>[];
   final _residentHits = <({Rect rect, Settler who})>[];
   final _bossInk = Paint()
@@ -231,6 +232,7 @@ class AltarScene extends FlameGame {
     _residentHits.clear();
     _occupied.clear();
     _walls.clear();
+    _guardPassages.clear();
     _muzzles.clear();
     _attacks.clear();
     _presentPets.clear();
@@ -251,12 +253,13 @@ class AltarScene extends FlameGame {
           _decoration(canvas, 'rift', p, x, y, 0, portal: true);
         }
       }
+      // Patrols identify occupied gates before we pick the gate sprite.
+      _settlers(canvas, view);
       for (final s in sim.structures) {
         final p = _project(s.x, s.y);
         if (view.inflate(110).contains(p) && s.hp > 0) _structure(canvas, s, p);
       }
     }
-    if (!sim.inDungeon) _settlers(canvas, view);
     _atmosphere(canvas, view);
     _activeAuras(canvas);
     final tx = sim.targetX, ty = sim.targetY;

@@ -907,25 +907,37 @@ class _JournalState extends State<Journal> {
 
   Widget _history() {
     final items = book.entries.reversed.toList();
-    final memories = widget.sim.fallenCompanions;
+    final memories = [
+      if (widget.sim.lastWatch.isNotEmpty)
+        (
+          'watch',
+          'shield',
+          'Guardia · Noche ${widget.sim.lastWatchDay}',
+          widget.sim.lastWatch,
+        ),
+      if (widget.sim.fallenGuards.isNotEmpty)
+        ('guards', 'shield', 'Guardias caídos', widget.sim.fallenGuards),
+      if (widget.sim.fallenCompanions.isNotEmpty)
+        ('companions', 'paw', 'Compañeros caídos', widget.sim.fallenCompanions),
+    ];
     if (items.isEmpty && memories.isEmpty)
       return const Center(
         child: Text('Tus decisiones se registrarán aquí.', style: _prose),
       );
     return ListView.builder(
       padding: const EdgeInsets.only(top: 8, bottom: 20),
-      itemCount: items.length + (memories.isEmpty ? 0 : 1),
+      itemCount: items.length + memories.length,
       itemBuilder: (context, i) {
-        if (memories.isNotEmpty && i == 0) {
+        if (i < memories.length) {
+          final (id, icon, label, lines) = memories[i];
           return ExpansionTile(
-            key: const PageStorageKey('fallen-companions'),
-            leading: const Sigil('paw', size: 40),
-            title: Text(
-              'Compañeros caídos',
-              style: _prose.copyWith(color: _gold),
-            ),
+            key: PageStorageKey('fallen-$id'),
+            leading: Sigil(icon, size: 40),
+            title: Text(label, style: _prose.copyWith(color: _gold)),
             subtitle: Text(
-              'En memoria de quienes protegieron el altar',
+              id == 'watch'
+                  ? 'Estado al amanecer y puestos libres'
+                  : 'En memoria de quienes protegieron el altar',
               style: _small,
             ),
             iconColor: _gold,
@@ -933,7 +945,7 @@ class _JournalState extends State<Journal> {
             tilePadding: EdgeInsets.zero,
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final line in memories.reversed)
+              for (final line in id == 'watch' ? lines : lines.reversed)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 7),
                   child: Text(line, style: _prose),
@@ -941,7 +953,7 @@ class _JournalState extends State<Journal> {
             ],
           );
         }
-        final e = items[memories.isEmpty ? i : i - 1];
+        final e = items[i - memories.length];
         return ExpansionTile(
           key: PageStorageKey(e['id']),
           leading: SizedBox.square(

@@ -13,6 +13,8 @@ part 'arcana.dart';
 part 'recipes.dart';
 part 'discoveries.dart';
 part 'settlement.dart';
+part 'guard.dart';
+part 'guard_combat.dart';
 part 'bond.dart';
 part 'omens.dart';
 part 'vow_trail.dart';
@@ -69,15 +71,19 @@ class Simulation {
   String get message => _message;
   NoticeAction? _noticeAction;
   NoticeAction? get noticeAction => _noticeAction;
+  Settler? _noticeResident;
+  Settler? get noticeResident => _noticeResident;
   set message(String s) {
     _noticeAction = null;
+    _noticeResident = null;
     _message = s;
     _messageTime = 3.6;
   }
 
-  void notifyAction(String text, NoticeAction action) {
+  void notifyAction(String text, NoticeAction action, {Settler? resident}) {
     message = text;
     _noticeAction = action;
+    _noticeResident = resident;
     // Allow time to read and tap even at triple speed.
     _messageTime = 18;
   }
@@ -86,6 +92,7 @@ class Simulation {
     _message = '';
     _messageTime = 0;
     _noticeAction = null;
+    _noticeResident = null;
   }
 
   double _messageTime = 0;
@@ -174,6 +181,9 @@ class Simulation {
   final _enemies = GridIndex<Unit>();
   final _buildings = <Cell, Structure>{};
   final _allies = <Unit>[];
+  final _duties = <Settler, _Duty>{};
+  final _orders = <int, ({GuardOrder order, Cell? gate})>{};
+  final _deployed = <_Defender>[];
   double _homeX = 0, _homeY = 0, _depth = 0;
   int _room = 0;
   double _hazardIn = 0, _hazardX = 0, _hazardY = 0;
@@ -246,6 +256,7 @@ class Simulation {
     }
     _enemies.clear();
     _allies.clear();
+    _deployed.clear();
     for (final u in units) {
       if (u.hp <= 0) continue;
       if (u.friendly) {
@@ -349,7 +360,10 @@ class Simulation {
     }
     if (!inDungeon) {
       for (final s in structures) {
-        if (s.hp <= 0) wallLost = true;
+        if (s.hp <= 0) {
+          _guardPostLost(s);
+          wallLost = true;
+        }
       }
       if (wallLost) {
         structures.removeWhere((s) => s.hp <= 0);

@@ -8,6 +8,7 @@
 - Cinco torres base, murallas y puertas, cuatro trampas, producción diurna con mantenimiento y prisma de cristales. Hay mejoras, fusiones, reparación, reubicación y desmontaje.
 - Diez estilos de combate, seis rarezas de equipo, atributos manuales, especializaciones aleatorias, mochila, fabricación, comercio, sacrificios y compañeros con órdenes.
 - [Aventura del hito 03](aventura.md) con técnicas combinables, preparados, runas, conjuntos, maestrías, refugio, profesiones, vínculos, clima, leyendas y objetivos opcionales.
+- [Guardia nocturna](aventura.md#la-guardia-nocturna) con tres escuadras, patrullas, repliegue, tratamiento de heridos y un parte al amanecer. Volver herido al frente requiere confirmación individual.
 - Afinidad irreversible en los extremos. El diario conserva decisiones de 18 capítulos y el último desenlace modifica la campaña sin detener la supervivencia.
 - Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. Al caer el altar, una sola transacción archiva la crónica, consolida las estadísticas y libera el espacio. La pantalla de legado también contabiliza el último guardado de las campañas activas.
 

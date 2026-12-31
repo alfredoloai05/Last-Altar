@@ -75,7 +75,19 @@ Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requi
 
 De día, toca una mina libre y pulsa **Asignar** o elige la mina desde la ficha de un habitante en **Refugio**. Compara el tiempo por lote antes de confirmar. Un ayudante aumenta la velocidad un 10 % y un especialista un 25 %. La mina produce mientras exploras el exterior. Si falta cama o comida, vuelve a su ritmo base. Para relevar a alguien, abre **Puesto** y pulsa **Dejar el puesto**.
 
-El **Cuartel** se desbloquea el día 6. Tócalo y pulsa **Guardia**. Elige a un vecino y revisa el beneficio que perderá su puesto de origen. Al movilizarlo, deja de aportar al trabajo civil y pasa a cubrir cinco casillas de noche. Cada cuartel admite un guardia. Necesita cama y comida para disparar. Si el cuartel se destruye, el vecino queda libre. Para devolverlo al trabajo, elige un edificio vacío desde su ficha durante el día.
+### La guardia nocturna
+
+El **Cuartel** se desbloquea el día 6. Tócalo y pulsa **Guardia**. Elige a un vecino y revisa el beneficio que perderá su puesto de origen. Cada cuartel admite un guardia. Necesita cama y comida para luchar. Si el cuartel se destruye, el vecino queda libre. Para devolverlo al trabajo, elige un edificio vacío desde su ficha durante el día.
+
+En **Órdenes de escuadra → Formación**, elige durante el día uno de tres grupos y un papel para cada vecino. Los arqueros cubren cinco casillas y alcanzan voladores. La infantería golpea cada segundo. Los guardianes reciben un 40 % menos de daño. Ambos grupos de cuerpo a cuerpo atacan solo en tierra. En campañas anteriores, cada defensor empieza como arquero en la primera escuadra.
+
+Puedes cambiar la orden incluso de noche. **Mantener posición** defiende el cuartel. **Patrullar** cubre una puerta y sus alrededores. Si la puerta se mueve o cae, la escuadra vuelve al cuartel. **Replegarse** reúne a los defensores junto al altar. Vigila las rutas en el minimapa. Si ves «Sin paso», abre un acceso en el muro. Al entrar en una mazmorra, la guardia queda en pausa con el resto del exterior.
+
+**La primera caída deja una herida.** Toca **Atender** para abrir la ficha. El vecino se retira y conserva su plaza. Puede descansar dos amaneceres, sanar en uno con una enfermería en servicio o recuperarse al instante con dos hierbas. El tratamiento sigue disponible si pierde su cuartel.
+
+Solo **Volver al frente** y confirmar durante un asedio permite combatir con una herida. El soldado vuelve con un máximo de la mitad de su vida. Retirarlo y enviarlo otra vez conserva el daño. La autorización termina al retirarlo o al amanecer. Si cae de nuevo antes de sanar mientras lucha herido, muere en esa campaña y deja libres su cama y su puesto. La partida sigue mientras el altar esté en pie.
+
+Al amanecer abre **Diario → Crónicas → Guardia** para consultar las armas, los ataques, el estado de los defensores y las vacantes. Las bajas definitivas también quedan en **Guardias caídos** y en la crónica de la campaña al perder el altar.
 
 En **Compañeros** tienes dos plazas opcionales, una terrestre y otra aérea. Las demás criaturas defienden el altar. Para hacer un relevo en el exterior, selecciona una criatura de la **Guarnición** y pulsa **Elegir**. Quien ocupaba esa plaza vuelve al altar. También puedes dejarla libre con **Enviar a la guarnición**. La montura sirve para viajar.
 

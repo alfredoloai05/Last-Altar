@@ -1,6 +1,6 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 6 de 13 · Hasta el paso 16 de 39 en revisión**
+**Ruta de hito/03 · Etapa 6 de 13 · Hasta el paso 18 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
@@ -16,7 +16,7 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 
 ## Para revisar · De la cantera a la guardia
 
-Los pasos 6 a 16 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
+Los pasos 6 a 18 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional.
 
 | Paso | Dónde probarlo | Qué comprobar |
 |---|---|---|
@@ -26,8 +26,10 @@ Los pasos 6 a 16 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 13 y 14 · 05.1 y 05.2 | Refugio → Habitantes o Mina → Asignar | Asegura cama y alimento. Comprueba el rendimiento con Doros y sin él antes de confirmar. En la partida de prueba del día 1, un lote pasa de 30 a 24 segundos. Sal a explorar y revisa la última entrega desde la mina. |
 | 15 · 05.3 | Refugio → Todos, Libres, Civiles, Guardia o Ayuda | Los filtros aparecen con cuatro residentes. Tras conocer a los doce iniciales pueden llegar otros doce con oficios propios. Los puestos aprovechan los edificios existentes. La ampliación de comercios sigue abierta. |
 | 16 · 06.1 | Cuartel → Guardia | Desde el día 6 puedes movilizar a un vecino por cuartel. Compara el bono civil que pierde antes de confirmar. Durante la noche defiende el entorno del edificio si tiene cama y comida. De día puede volver a un puesto libre. |
+| 17 · 06.2 | Cuartel → Órdenes de escuadra | En Formación, asigna una de tres escuadras y elige arqueros, infantería o guardianes. Haz que patrullen una puerta, da la orden de replegarse al altar en pleno asedio y revisa el recorrido en el mapa. Si la puerta cae, la patrulla regresa al cuartel. |
+| 18 · 06.3 | Atender → Formación y Diario → Crónicas | Tras la primera caída, deja al soldado en reposo o gasta dos hierbas. Prueba el regreso voluntario y cancela la confirmación. Al aceptar, comprueba que persiste el riesgo al guardar. Solo una nueva caída antes de sanar causa la baja. Revisa el parte al alba y las plazas disponibles. |
 
-La siguiente entrega aborda **06.2 · Organizar la guardia**. Antes de implementar bajas permanentes de soldados hay que acordar cómo tratar las heridas. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
+La siguiente entrega aborda **07.1 · Crecer por logros**. Se mantiene la rama de pruebas separada de `hito/02` y de Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -138,7 +140,7 @@ Que defender un flanco tenga un coste que se vea en la economía de la aldea.
 
 - [ ] **06.1 · Movilizar a un vecino.** Desde el cuartel elegir un residente, ver el bono civil que dejará de aportar y confirmar su incorporación. El mismo habitante puede volver después a un puesto libre.
 - [ ] **06.2 · Organizar la guardia.** Probar una primera patrulla y luego infantería, arqueros y guardianes. Dar órdenes por escuadra para cubrir un acceso, permanecer en posición o replegarse al altar.
-- [ ] **06.3 · Volver del asedio.** Acordar primero qué ocurre con los soldados heridos y cuándo puede haber una baja permanente. Mostrar bajas, equipo y puestos vacantes. Evitar que el cuartel cuente dos veces al mismo defensor.
+- [ ] **06.3 · Volver del asedio.** Opción B elegida. La primera caída causa una herida. Solo hay baja permanente si decides volver a enviar al soldado y cae otra vez antes de sanar. Mostrar bajas, equipo y puestos vacantes. Evitar que el cuartel cuente dos veces al mismo defensor.
 
 **Prueba de aceptación** · Con doce habitantes, moviliza tres. Siguen siendo doce, tres en armas y nueve civiles como máximo. Si Doros se alista, la mina pierde su bono. Al regresar recupera su identidad y puede trabajar.
 
@@ -288,7 +290,7 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Catorce objetivos opcionales en mundos nuevos y siete leyendas | Más encargos por bioma y efectos en la ciudad | [Objetivos](../lib/game/omens.dart) · [Mundo](../lib/game/world.dart) · [Diario](../lib/ui/journal.dart) |
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
-| 24 habitantes posibles, turnos y un defensor por cuartel | Escuadras, comercios y barrios | [Población](../lib/game/settlement.dart) · [Fortaleza](../lib/game/fortress.dart) · [Refugio](../lib/ui/settlement.dart) |
+| 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes, comercios y barrios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

@@ -95,6 +95,33 @@ void main() {
     expect(await chart.draw(tester), isNot(single));
   });
 
+  testWidgets('La patrulla se mueve en el minimapa aun sin enemigos', (
+    tester,
+  ) async {
+    const who = Settler.thais;
+    final chart = _Chart();
+    final s = chart.sim
+      ..day = 6
+      ..extra['folk'] = <String, dynamic>{who.name: <String, dynamic>{}};
+    s.resources.updateAll((_, v) => 100);
+    final post = Structure('barracks', -2, 0, 140);
+    s.structures.addAll([
+      Structure('house', 2, 0, 140),
+      post,
+      Structure('gate', -4, 0, 220),
+    ]);
+    expect(s.welcome(who), isTrue);
+    expect(s.setWork(who, post), isTrue);
+    expect(s.commandSquad(1, GuardOrder.patrol, gate: (-4, 0)), isTrue);
+    s.skipDay();
+    s.units.clear();
+    final first = await chart.draw(tester);
+    s.step(.4);
+    s.units.clear();
+    expect(s.guardPosition(who)?.moving, isTrue);
+    expect(await chart.draw(tester), isNot(first));
+  });
+
   testWidgets(
     'La flecha gira antes de dar el primer paso y la bandera sigue el destino',
     (tester) async {

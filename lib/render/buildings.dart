@@ -407,7 +407,9 @@ class _PreviousSite {
 
 extension _Fortification on AltarScene {
   bool _open(String kind, int x, int y) =>
-      kind == 'gate' && (x - sim.x).abs() < 1.2 && (y - sim.y).abs() < 1.2;
+      kind == 'gate' &&
+      ((x - sim.x).abs() < 1.2 && (y - sim.y).abs() < 1.2 ||
+          _guardPassages.contains((x, y)));
 
   bool _turn(String kind, int x, int y, {Structure? moving}) {
     if (kind != 'wall' && kind != 'gate') return false;

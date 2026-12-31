@@ -127,7 +127,7 @@ class _Markers extends CustomPainter {
   // In an empty field a HUD pulse need not repaint even the foreground.
   static Object? _snapshot(AltarScene scene) {
     final s = scene.sim;
-    if (s.units.isNotEmpty) return null;
+    if (s.units.isNotEmpty || guardMarkers(s).isNotEmpty) return null;
     return (
       scene.mapArtReady,
       s.inDungeon,
@@ -223,6 +223,12 @@ class _Markers extends CustomPainter {
       ..lineTo(0, 2.2)
       ..lineTo(-1.7, .5)
       ..close();
+    for (final guard in guardMarkers(sim)) {
+      final q = at(guard.x, guard.y);
+      if (area.contains(q)) {
+        badge(shield.shift(q), guard.atRisk ? hudGold : hudCyan);
+      }
+    }
     for (final u in sim.units) {
       if (u.hp <= 0) continue;
       final q = at(u.x, u.y);

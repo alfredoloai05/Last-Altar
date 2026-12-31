@@ -7,7 +7,7 @@ const villagePlans = {
   'clinic': (title: 'Enfermería', day: 3, benefit: 'Cura al grupo al amanecer'),
   'forge': (title: 'Herrería', day: 4, benefit: 'Reduce el desgaste al alba'),
   'tavern': (title: 'Taberna', day: 4, benefit: 'Estira las raciones al alba'),
-  'barracks': (title: 'Cuartel', day: 6, benefit: 'Dispara flechas de noche'),
+  'barracks': (title: 'Cuartel', day: 6, benefit: 'Aloja un guardia nocturno'),
 };
 
 final workplaces = Map<String, String>.unmodifiable({
@@ -164,7 +164,10 @@ extension Settlement on Simulation {
   ];
   List<Settler> get refugees => [
     for (final who in Settler.values)
-      if (_entry(who) != null && !rescued(who)) who,
+      if (_entry(who) != null &&
+          _entry(who)!['fallen'] != true &&
+          !rescued(who))
+        who,
   ];
 
   int get beds => structures.fold(
@@ -191,6 +194,7 @@ extension Settlement on Simulation {
   String? missingShiftNeed(Settler who) {
     if (!sheltered(who)) return 'Sin cama';
     if (!nourished(who)) return 'Sin comida';
+    if (guardWounded(who)) return 'Herida';
     return null;
   }
 
@@ -253,6 +257,7 @@ extension Settlement on Simulation {
             missingShiftNeed(who) != null))
       return false;
     final previous = workplace(who);
+    _duties[who]?.standDown();
     previous?.worker = null;
     post?.worker = who.name;
     if (post?.type == 'barracks' && previous?.type != 'barracks') {
@@ -282,6 +287,7 @@ extension Settlement on Simulation {
   int shift(Structure post, {int? capacity}) {
     if (post.worker == null || post.hp <= 0 || post.wear >= 1) return 0;
     final who = Settler.values.byName(post.worker!);
+    if (guardWounded(who) && !guardRisk(who)) return 0;
     if (!nourished(who) || (_entry(who)!['bed'] as int) > (capacity ?? beds))
       return 0;
     return who.specialties.contains(post.type) ? 2 : 1;
@@ -305,7 +311,11 @@ extension Settlement on Simulation {
       'tavern' => 'Raciones de ${2 + value} días para ${1 + s.level} personas',
       'clinic' => 'Cura $value de vida al alba',
       'forge' => 'Reduce $value % de desgaste al alba',
-      'barracks' => 'Flecha de $value de daño cada 2 s',
+      'barracks' => switch (guardRole(who)) {
+        GuardRole.archer => 'Flecha de $value de daño cada 2 s',
+        GuardRole.infantry => 'Lanza de $value de daño cada segundo',
+        GuardRole.guardian => 'Escudo y espada · $value de daño cada 1,5 s',
+      },
       _ => '+$value % de velocidad de producción',
     };
   }
@@ -313,7 +323,10 @@ extension Settlement on Simulation {
   void _villageDawn() {
     final population = residents;
     final capacity = beds;
-    if (capacity == 0 && population.isEmpty) return;
+    if (capacity == 0 && population.isEmpty) {
+      _guardDawn(false);
+      return;
+    }
     final town = population.where(sheltered).toList();
     // First settle meals. Nobody's herbs are consumed without permission.
     final hungry = town.where((s) => !nourished(s)).toList()
@@ -341,6 +354,7 @@ extension Settlement on Simulation {
     for (var i = 0; i < math.min(extraDays.length, fed.length); i++) {
       _entry(fed[i])!['fed'] = day + 1 + extraDays[i];
     }
+    _guardDawn(healing > 0);
     if (healing > 0) {
       if (hp > 0 && respawn <= 0) hp = math.min(maxHp, hp + healing);
       for (final pet in pets) {
@@ -365,19 +379,5 @@ extension Settlement on Simulation {
     } else if (hungry.length > fed.length) {
       notifyAction('Faltan raciones en el refugio.', NoticeAction.settlement);
     }
-  }
-
-  void _sentinel(Structure s, double dt, int capacity) {
-    if (!night || s.worker == null) return;
-    s.cd -= dt;
-    if (s.cd > 0) return;
-    final skill = shift(s, capacity: capacity);
-    if (skill == 0) return;
-    final sx = s.x.toDouble(), sy = s.y.toDouble();
-    final target = _nearest(sx, sy, 5);
-    s.cd = target == null ? .25 : 2;
-    if (target == null) return;
-    shots.add(Shot('arrow', sx, sy, target.x, target.y));
-    _hit(target, _outputBonus(s, skill).toDouble(), element: 'arrow');
   }
 }

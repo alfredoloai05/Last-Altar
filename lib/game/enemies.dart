@@ -218,8 +218,27 @@ extension Enemies on Simulation {
         }
       }
     }
-    double tx = target?.x.toDouble() ?? ally?.x ?? x;
-    double ty = target?.y.toDouble() ?? ally?.y ?? y;
+    // Soldiers intercept ordinary attackers only inside striking distance.
+    // Siege units and runners keep their original objectives.
+    final soldier = !ignoreHero && _deployed.isNotEmpty
+        ? _defenderInReach(u, math.min(aggro, reach * reach))
+        : null;
+    if (soldier != null) {
+      target = null;
+      ally = null;
+    }
+    double tx =
+        soldier?.duty.x ??
+        soldier?.post.x.toDouble() ??
+        target?.x.toDouble() ??
+        ally?.x ??
+        x;
+    double ty =
+        soldier?.duty.y ??
+        soldier?.post.y.toDouble() ??
+        target?.y.toDouble() ??
+        ally?.y ??
+        y;
     double d2 = dist2(u.x, u.y, tx, ty);
     if (!inDungeon && !u.flying) {
       if (target == _altar && d2 > reach * reach) {
@@ -238,7 +257,11 @@ extension Enemies on Simulation {
           (u.y + (ty - u.y) / d * .63).round(),
         );
         final wall = _buildings[ahead];
-        if (wall != null && wall.hp > 0 && wall != _altar && !wall.trap) {
+        if (wall != null &&
+            wall.hp > 0 &&
+            wall != _altar &&
+            wall != soldier?.post &&
+            !wall.trap) {
           target = wall;
           ally = null;
           tx = wall.x.toDouble();
@@ -271,6 +294,8 @@ extension Enemies on Simulation {
     }
     if (target != null) {
       _harmStructure(target, u, damage * (siege && target != _altar ? 2.5 : 1));
+    } else if (soldier != null) {
+      _guardHurt(soldier, u, damage);
     } else if (ally != null) {
       _harmAlly(ally, u, damage);
       if (ally.hp <= 0) message = '${ally.title} ha caído en combate.';

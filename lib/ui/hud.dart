@@ -1056,6 +1056,7 @@ class _GameHudState extends State<GameHud> {
     final action = sim.noticeAction;
     if (action != null) {
       final target = action.target;
+      final resident = sim.noticeResident;
       final atForge =
           action == NoticeAction.discovery &&
           sim.latestLegend?.id == hephaestusVow.id &&
@@ -1077,9 +1078,13 @@ class _GameHudState extends State<GameHud> {
               ),
               const SizedBox(width: 8),
               HudAction.illustrated(
-                atForge ? 'Abrir fragua' : target.label,
+                resident != null
+                    ? 'Atender'
+                    : atForge
+                    ? 'Abrir fragua'
+                    : target.label,
                 Sigil(atForge ? hephaestusVow.icon : target.glyph, size: 25),
-                () => _panel(target.route),
+                () => _panel(target.route, resident: resident),
                 emphasis: true,
               ),
               HudAction(

@@ -50,7 +50,22 @@ extension Snapshot on Simulation {
     'message': _message,
     'messageTime': _messageTime,
     if (_noticeAction != null) 'noticeAction': _noticeAction!.name,
+    if (_noticeResident != null) 'noticeResident': _noticeResident!.name,
     'extra': _copy(extra),
+    if (_duties.isNotEmpty)
+      'guardDuties': {
+        for (final entry in _duties.entries)
+          entry.key.name: entry.value.toJson(),
+      },
+    if (_orders.isNotEmpty)
+      'guardOrders': [
+        for (final entry in _orders.entries)
+          {
+            'id': entry.key,
+            'order': entry.value.order.name,
+            if (entry.value.gate case final g?) 'gate': [g.$1, g.$2],
+          },
+      ],
     'resources': {...resources},
     'choices': [...choices],
     'abilities': [...abilities],
@@ -154,6 +169,9 @@ Simulation _restore(Data j) {
     ..canRide = j['canRide']
     .._message = j['message']
     .._messageTime = j['messageTime']
+    .._noticeResident = Settler.values
+        .where((who) => who.name == j['noticeResident'])
+        .firstOrNull
     .._noticeAction = NoticeAction.values
         .where((action) => action.name == j['noticeAction'])
         .firstOrNull
@@ -238,6 +256,21 @@ Simulation _restore(Data j) {
   s._lastSeen = null;
   for (final c in j['used']) {
     s._used[(c[0], c[1])] = c[2];
+  }
+  for (final e in (j['guardDuties'] as Map? ?? const {}).entries) {
+    final who = Settler.values.byName(e.key);
+    if (!s.rescued(who)) continue;
+    final duty = _Duty.fromJson(e.value);
+    if (!s.night || !s.mobilized(who)) duty.standDown();
+    s._duties[who] = duty;
+  }
+  for (final row in j['guardOrders'] as List? ?? const []) {
+    final order = GuardOrder.values.byName(row['order']);
+    final Cell? gate = row['gate'] == null
+        ? null
+        : _positions([row['gate']]).single;
+    if (order == GuardOrder.patrol && !s.guardGates.contains(gate)) continue;
+    s._orders[row['id']] = (order: order, gate: gate);
   }
   s._restoreCompanions();
   s._reindex();

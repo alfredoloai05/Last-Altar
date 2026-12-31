@@ -25,6 +25,27 @@ Widget settlerPortrait(Settler who, {double size = 40}) => SizedBox.square(
   child: CustomPaint(painter: HeroBadge(_attire(who), 0)),
 );
 
+/// Guards are residents, not units. Both charts use the real tile, ignoring
+/// the small visual offset used to keep adjacent soldiers tappable.
+Iterable<({double x, double y, bool atRisk})> guardMarkers(
+  Simulation sim,
+) sync* {
+  if (!sim.night || sim.inDungeon || sim.extra['folk'] == null) return;
+  final capacity = sim.beds;
+  for (final post in sim.structures) {
+    if (post.type != 'barracks' || sim.shift(post, capacity: capacity) == 0) {
+      continue;
+    }
+    final who = sim.workerAt(post)!;
+    final patrol = sim.guardPosition(who);
+    final x = patrol?.x ?? post.x.toDouble();
+    final y = patrol?.y ?? post.y.toDouble();
+    if (sim.revealed(x.round(), y.round())) {
+      yield (x: x, y: y, atRisk: sim.guardRisk(who));
+    }
+  }
+}
+
 extension VillageScene on AltarScene {
   /// Only visible people have targets. Reading from the last painted frame
   /// keeps hit areas aligned with the same walk cycle and zoom.
@@ -37,8 +58,31 @@ extension VillageScene on AltarScene {
     return null;
   }
 
-  /// Residents work on the front apron of their own building. They are visual
-  /// actors, so they never block routes, attract attacks or grant kill credit.
+  /// A gate is only one tile wide. Separate overlapping silhouettes and their
+  /// touch targets without moving the soldiers or changing their attack range.
+  Offset _formation(Offset anchor, List<Offset> deployed) {
+    const lanes = [
+      Offset.zero,
+      Offset(-20, 4),
+      Offset(20, 4),
+      Offset(0, -17),
+      Offset(-20, -13),
+      Offset(20, -13),
+      Offset(0, 18),
+      Offset(-20, 21),
+      Offset(20, 21),
+    ];
+    for (final lane in lanes) {
+      final p = anchor + lane;
+      if (deployed.every((other) => (other - p).distanceSquared >= 16 * 16)) {
+        return p;
+      }
+    }
+    return anchor;
+  }
+
+  /// One sprite per resident. At night, mobile defenders use the simulation's
+  /// coordinates. Civilians and off-duty guards remain indoors.
   void _settlers(Canvas c, Rect view) {
     if (sim.extra['folk'] == null || preview != null) return;
     final homes = <Structure>[
@@ -47,33 +91,76 @@ extension VillageScene on AltarScene {
           for (var i = 0; i <= s.level; i++) s,
     ];
     final offsets = <Structure, int>{};
+    // Keep the hero and the flame readable during a rally. In this projection
+    // a guard one tile behind the altar would stand right inside the fire.
+    final deployed = <Offset>[
+      if (sim.respawn <= 0) Offset.zero,
+      if (sim.night) _project(0, 0).translate(0, -32),
+    ];
     final near = view.inflate(60);
     var index = 0;
     for (final who in sim.residents) {
       if (!sim.sheltered(who) || index >= homes.length) continue;
       final station = sim.workplace(who);
-      final working = station != null && sim.shift(station) != 0;
       final home = homes[index++];
-      if (sim.night && !(working && station.type == 'barracks')) continue;
-      final place = working ? station : home;
-      final anchor = _project(place.x, place.y);
-      if (!near.contains(anchor)) continue;
-      final lane = offsets.update(place, (v) => v + 1, ifAbsent: () => 0);
-      // At busy doorways, draw a pair rather than stacking six silhouettes.
-      if (lane > 1) continue;
+      final working =
+          station != null && sim.shift(station, capacity: homes.length) != 0;
+      final ready = working && station.type == 'barracks';
+      if (sim.night && !ready) continue;
+      final wounded = sim.guardWounded(who);
+      final resting = wounded && !ready;
+      final role = ready ? sim.guardRole(who) : null;
+      final patrol = ready && sim.night ? sim.guardPosition(who) : null;
       final phase = _t * .87 + who.index * 2.3;
       final swing = math.sin(phase);
-      final walking = swing.abs() < .82 && !sim.night;
-      final pos = anchor.translate(
-        // Keep the centre of every pose outside the building's diamond.
-        (lane == 0 ? -36 : 36) + swing * 5,
-        13 + lane * 2 + 2 * math.cos(phase * 2),
-      );
+      final Offset pos;
+      final bool walking;
+      final bool mirror;
+      if (patrol != null) {
+        final anchor = _project(patrol.x, patrol.y);
+        if (!near.contains(anchor)) continue;
+        final tile = (patrol.x.round(), patrol.y.round());
+        if (_walls.contains(tile)) _guardPassages.add(tile);
+        pos = _formation(anchor, deployed);
+        deployed.add(pos);
+        if (pos != anchor && patrol.x == tile.$1 && patrol.y == tile.$2) {
+          _muzzles[tile] = (pos - anchor).translate(0, -16);
+        }
+        walking = patrol.moving;
+        mirror = patrol.mirror;
+      } else {
+        final place = working ? station : home;
+        final anchor = _project(place.x, place.y);
+        if (!near.contains(anchor)) continue;
+        final lane = offsets.update(place, (v) => v + 1, ifAbsent: () => 0);
+        // At busy doorways, draw a pair rather than stacking six silhouettes.
+        if (lane > 1) continue;
+        walking = !resting && swing.abs() < .82 && !sim.night;
+        mirror = !sim.night && math.cos(phase) < 0;
+        pos = anchor.translate(
+          (lane == 0 ? -36 : 36) + (resting || sim.night ? 0 : swing * 5),
+          13 + lane * 2 + (resting || sim.night ? 0 : 2 * math.cos(phase * 2)),
+        );
+        if (ready && sim.night) {
+          _muzzles[(place.x, place.y)] = (pos - anchor).translate(0, -16);
+        }
+      }
+
+      final weapon = switch (role) {
+        GuardRole.archer => 'Arco',
+        GuardRole.infantry => 'Lanza',
+        GuardRole.guardian => 'Espada y escudo',
+        null => resting ? 'Puños' : null,
+      };
       final frame = walking
           ? (_frame + who.index) % 8
           : ((_t * 3).floor() + who.index) % 8;
+      final attack = ready && sim.night ? sim.guardStrike(who) : null;
+      final strike = attack == null
+          ? 0
+          : 1 + (attack.progress * 4).floor().clamp(0, 3);
       _layers.add((
-        depth: pos.dy,
+        depth: pos.dy + (patrol != null ? .02 : 0),
         paint: () {
           _residentHits.add((
             rect: Rect.fromCenter(
@@ -83,24 +170,47 @@ extension VillageScene on AltarScene {
             ),
             who: who,
           ));
-          _shadow(c, pos, 16);
+          _shadow(c, pos, ready ? 21 : 16);
           _atlas.stamp(
             c,
-            ('villager', who, frame, walking),
+            ('villager', who, frame, walking, weapon, strike),
             pos,
             (b) => _hero(
               b,
-              _look(_attire(who), 0, false),
+              _look(_attire(who), 0, false, weapon: weapon),
               frame,
-              0,
+              strike,
               false,
               idle: !walking,
               particles: false,
             ),
-            mirror: math.cos(phase) < 0,
-            scale: .61,
+            mirror: attack?.mirror ?? mirror,
+            scale: ready ? .77 : .61,
             alpha: pos.distance < 17 ? .45 : 1,
           );
+          if (ready) {
+            final hp = sim.guardHealth(who), max = sim.guardMaxHealth(who);
+            if (max > 0 && (wounded || hp < max)) {
+              _health(
+                c,
+                pos.translate(0, -40),
+                hp / max,
+                24,
+                wounded ? 0xffffa555 : 0xff67e2dc,
+              );
+            }
+          }
+          if (wounded) {
+            final p = pos.translate(ready ? 18 : 0, ready ? -39 : -33);
+            _labels.add(() {
+              final b = _Brush(c);
+              final x = p.dx.round(), y = p.dy.round();
+              b.box(x - 5, y - 2, 11, 5, _ink);
+              b.box(x - 2, y - 5, 5, 11, _ink);
+              b.box(x - 4, y - 1, 9, 3, 0xffffbd67);
+              b.box(x - 1, y - 4, 3, 9, 0xffffda8e);
+            });
+          }
         },
       ));
     }

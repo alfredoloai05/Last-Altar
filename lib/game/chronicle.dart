@@ -20,7 +20,7 @@ class RunChronicle {
   final bool hasAchievement;
   final String difficulty, achievement, tip, summary;
   final String? lastAttack, lastAttackType, lastDecision;
-  final List<String> milestones, fallenCompanions;
+  final List<String> milestones, fallenCompanions, fallenGuards;
   final Data appearance;
   String? get heroName => appearance['name'] as String?;
 
@@ -64,6 +64,9 @@ class RunChronicle {
       milestones = List<String>.unmodifiable(
         j['milestones'] as List? ?? const [],
       ),
+      fallenGuards = List<String>.unmodifiable(
+        j['fallenGuards'] as List? ?? const [],
+      ),
       fallenCompanions = List<String>.unmodifiable(
         j['fallenCompanions'] as List? ?? const [],
       ),
@@ -97,6 +100,7 @@ class RunChronicle {
     if (lastAttackType != null) 'lastAttackType': lastAttackType,
     if (lastDecision != null) 'lastDecision': lastDecision,
     'milestones': milestones,
+    'fallenGuards': fallenGuards,
     'fallenCompanions': fallenCompanions,
     'appearance': appearance,
   };
@@ -284,6 +288,7 @@ extension CampaignMemory on Simulation {
         for (final e in events)
           "${e['night'] == true ? 'Noche' : 'Día'} ${e['day']} · ${e['event']}",
       ],
+      'fallenGuards': extra['fallenGuards'],
       'fallenCompanions': extra['fallenCompanions'],
       'appearance': extra,
     });

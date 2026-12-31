@@ -102,6 +102,7 @@ extension Fortress on Simulation {
     final cell = (tx, ty);
     return revealed(tx, ty) &&
         !_blocked(cell) &&
+        !_occupiedByGuard(cell) &&
         !_buildings.containsKey(cell) &&
         feature(tx, ty).isEmpty &&
         !portals.contains(cell) &&
@@ -130,6 +131,7 @@ extension Fortress on Simulation {
       ..blessing = s.blessing
       ..cd = s.cd
       ..wear = s.wear;
+    if (s.type == 'gate') _guardPostLost(s);
     structures[structures.indexOf(s)] = next;
     _buildings.remove((s.x, s.y));
     _buildings[(tx, ty)] = next;
@@ -234,6 +236,7 @@ extension Fortress on Simulation {
   }
 
   void _remove(Structure s) {
+    _guardPostLost(s);
     structures.remove(s);
     _buildings.remove((s.x, s.y));
     _fieldDirty = true;

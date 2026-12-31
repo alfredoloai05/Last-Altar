@@ -301,6 +301,14 @@ class _ChroniclePageState extends State<ChroniclePage> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(line, style: hudLetter(13, hudCream)),
             ),
+          if (run.fallenGuards.isNotEmpty) ...[
+            const Divider(color: Color(0x66735532), height: 20),
+            _entry(
+              'Guardias caídos',
+              run.fallenGuards.reversed.join('\n'),
+              hudGold,
+            ),
+          ],
           if (run.fallenCompanions.isNotEmpty) ...[
             const Divider(color: Color(0x66735532), height: 20),
             _entry(

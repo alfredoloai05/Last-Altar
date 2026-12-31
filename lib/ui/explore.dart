@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart' hide Simulation;
 import 'package:last_altar/game/navigation.dart' show Cell, findPath;
 import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/game/world.dart' show hashCell;
-import 'package:last_altar/render/scene.dart' show petPortrait, paintWaysidePin;
+import 'package:last_altar/render/scene.dart'
+    show guardMarkers, petPortrait, paintWaysidePin;
 
 import 'companion_care.dart';
 import 'forge_progress.dart';
@@ -1046,13 +1047,23 @@ class _AtlasMap extends CustomPainter {
         c.drawLine(check.translate(-1, 2), check.translate(3, -2), p);
       }
     }
+    void ally(Offset pos, Color color) {
+      c.drawCircle(pos, 4, p..color = _ink);
+      c.drawCircle(pos, 2.8, p..color = color);
+    }
+
+    for (final guard in guardMarkers(sim)) {
+      final pos = at(guard.x, guard.y);
+      if (mapRect.contains(pos)) {
+        ally(pos, guard.atRisk ? hudGold : hudCyan);
+      }
+    }
     for (final unit in sim.units) {
       if (!_known(sim, unit.x.round(), unit.y.round())) continue;
       final pos = at(unit.x, unit.y);
       if (!mapRect.contains(pos)) continue;
       if (unit.friendly) {
-        c.drawCircle(pos, 4, p..color = _ink);
-        c.drawCircle(pos, 2.8, p..color = hudCyan);
+        ally(pos, hudCyan);
       } else {
         final side = unit.boss ? 11.0 : 5.0;
         c.save();

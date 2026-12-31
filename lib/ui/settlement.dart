@@ -3,6 +3,7 @@ import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart'
     show settlerPortrait, fortressPortrait;
 
+import 'guard_orders.dart';
 import 'hud_kit.dart';
 import 'relics.dart';
 
@@ -46,6 +47,7 @@ class _SettlementState extends State<SettlementPanel> {
       widget.initialResident ?? (post == null ? null : _suggest(post!));
   late Settler? pinned = selected;
   _Roster filter = _Roster.all;
+  Settler? commander;
 
   Settler? _suggest(Structure building, [List<Settler>? candidates]) {
     final assigned = sim.workerAt(building);
@@ -125,6 +127,11 @@ class _SettlementState extends State<SettlementPanel> {
     final first = filter == visible ? pinned : selected;
     if (first != null && shown.remove(first)) shown.insert(0, first);
     final who = selected ?? waiting.firstOrNull ?? residents.firstOrNull;
+    final canVisitGuard =
+        sim.canCommandGuards &&
+        !plans &&
+        who != null &&
+        (sim.mobilized(who) || sim.guardWounded(who));
     return ColoredBox(
       color: const Color(0xBE040818),
       child: SafeArea(
@@ -136,148 +143,172 @@ class _SettlementState extends State<SettlementPanel> {
               highlight: true,
               background: hudInk,
               padding: const EdgeInsets.all(10),
-              Column(
-                children: [
-                  Row(
-                    children: [
-                      const Sigil('temple', size: 35),
-                      const SizedBox(width: 7),
-                      Expanded(child: Text('Refugio', style: hudTitle(25))),
-                      _stat(
-                        'Camas',
-                        '${residents.length}/${sim.beds}',
-                        sim.beds < residents.length,
-                      ),
-                      const SizedBox(width: 14),
-                      _stat(
-                        'Raciones',
-                        '${sim.rations}/${sim.pantrySpace}',
-                        false,
-                      ),
-                      const SizedBox(width: 10),
-                      HudAction(
-                        'Cerrar',
-                        Icons.close,
-                        widget.close,
-                        tooltip: true,
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 10, color: Color(0x596D819E)),
-                  if (residents.length >= 4) ...[
-                    Row(
+              commander != null
+                  ? GuardOrders(
+                      sim: sim,
+                      initial: commander!,
+                      close: () => setState(() => commander = null),
+                    )
+                  : Column(
                       children: [
-                        for (final group in _Roster.values)
-                          Expanded(
-                            child: HudAction(
-                              '${group.label} · ${groups[group]!.length}',
-                              group.icon,
-                              groups[group]!.isEmpty
-                                  ? null
-                                  : () => _filter(group, groups[group]!),
-                              selected: visible == group,
-                              emphasis: visible == group,
-                              height: 40,
+                        Row(
+                          children: [
+                            const Sigil('temple', size: 35),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text('Refugio', style: hudTitle(25)),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: 34,
-                          child: SingleChildScrollView(
-                            key: ValueKey((visible, first)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                HudAction(
-                                  'Edificios',
-                                  Icons.construction,
-                                  () => setState(() => plans = !plans),
-                                  selected: plans,
+                            _stat(
+                              'Camas',
+                              '${residents.length}/${sim.beds}',
+                              sim.beds < residents.length,
+                            ),
+                            const SizedBox(width: 14),
+                            _stat(
+                              'Raciones',
+                              '${sim.rations}/${sim.pantrySpace}',
+                              false,
+                            ),
+                            const SizedBox(width: 10),
+                            HudAction(
+                              'Cerrar',
+                              Icons.close,
+                              widget.close,
+                              tooltip: true,
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 10, color: Color(0x596D819E)),
+                        if (residents.length >= 4) ...[
+                          Row(
+                            children: [
+                              for (final group in _Roster.values)
+                                Expanded(
+                                  child: HudAction(
+                                    '${group.label} · ${groups[group]!.length}',
+                                    group.icon,
+                                    groups[group]!.isEmpty
+                                        ? null
+                                        : () => _filter(group, groups[group]!),
+                                    selected: visible == group,
+                                    emphasis: visible == group,
+                                    height: 40,
+                                  ),
                                 ),
-                                if (waiting.isNotEmpty)
-                                  _caption('Solicitan refugio'),
-                                for (final s in waiting)
-                                  _face(s, !plans && s == who),
-                                if (shown.isNotEmpty) _caption('Habitantes'),
-                                for (final s in shown)
-                                  _face(s, !plans && s == who),
-                                if (who == null) ...[
-                                  const SizedBox(height: 14),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 34,
+                                child: SingleChildScrollView(
+                                  key: ValueKey((visible, first)),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
                                     children: [
-                                      for (final person in [
-                                        Settler.irene,
-                                        Settler.doros,
-                                        Settler.thais,
-                                      ])
-                                        settlerPortrait(person, size: 41),
+                                      HudAction(
+                                        'Edificios',
+                                        Icons.construction,
+                                        () => setState(() => plans = !plans),
+                                        selected: plans,
+                                      ),
+                                      if (waiting.isNotEmpty)
+                                        _caption('Solicitan refugio'),
+                                      for (final s in waiting)
+                                        _face(s, !plans && s == who),
+                                      if (shown.isNotEmpty)
+                                        _caption('Habitantes'),
+                                      for (final s in shown)
+                                        _face(s, !plans && s == who),
+                                      if (who == null) ...[
+                                        const SizedBox(height: 14),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            for (final person in [
+                                              Settler.irene,
+                                              Settler.doros,
+                                              Settler.thais,
+                                            ])
+                                              settlerPortrait(person, size: 41),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 9),
+                                        Text(
+                                          'Aún no hay habitantes',
+                                          style: hudLetter(13, hudMuted),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
+                                      const SizedBox(height: 8),
+                                      if (_canVisit && sim.canManageVillage)
+                                        HudAction(
+                                          'Ir a la aldea',
+                                          Icons.near_me_outlined,
+                                          () {
+                                            if (sim.visit('village'))
+                                              widget.close();
+                                          },
+                                          emphasis: who == null,
+                                        ),
                                     ],
                                   ),
-                                  const SizedBox(height: 9),
-                                  Text(
-                                    'Aún no hay habitantes',
-                                    style: hudLetter(13, hudMuted),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                                const SizedBox(height: 8),
-                                if (_canVisit && sim.canManageVillage)
-                                  HudAction(
-                                    'Ir a la aldea',
-                                    Icons.near_me_outlined,
-                                    () {
-                                      if (sim.visit('village')) widget.close();
-                                    },
-                                    emphasis: who == null,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 66,
-                          child: HudTablet(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            SingleChildScrollView(
-                              key: ValueKey((plans, who, post, post?.worker)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (!sim.canManageVillage)
-                                    _hint(
-                                      'Gestiona el refugio de día, en el exterior.',
-                                      warn: true,
-                                    ),
-                                  if (plans)
-                                    ..._plans()
-                                  else if (post case final building?)
-                                    ..._postDetails(building, who)
-                                  else if (who == null)
-                                    ..._intro()
-                                  else
-                                    ..._details(
-                                      who,
-                                      compact: residents.length >= 4,
-                                    ),
-                                ],
+                                ),
                               ),
-                            ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                flex: 66,
+                                child: HudTablet(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    10,
+                                    12,
+                                    10,
+                                  ),
+                                  SingleChildScrollView(
+                                    key: ValueKey((
+                                      plans,
+                                      who,
+                                      post,
+                                      post?.worker,
+                                    )),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        if (!sim.canManageVillage &&
+                                            !canVisitGuard)
+                                          _hint(
+                                            'Gestiona el refugio de día, en el exterior.',
+                                            warn: true,
+                                          ),
+                                        if (plans)
+                                          ..._plans()
+                                        else if (post case final building?)
+                                          ..._postDetails(building, who)
+                                        else if (who == null)
+                                          ..._intro()
+                                        else
+                                          ..._details(
+                                            who,
+                                            compact: residents.length >= 4,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),
@@ -304,7 +335,7 @@ class _SettlementState extends State<SettlementPanel> {
 
   Widget _face(Settler s, bool active) {
     final job = sim.workplace(s);
-    final need = sim.rescued(s) && (!sim.nourished(s) || !sim.sheltered(s));
+    final need = sim.rescued(s) && sim.missingShiftNeed(s) != null;
     return HudAction(
       s.title,
       Icons.person_outline,
@@ -322,10 +353,17 @@ class _SettlementState extends State<SettlementPanel> {
               children: [
                 Text(s.title, style: hudLetter(14, hudCream, true)),
                 Text(
-                  need
+                  sim.guardRisk(s)
+                      ? 'En riesgo'
+                      : sim.guardWounded(s)
+                      ? 'En reposo'
+                      : need
                       ? 'Necesita ayuda'
                       : workplaces[job?.type] ?? s.profession,
-                  style: hudLetter(12, need ? hudRose : hudMuted),
+                  style: hudLetter(
+                    12,
+                    need || sim.guardRisk(s) ? hudRose : hudMuted,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -346,6 +384,16 @@ class _SettlementState extends State<SettlementPanel> {
           widget.buildHouse,
           emphasis: true,
         );
+
+  Widget _orders(Settler who) => HudAction.illustrated(
+    'Órdenes de escuadra',
+    const Sigil('horn', size: 28),
+    () => setState(() => commander = who),
+    emphasis: true,
+  );
+
+  Widget _care(Settler who) =>
+      GuardCare(sim: sim, who: who, refresh: () => setState(() {}));
 
   Widget _building(String kind, {int level = 1}) => SizedBox.square(
     dimension: 39,
@@ -569,8 +617,12 @@ class _SettlementState extends State<SettlementPanel> {
       if (military)
         _hint(
           'Guardia nocturna · En armas ${sim.residents.where(sim.mobilized).length} de ${sim.residents.length}. '
-          'Un puesto por cuartel. Alcance de 5 casillas.',
+          'Un puesto por cuartel.',
         ),
+      if (military && present && job != null) ...[
+        if (sim.guardWounded(job)) _care(job),
+        _orders(job),
+      ],
       if (!present)
         _hint(
           'El puesto ya no está aquí. Vuelve a seleccionarlo en el mapa.',
@@ -613,6 +665,7 @@ class _SettlementState extends State<SettlementPanel> {
             ),
           ],
         ),
+        if (vacant && sim.guardWounded(who)) _care(who),
         if (!sim.rescued(who) || sim.missingShiftNeed(who) != null)
           ..._needs(who)
         else if (!operating)
@@ -697,6 +750,8 @@ class _SettlementState extends State<SettlementPanel> {
         ],
       ),
       SizedBox(height: compact ? 4 : 7),
+      if (job?.type == 'barracks') _orders(who),
+      if (sim.guardWounded(who)) _care(who),
       Wrap(
         spacing: 14,
         runSpacing: 3,
@@ -712,9 +767,15 @@ class _SettlementState extends State<SettlementPanel> {
             ),
         ],
       ),
-      if (!joined || !home || !fed) ...[
+      if (!joined || !home || !fed || sim.guardWounded(who)) ...[
         ..._needs(who),
         if (job != null && job.factory) _production(job),
+        if (job?.type == 'barracks' && sim.canManageVillage)
+          HudAction(
+            'Retirar de la guardia',
+            Icons.close,
+            () => setState(() => sim.setWork(who, null)),
+          ),
       ] else ...[
         if (!compact)
           _hint(
