@@ -118,6 +118,7 @@ extension Fortress on Simulation {
   bool _siteAvailable(int tx, int ty) {
     final cell = (tx, ty);
     return revealed(tx, ty) &&
+        _siteHazard(tx, ty) == null &&
         !_blocked(cell) &&
         !_occupiedByGuard(cell) &&
         !_buildings.containsKey(cell) &&
@@ -177,6 +178,7 @@ extension Fortress on Simulation {
       return 'El prisma se descubre al amanecer del día 3.';
     }
     if (!revealed(tx, ty)) return 'Explora esta zona primero.';
+    if (_siteHazard(tx, ty) case final danger?) return danger;
     if (!_siteAvailable(tx, ty)) return 'Elige un terreno libre y explorado.';
     if (!cost(type).entries.every((e) => (resources[e.key] ?? 0) >= e.value)) {
       return 'Faltan materiales para esta acción.';
@@ -471,6 +473,7 @@ extension Fortress on Simulation {
         continue;
       }
       if (!(s.tower || s.trap)) continue;
+      if (_inField('abyss', s.x, s.y)) continue;
       s.cd -= dt;
       if (s.cd > 0) continue;
       final sx = s.x.toDouble(), sy = s.y.toDouble();

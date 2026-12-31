@@ -99,6 +99,7 @@ class FlaskArt extends StatelessWidget {
       3 => (1.0, .39, .0),
       4 => (1.0, .81, .14),
       5 => (.68, .15, 1.0),
+      6 => (.24, 1.0, .94),
       _ => (1.0, .0, .0),
     };
     return ColorFiltered(
@@ -143,6 +144,7 @@ class SkillArt extends StatelessWidget {
       'Jardín' => 'Aurora',
       'Laberinto' => 'Bastión',
       'Cadena' => 'Galope',
+      'Falla' => 'Artesano',
       'Sangría' => 'Drenaje',
       'Cataclismo' => 'Abismo',
       'Apoteosis' => 'Halo',

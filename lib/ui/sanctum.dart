@@ -298,7 +298,7 @@ class _SanctumState extends State<Sanctum> {
           _ =>
             s.runeWeapon == null
                 ? 'Arma sin equipar'
-                : '${classes[s.runeWeapon!['id']]} · ${s.sigil.isEmpty ? 'Sin runa' : s.sigil}',
+                : '${itemTitle(s.runeWeapon!)} · ${s.sigil.isEmpty ? 'Sin runa' : s.sigil}',
         }, style: hudLetter(12, hudCyan, true)),
       ),
     ],
@@ -427,6 +427,7 @@ class _SanctumState extends State<Sanctum> {
                     'ember' => const Sigil('flame', size: 24),
                     'shard' => const Sigil('star', size: 24),
                     'ichor' => const SkillArt('Drenaje', size: 24),
+                    'bronze' => const Sigil('shield', size: 24),
                     _ => ResourceArt(e.key),
                   },
                   const SizedBox(width: 5),
@@ -474,6 +475,8 @@ class _SanctumState extends State<Sanctum> {
       details: [
         if (locked) _note('Recupera el sello de ${f.requirement}.', hudGold),
         if (showCost) _cost(f),
+        if (s.pinnedReaction case final Reaction r when tab != 'runes')
+          _note('Fijada · ${r.pair} · ${r.hint}', hudCyan),
         if (tab == 'spells') ...[
           _note(
             active

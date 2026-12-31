@@ -8,10 +8,12 @@ export 'entities.dart';
 
 part 'campaign.dart';
 part 'chronicle.dart';
+part 'challenge.dart';
 part 'patrol.dart';
 part 'arcana.dart';
 part 'recipes.dart';
 part 'discoveries.dart';
+part 'regions.dart';
 part 'settlement.dart';
 part 'city.dart';
 part 'districts.dart';
@@ -22,7 +24,10 @@ part 'omens.dart';
 part 'vow_trail.dart';
 part 'marble.dart';
 part 'combat.dart';
+part 'duels.dart';
+part 'reactions.dart';
 part 'enemies.dart';
+part 'sieges.dart';
 part 'explore.dart';
 part 'fortress.dart';
 part 'save.dart';
@@ -144,6 +149,7 @@ class Simulation {
   double? targetX, targetY;
   Unit? _markedEnemy;
   double? _chargeSince;
+  double _pauseLeft = 0;
   final _impacts = <CombatImpact>[];
   double _dodgeLeft = 0, _dodgeX = 0, _dodgeY = 0;
   double _harvest = 0;
@@ -159,7 +165,8 @@ class Simulation {
       respawn <= 0 && (dodging || _dx != 0 || _dy != 0 || targetX != null);
   double get facingX => _facingX;
   double get facingY => _facingY;
-  void _face(double dx, double dy) {
+  void _face(double dx, double dy, {bool action = false}) {
+    if (!action && _left('aimUntil') > 0) return;
     final length = math.sqrt(dx * dx + dy * dy);
     if (length < 1e-6) return;
     _facingX = dx / length;
@@ -176,13 +183,14 @@ class Simulation {
   String _prompt = '';
   List<Cell> _path = [];
   Cell? _lastSeen;
-  final _known = <Cell>{};
+  final _known = ExplorationMask();
   final _used = <Cell, int>{};
   final _field = FlowField(16);
   bool _fieldDirty = true;
   final _enemies = GridIndex<Unit>();
   final _buildings = <Cell, Structure>{};
   final _allies = <Unit>[];
+  Unit? _siegeBoss;
   final _duties = <Settler, _Duty>{};
   final _orders = <int, ({GuardOrder order, Cell? gate})>{};
   final _deployed = <_Defender>[];
@@ -215,7 +223,14 @@ class Simulation {
     announcedBoss = null;
   }
 
-  Simulation({required this.seed, required this.difficulty}) {
+  Simulation({
+    required this.seed,
+    required this.difficulty,
+    int worldRevision = World.latest,
+  }) {
+    if (worldRevision < 1 || worldRevision > World.latest)
+      throw const FormatException('Generador de mundo incompatible.');
+    _worldRevision = worldRevision;
     if (difficulty == 'Aprendiz') {
       altarHp = altarMax = 1400;
       resources.updateAll((_, v) => (v * 1.4).ceil());
@@ -257,6 +272,7 @@ class Simulation {
       }
     }
     _enemies.clear();
+    _siegeBoss = null;
     _allies.clear();
     _deployed.clear();
     for (final u in units) {
@@ -265,6 +281,7 @@ class Simulation {
         _allies.add(u);
       } else {
         _enemies.add(u.x, u.y, u);
+        if (u.boss) _siegeBoss = u;
       }
     }
   }
@@ -273,6 +290,12 @@ class Simulation {
     if (dt <= 0 || !dt.isFinite || over || choices.isNotEmpty) return;
     // UI calls at 30 Hz. Substeps also keep direct headless use stable.
     while (dt > 1e-9 && !over && choices.isEmpty) {
+      if (_pauseLeft > 0) {
+        final frozen = math.min(dt, _pauseLeft);
+        _pauseLeft -= frozen;
+        dt -= frozen;
+        continue;
+      }
       final slice = math.min(dt, 1 / 30);
       dt -= slice;
       _tick(slice);
@@ -295,10 +318,11 @@ class Simulation {
     }
     _messageTime -= dt;
     if (_messageTime <= 0 && _message.isNotEmpty) dismissNotice();
+    final recoveryTime = _inField('titan', x, y) ? dt * .4 : dt;
     for (var i = 0; i < cooldowns.length; i++) {
-      cooldowns[i] = math.max(0, cooldowns[i] - dt);
+      cooldowns[i] = math.max(0, cooldowns[i] - recoveryTime);
     }
-    _heroCooldown -= dt;
+    _heroCooldown -= recoveryTime;
     _guardCooldown -= dt;
     _invulnerable = math.max(0, _invulnerable - dt);
     guard = math.max(0, guard - dt);
@@ -331,7 +355,8 @@ class Simulation {
         _stepDodge(dt);
       } else {
         _dodgeLeft = 0;
-        _walk(dt);
+        if (!rooted)
+          _walk(_inField('poseidon', x, y) && !gathering ? dt * .45 : dt);
       }
       if (wasInside != inDungeon || choices.isNotEmpty) return;
     }

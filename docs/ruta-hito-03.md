@@ -1,10 +1,10 @@
 # LAST ALTAR · Del altar a la civilización
 
-**Ruta de hito/03 · Etapa 7 de 13 · Paso 21 de 39 en curso**
+**Ruta de hito/03 · Etapa 13 de 13 · Paso 39 de 39 en revisión**
 
 Empiezas con una espada y una llama. La primera vez que te alejas es para conseguir madera. Mucho después, sales a buscar una reliquia y dejas una ciudad a cargo de los habitantes que rescataste. Cuando vuelves, entiendes qué cambió gracias a ellos y qué te costó defenderla.
 
-Este documento propone la siguiente ampliación. El [estado de la versión jugable](estado.md) y la [guía de campaña](aventura.md) describen lo que funciona hoy. Las casillas de este plan se marcan después de probar y aceptar cada cambio.
+La rama de desarrollo llega al cierre técnico de la ruta. La [bitácora de validación](validacion-hito-03.md) separa las comprobaciones automáticas, la revisión de arte y lo que requiere el teléfono. El [estado de la versión jugable](estado.md) y la [guía de campaña](aventura.md) describen lo que funciona hoy. Las casillas de este plan se marcan después de probar y aceptar cada cambio.
 
 ## Cómo avanzamos
 
@@ -16,7 +16,7 @@ Este documento propone la siguiente ampliación. El [estado de la versión jugab
 
 ## Para revisar · De la cantera al reino
 
-Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional. En el paso 21 ya se puede recorrer el historial de ascensos.
+Los pasos 6 a 21 ya se pueden probar en la rama. Las casillas abiertas distinguen lo que aún está en revisión. Esta entrega reutiliza las ilustraciones del juego. La composición de la crónica es provisional. En el paso 21 ya se puede recorrer el historial de ascensos.
 
 | Paso | Dónde probarlo | Qué comprobar |
 |---|---|---|
@@ -32,12 +32,37 @@ Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 20 · 07.2 | Construir → Muros | Une tres tramos en L. Comprueba las cuatro orientaciones, añade un ramal en T y otro para cerrar una cruz. Prueba a mover, cancelar, desmontar y reconstruir un tramo junto a una puerta. Repite con piedra y mármol. |
 | 20 · 07.2 | Mundo → Mapa | Inicia una campaña y comprueba que no haya criptas ni portales en la zona revelada. Toca escombros para recuperar piedra, construye en su lugar y vuelve a cargar. Fija Hasta el fondo y sigue la pista hasta descubrir un acceso. Las partidas anteriores conservan sus entradas. |
 | 20 · 07.2 | Altar → Progreso → Barrios | Observa los trayectos diurnos entre casas y puestos. Revisa los cinco barrios, ubica una mina dañada en el mapa, vuelve y gestiona su turno. Comprueba que el reloj se mantiene en pausa. |
-| 21 · 07.3 (en curso) | Altar → Progreso → Servicios → Ver recuerdos | Asciende a Aldea. Cambia una construcción y alcanza Fuerte. Compara los dos planos, amplíalos y vuelve a cargar. Comprueba que el primero conserva el trazado anterior y que consultar el historial no modifica la partida. |
-| 21 · 07.3 (en curso) | Altar → Progreso y reparación de estructuras | Tras ascender, vuelve al mundo de día y observa la llama. Repara una mina dañada y visible. Comprueba que la curación automática y cargar la campaña no repiten los efectos. Repite con movimiento reducido. |
+| 21 · 07.3 | Altar → Progreso → Servicios → Ver recuerdos | Asciende a Aldea. Cambia una construcción y alcanza Fuerte. Compara los dos planos, amplíalos y vuelve a cargar. Comprueba que el primero conserva el trazado anterior y que consultar el historial no modifica la partida. |
+| 21 · 07.3 | Altar → Progreso y reparación de estructuras | Tras ascender, vuelve al mundo de día y observa la llama. Repara una mina dañada y visible. Comprueba que la curación automática y cargar la campaña no repiten los efectos. Repite con movimiento reducido. |
 
 En **07.3 · Elegir el destino** se eligen por separado las viviendas y las defensas. La primera comparación incluye campamento, aldea y mina. A (Olivar) combina paja y enredaderas, B (Egeo) usa tejas y piedra clara y C (Eclipse) combina pizarra y bronce.
 
 La segunda comparación cruza estas aldeas con tres estilos de muralla, puerta y torre. A (Olivar) usa caliza con enredaderas, B (Acrópolis) mármol y oro, C (Eclipse) basalto y bronce. Las nueve combinaciones usan la misma fortaleza del día 24, con puerta cerrada, al acercarse el héroe y en una noche de lluvia. El arte de la rama se conserva hasta la elección. Quedan la integración visual, los monumentos y las rutas divina y corrupta. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
+
+## Para revisar · Del duelo a la crónica
+
+| Paso | Dónde probarlo | Qué comprobar |
+|---|---|---|
+| 22 · 08.1 | Combate en movimiento | Marca un saqueador, avanza y gira. El héroe solo ataca cuando lo ordenas. |
+| 23 · 08.2 | [Duelo](duelos-y-forja.md) | Compara la carga de espada, arco y martillo. Prueba la esquiva perfecta con y sin pausa breve. |
+| 24 · 08.3 | Asedio de la fortaleza | Reconoce las señales de empuje, raíces, desarme y sabotaje. Prueba a salir del área o interrumpir. |
+| 25 · 09.1 | Forja → Códice | Busca los ingredientes de La Marea. Tras el sello de Hefesto y desde el día 21, fabrica Rompeolas y prueba su carga. |
+| 26 · 09.2 | [Reacciones](duelos-y-forja.md) | Fija la combinación, usa Escarcha y cambia al martillo. Prueba Rayo dentro y fuera del agua. |
+| 27 · 09.3 | Equipo y alquimia | Compara dos piezas y tres de La Marea, rompe el martillo y repáralo. Prepara Céfiro y usa Falla. |
+| 28 · 10.1 | [Estaciones](regiones.md) | Sigue una pista de temporada. Busca los incendios de verano y observa la recuperación del bosque. |
+| 29 · 10.2 | Aldeas y faros | Defiende o evacúa una aldea, escucha a un peregrino y decide si restauras el faro. |
+| 30 · 10.3 | Mapa → Huellas del viaje | Recorre más de doce lugares. Vuelve a uno antiguo después de guardar y comprueba sus cambios. |
+| 31 · 11.1 | Noche 75 | Lleva la marea lejos de la muralla, abandona la zona inundada y construye cuando retroceda. |
+| 32 · 11.2 | [Asedios](asedios.md) | Revisa las seis familias, sus señales de peligro, el contraataque y el premio en el bestiario. |
+| 33 · 11.3 | Diario y oráculo | Comprueba cómo los pactos cambian el asedio y que la partida continúa después de la decisión final. |
+| 34 · 12.1 | Pausa → Modo foto | Encuadra sin avanzar la partida. En Servicios compara dos ascensos a la misma escala. |
+| 35 · 12.2 | Crónica → Ficha | Cambia entre Ocaso, Llama y Reino. Prueba el ocultado del nombre y la repetición opcional. |
+| 36 · 12.3 | Campañas → Código de reto | Copia el código y empieza en un espacio libre. Comprueba el terreno y que no se copia el inventario. |
+| 37 · 13.1 | Ajustes | Cambia el volumen por canal, el tamaño del texto, el contraste, el movimiento y la vibración. |
+| 38 · 13.2 | [Validación de campaña](validacion-hito-03.md) | Compara la defensa activa, la pasiva y el plan de movilización en las cuatro dificultades. |
+| 39 · 13.3 | Revisión personal | Las pruebas en el dispositivo y la elección visual quedan abiertas. La rama de distribución espera autorización. |
+
+Las alternativas de vivienda y defensa del paso 21 siguen en revisión. El conjunto La Marea y los jefes aprovechan siluetas existentes. La expansión a doce biomas y los catálogos a largo plazo se mantienen en el horizonte de contenido.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -299,8 +324,8 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
 | 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes y ampliación de comercios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
-| Siete rangos, cinco barrios, planos de ascenso, celebraciones, reparación animada, avisos de servicios y mejoras acumulables | Arquitectura por etapas, monumentos y afinidades | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) · [Recuerdos](../lib/ui/city_history.dart) |
-| Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
+| Siete rangos, cinco barrios, planos de ascenso, celebraciones, reparación animada, avisos de servicios y mejoras acumulables | Elegir familias visuales y comprobar la lectura de cada afinidad | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) · [Recuerdos](../lib/ui/city_history.dart) |
+| Ataque manual, carga, contraataque y combinaciones | Validar el control en el teléfono | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación
 

@@ -17,6 +17,36 @@ class CityHistory extends StatefulWidget {
 
 class _CityHistoryState extends State<CityHistory> {
   late int index = widget.views.length - 1;
+  int? reference;
+
+  VoidCallback? _browse(int direction) {
+    var next = index + direction;
+    if (next == reference) next += direction;
+    if (next < 0 || next >= widget.views.length) return null;
+    return () => setState(() => index = next);
+  }
+
+  Widget _paired(CityMilestone view, CityMilestone other) => Expanded(
+    child: Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${view.rank.label}  ·  Día ${view.day}',
+            style: hudTitle(19),
+          ),
+        ),
+        Expanded(child: cityPlan(view, match: other)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${view.population} habitantes · ${view.buildings} estructuras',
+            style: hudLetter(13),
+          ),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -46,9 +76,23 @@ class _CityHistoryState extends State<CityHistory> {
             ),
             if (total > 1) ...[
               HudAction(
+                reference == null ? 'Comparar planos' : 'Ver un plano',
+                reference == null ? Icons.compare : Icons.close_fullscreen,
+                () => setState(() {
+                  if (reference == null) {
+                    reference = index;
+                    index = index == 0 ? total - 1 : 0;
+                  } else {
+                    index = reference!;
+                    reference = null;
+                  }
+                }),
+                tooltip: true,
+              ),
+              HudAction(
                 'Ascenso anterior',
                 Icons.chevron_left,
-                index > 0 ? () => setState(() => index--) : null,
+                _browse(-1),
                 tooltip: true,
               ),
               Padding(
@@ -61,7 +105,7 @@ class _CityHistoryState extends State<CityHistory> {
               HudAction(
                 'Ascenso siguiente',
                 Icons.chevron_right,
-                index + 1 < total ? () => setState(() => index++) : null,
+                _browse(1),
                 tooltip: true,
               ),
               const SizedBox(width: 10),
@@ -75,110 +119,130 @@ class _CityHistoryState extends State<CityHistory> {
           ],
         ),
         const Divider(height: 12, color: Color(0x596D819E)),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 62,
-                child: HudTablet(
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      gradient: RadialGradient(
-                        radius: .85,
-                        colors: [Color(0xff283e55), Color(0xff0a1427)],
+        if (reference case final left?)
+          Expanded(
+            child: InteractiveViewer(
+              maxScale: 4,
+              child: Row(
+                children: [
+                  _paired(widget.views[left], view),
+                  const VerticalDivider(color: hudMuted),
+                  _paired(view, widget.views[left]),
+                ],
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 62,
+                  child: HudTablet(
+                    DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: RadialGradient(
+                          radius: .85,
+                          colors: [Color(0xff283e55), Color(0xff0a1427)],
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              image: true,
+                              label:
+                                  'Plano de ${view.rank.label} con ${view.sites.length} estructuras',
+                              child: InteractiveViewer(
+                                key: ValueKey(view),
+                                maxScale: 4,
+                                child: cityPlan(view),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 5,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Entorno del altar · $side × $side   ·   Pellizca para ampliar',
+                                style: hudLetter(12, hudMuted),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    padding: const EdgeInsets.all(3),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 38,
+                  child: SingleChildScrollView(
+                    key: ValueKey(index),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Semantics(
-                            image: true,
-                            label:
-                                'Plano de ${view.rank.label} con ${view.sites.length} estructuras',
-                            child: InteractiveViewer(
-                              key: ValueKey(view),
-                              maxScale: 4,
-                              child: cityPlan(view),
-                            ),
-                          ),
+                        Text(
+                          'Día ${view.day}',
+                          style: hudLetter(14, hudCyan, true),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 5,
+                        const SizedBox(height: 4),
+                        Text(view.rank.label, style: hudTitle(24, hudCream)),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${view.population} habitantes · ${view.buildings} estructuras',
+                          style: hudLetter(13),
+                        ),
+                        if (outside > 0)
+                          Text(
+                            '$outside fuera del plano',
+                            style: hudLetter(12, hudMuted),
                           ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Entorno del altar · $side × $side   ·   Pellizca para ampliar',
-                              style: hudLetter(12, hudMuted),
+                        const Divider(height: 17, color: Color(0x596D819E)),
+                        Row(
+                          children: [
+                            Sigil(
+                              view.policy == CityPolicy.workshops
+                                  ? 'tools'
+                                  : 'wall',
+                              size: 29,
                             ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                view.policy.label,
+                                style: hudTitle(18),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          view.policy.benefit,
+                          style: hudLetter(13, hudMuted),
+                        ),
+                        const SizedBox(height: 11),
+                        Text(
+                          affinity,
+                          style: hudLetter(
+                            13,
+                            view.affinity < 0 ? hudTwilight : hudGold,
+                            true,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  padding: const EdgeInsets.all(3),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 38,
-                child: SingleChildScrollView(
-                  key: ValueKey(index),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Día ${view.day}',
-                        style: hudLetter(14, hudCyan, true),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(view.rank.label, style: hudTitle(24, hudCream)),
-                      const SizedBox(height: 5),
-                      Text(
-                        '${view.population} habitantes · ${view.buildings} estructuras',
-                        style: hudLetter(13),
-                      ),
-                      if (outside > 0)
-                        Text(
-                          '$outside fuera del plano',
-                          style: hudLetter(12, hudMuted),
-                        ),
-                      const Divider(height: 17, color: Color(0x596D819E)),
-                      Row(
-                        children: [
-                          Sigil(
-                            view.policy == CityPolicy.workshops
-                                ? 'tools'
-                                : 'wall',
-                            size: 29,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(view.policy.label, style: hudTitle(18)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(view.policy.benefit, style: hudLetter(13, hudMuted)),
-                      const SizedBox(height: 11),
-                      Text(
-                        affinity,
-                        style: hudLetter(
-                          13,
-                          view.affinity < 0 ? hudTwilight : hudGold,
-                          true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
       ],
     );
   }

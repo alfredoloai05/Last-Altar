@@ -1,4 +1,4 @@
-// Run: dart tool/survival.dart [seed] [nights] [mode] [active|revive|passive|ranger|rangerRevive]
+// Run: dart tool/survival.dart [seed] [nights] [mode] [active|revive|passive|army|armyCheck|ranger|rangerRevive]
 // A reproducible player policy, with no changes to the simulation's state,
 // starting resources, clocks, damage, XP or random stream. No rendering.
 import 'dart:convert';
@@ -70,6 +70,7 @@ enum _Policy {
   active,
   revive,
   passive,
+  army,
   ranger,
   rangerRevive;
 
@@ -86,7 +87,8 @@ class _Player {
   int _nextSupply = 0, _morning = 0, _allocated = 0;
   int choices = 0, casts = 0, harvests = 0, repairs = 0, upgrades = 0;
   int attacks = 0;
-  int _production = 0;
+  int _production = 0, _enlisted = 0, _fielded = 0;
+  final _checkpoints = <String, Object>{};
   final _sacrificeNights = <int>[];
   int _sacrificesDuringBoss = 0;
   int? _archersOnDayFive;
@@ -173,10 +175,61 @@ class _Player {
     return false;
   }
 
+  // Spend the same supplies a human would. No invented residents or free posts.
+  bool _garrison() {
+    if (sim.day < 2 || !sim.canManageVillage) return false;
+    for (final who in sim.residents) {
+      if (sim.guardWounded(who) && sim.treatGuard(who)) return true;
+      if (!sim.nourished(who) && sim.serveMeal(who)) return true;
+    }
+    bool build(String kind) {
+      if (!_afford(sim.cost(kind))) return false;
+      for (final (x, y) in const [
+        (-2, 1),
+        (1, -2),
+        (2, -1),
+        (-1, 2),
+        (3, 2),
+        (-2, -3),
+        (2, 3),
+        (-1, -3),
+      ]) {
+        if (sim.build(kind, x, y)) return true;
+      }
+      return false;
+    }
+
+    // The first visitors need a bed already built at dawn on day three.
+    if (sim.beds < 2) return build('house');
+    if (sim.residents.length < 2 && sim.refugees.isNotEmpty) {
+      if (sim.residents.length >= sim.beds) return build('house');
+      if (sim.welcome(sim.refugees.first)) return true;
+    }
+    if (sim.residents.isEmpty) return false;
+    if (!sim.structures.any((b) => b.type == 'farm') && build('farm'))
+      return true;
+    if (sim.day < 6) return false;
+    for (final who in sim.residents) {
+      if (sim.mobilized(who) || sim.missingShiftNeed(who) != null) continue;
+      final post = sim.structures
+          .where((b) => b.type == 'barracks' && b.worker == null)
+          .firstOrNull;
+      if (post == null) return build('barracks');
+      if (sim.setWork(who, post)) {
+        _enlisted++;
+        sim.organizeGuard(who, role: GuardRole.archer, squad: 1);
+        sim.commandSquad(1, GuardOrder.rally);
+        return true;
+      }
+    }
+    return false;
+  }
+
   // At most one economic action per second. No changes are made to the
   // fields returned from the game or inventory.
   void _economy() {
     if (_repair()) return;
+    if (policy == _Policy.army && _garrison()) return;
     if (policy.trades && _rangerSupplies()) return;
     final weapon = workshop.equipped(0);
     if (weapon != null && weapon['life'] < 25 && sim.resources['iron']! >= 2) {
@@ -272,6 +325,16 @@ class _Player {
           _killsPerNight.add(sim.kills - _lastKills);
           _lastKills = sim.kills;
         }
+        if (const [5, 10, 25, 50, 100, 125, 150].contains(_morning)) {
+          _checkpoints['$_morning'] = {
+            'nivel': sim.level,
+            'bajas': sim.kills,
+            'muertes': sim.deaths,
+            'jefes': sim.bosses,
+            'altar': sim.altarHp.round(),
+            'soldados': _fielded,
+          };
+        }
         _morning = sim.day;
         if (sim.day == 5) {
           _archersOnDayFive = sim.structures
@@ -301,6 +364,10 @@ class _Player {
           );
         }
         if (sim.night) {
+          if (policy == _Policy.army && tick % 90 == 0) {
+            final ready = sim.residents.where(sim.guardReady).length;
+            if (ready > _fielded) _fielded = ready;
+          }
           if (policy != _Policy.passive) {
             if (tick % 90 == 0) _repair();
             _fight();
@@ -332,6 +399,9 @@ class _Player {
     }
     return {
       'dificultad': sim.difficulty,
+      'hitos': _checkpoints,
+      'alistamientos': _enlisted,
+      'maximoDeGuardiasActivos': _fielded,
       'resultado': sim.over
           ? 'derrota'
           : sim.nightsSurvived >= limit
@@ -370,13 +440,85 @@ class _Player {
   }
 }
 
+// Replay a single night from the same campaign snapshot. Only one copy
+// stands down the garrison. Neither receives hero attacks or repairs.
+Map<String, Object> _compareGuards(int seed, String mode, int night) {
+  final player = _Player(seed, mode, _Policy.army);
+  if (night > 1) player.run(night - 1);
+  final original = player.sim;
+  final ready = original.residents.where(original.guardReady).length;
+  final result = <String, Object>{
+    'dificultad': mode,
+    'noche': night,
+    'guardiasDisponibles': ready,
+  };
+  if (original.over || original.day != night || ready == 0) {
+    return result
+      ..['resultado'] = original.over
+          ? 'derrota anterior'
+          : original.day != night
+          ? 'presupuesto agotado'
+          : 'sin guardias';
+  }
+  final checkpoint = jsonEncode(original.toJson());
+  for (final mobilize in [true, false]) {
+    final s = Simulation.fromJson(jsonDecode(checkpoint));
+    if (!mobilize) {
+      for (final who in s.residents.where(s.mobilized).toList()) {
+        if (!s.setWork(who, null))
+          throw StateError('No se pudo licenciar al guardia.');
+      }
+    }
+    s.skipDay();
+    if (!s.night) throw StateError('No se pudo iniciar el asedio.');
+    var minimum = s.altarHp;
+    final deployed = <Settler>{};
+    for (int tick = 0; tick < 45000 && s.night && !s.over; tick++) {
+      if (s.choices.isNotEmpty) {
+        s.choose(0);
+        continue;
+      }
+      if (s.showingBoss) s.skipAnnouncement();
+      s.step(1 / 30);
+      if (s.altarHp < minimum) minimum = s.altarHp;
+      if (mobilize && deployed.length < ready) {
+        for (final who in s.residents) {
+          if (s.guardPosition(who) != null) deployed.add(who);
+        }
+      }
+    }
+    if (s.night && !s.over) throw StateError('Asedio inconcluso.');
+    result[mobilize ? 'conGuardia' : 'sinGuardia'] = {
+      'soldadosEnCampo': deployed.length,
+      if (s.extra['watchDay'] == night) 'parte': s.extra['watchReport'] as List,
+      'sobrevive': !s.over,
+      'minimoAltar': minimum.round(),
+      'muertes': s.deaths - original.deaths,
+      'bajas': s.kills - original.kills,
+      'estructurasPerdidas': original.structures.length - s.structures.length,
+    };
+  }
+  return result..['resultado'] = 'comparado';
+}
+
 void main(List<String> args) {
   final seed = args.isEmpty ? 240425 : int.parse(args[0]);
   final nights = args.length < 2 ? 10 : int.parse(args[1]);
-  RangeError.checkValueInInterval(nights, 1, 100);
-  final modes = args.length > 2 ? [args[2]] : _modes;
+  RangeError.checkValueInInterval(nights, 1, 250);
+  final modes = args.length > 2 && args[2] != 'all' ? [args[2]] : _modes;
   if (!_modes.contains(modes.first))
     throw ArgumentError('Modo no válido. Elige entre ${_modes.join(", ")}.');
+  if (args.length > 3 && args[3] == 'armyCheck') {
+    stdout.writeln(
+      const JsonEncoder.withIndent('  ').convert({
+        'semilla': seed,
+        'comparaciones': [
+          for (final mode in modes) _compareGuards(seed, mode, nights),
+        ],
+      }),
+    );
+    return;
+  }
   final policy = args.length > 3
       ? _Policy.values.byName(args[3])
       : _Policy.active;

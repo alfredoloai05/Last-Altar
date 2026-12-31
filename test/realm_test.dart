@@ -289,6 +289,66 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Foto y repetición desde pausa conservan el reloj y el encuadre',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(568, 320);
+      t.view.padding = const FakeViewPadding(left: 38, right: 38, bottom: 12);
+      addTearDown(t.view.reset);
+      final a = _Memory()..settings.addAll({'replay': true, 'larger': true});
+      await a.save(
+        1,
+        Simulation(seed: 417, difficulty: 'Héroe')
+          ..extra['journalDay'] = 1
+          ..setOutingHidden(true),
+      );
+      await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: Realm(a, audio: false))),
+      );
+      await t.tap(find.text('Continuar'));
+      await pumpUntil(
+        t,
+        find.byWidgetPredicate((w) => w is GameHud && w.scene.isLoaded),
+      );
+      final hud = t.widget<GameHud>(find.byType(GameHud));
+      for (int i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 150));
+      }
+      await t.tap(find.byTooltip('Pausa'));
+      await t.pump();
+      final time = hud.sim.elapsed;
+      final original = (hud.scene.zoom, hud.scene.viewFocus);
+      Future<void> press(String label) async {
+        final target = find.text(label).first;
+        await t.ensureVisible(target);
+        await t.pump();
+        await t.tap(target);
+        await t.pump(const Duration(milliseconds: 300));
+      }
+
+      await press('Modo foto');
+      final pan = find.byKey(const ValueKey('photo-pan'));
+      await t.drag(pan, const Offset(55, 0));
+      await t.pump();
+      expect(hud.scene.viewFocus, isNot(original.$2));
+      await t.tap(pan);
+      await t.pump();
+      expect(find.text('Guardar PNG'), findsNothing);
+      await t.tap(pan);
+      await t.pump();
+      await press('Volver a pausa');
+      expect((hud.scene.zoom, hud.scene.viewFocus), original);
+      await press('Últimos instantes');
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byTooltip('Cerrar repetición'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(hud.sim.elapsed, time);
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    },
+  );
+
   testWidgets('Campaña, pausa de sistema, guardado y regreso', (t) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(640, 320);

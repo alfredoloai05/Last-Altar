@@ -58,6 +58,43 @@ const resourcesEs = {
 };
 const types = ['Arma', 'Armadura', 'Talismán'];
 
+/// Keep the base equipment IDs. Appearance, durability, trading and existing
+/// saves still work with an ordinary hammer, cuirass or amulet.
+enum TidePiece {
+  mantle(
+    10,
+    2,
+    'Coraza de sal',
+    'Los primeros herreros templaban el bronce con agua de mar. Suma 2 de defensa.',
+    {'iron': 16, 'crystal': 3, 'bronze': 1},
+  ),
+  pendant(
+    11,
+    3,
+    'Nudo de Nereo',
+    'Guarda el ritmo de las mareas. La réplica tras esquivar dura medio segundo más.',
+    {'gold': 32, 'crystal': 5, 'bronze': 1},
+  ),
+  hammer(
+    5,
+    4,
+    'Rompeolas',
+    'Hefesto hundió su yunque para apagar la última fragua del Olimpo. Sus golpes cargados mojan al objetivo durante 4 s. Sigue con Rayo.',
+    {'iron': 32, 'crystal': 8, 'divine': 2, 'bronze': 2},
+  );
+
+  const TidePiece(this.base, this.rank, this.title, this.story, this.price);
+  final int base, rank;
+  final String title, story;
+  final Map<String, int> price;
+  int get day => reinforcementDay(rank);
+  static TidePiece? of(Data item) => values
+      .where((piece) => item['tide'] == piece.name && item['id'] == piece.base)
+      .firstOrNull;
+}
+
+String itemTitle(Data item) => TidePiece.of(item)?.title ?? classes[item['id']];
+
 /// Dedications are paid once per piece. Two pieces give a small bonus,
 /// three require committing both the weapon and the two equipment slots.
 enum Regalia {
@@ -124,6 +161,7 @@ class Workshop {
       )
       .length;
   String dedicate(Data entry, Regalia set) {
+    if (TidePiece.of(entry) != null) return 'Esta pieza pertenece a la Marea';
     if (!bag.contains(entry) ||
         entry['life'] <= 0 ||
         s.over ||
@@ -165,6 +203,14 @@ class Workshop {
     final w = weapon == null || weapon['life'] == 0 ? null : weapon;
     final int id = w?['id'] ?? 0;
     final int bonus = w?['power'] ?? 0;
+    final tides = {
+      for (final item in bag)
+        if (item['equipped'] == true && item['life'] > 0)
+          if (TidePiece.of(item) case final TidePiece piece) piece,
+    };
+    d['forgeSet'] = tides.length;
+    d['breakerHammer'] = tides.contains(TidePiece.hammer);
+    d['counterCharm'] = tides.contains(TidePiece.pendant);
     final int accessory = equipped(2)?['power'] ?? 0;
     final int defense = equipped(1)?['power'] ?? 0;
     final aegis = setCount(Regalia.aegis),
@@ -191,6 +237,7 @@ class Workshop {
             : 0);
     d['armor'] =
         value('Resistencia') +
+        (tides.contains(TidePiece.mantle) ? 2 : 0) +
         (aegis >= 2 ? 3 : 0) +
         defense ~/ 2 +
         (id == 2 ? 4 : 0) -
@@ -214,7 +261,7 @@ class Workshop {
     };
   }
 
-  void tick() {
+  void _settleWear() {
     final hits = value('hits');
     if (hits != value('wear')) {
       final w = equipped(0);
@@ -230,6 +277,10 @@ class Workshop {
       }
       d['wear'] = hits;
     }
+  }
+
+  void tick() {
+    _settleWear();
     for (final k in ['relics', 'chests']) {
       if (value(k) > value('claimed$k') && bag.length < space) {
         final i = value('claimed$k') + 1;
@@ -290,6 +341,7 @@ class Workshop {
 
   void equip(Data item) {
     if (!bag.contains(item)) return;
+    _settleWear();
     final on = item['equipped'] as bool;
     for (final e in bag) {
       if (slot(e['id']) == slot(item['id'])) e['equipped'] = false;
@@ -322,6 +374,28 @@ class Workshop {
     return 'Has forjado ${classes[id]}';
   }
 
+  String? tideLock(TidePiece piece) {
+    if (!s.legendSolved('hephaestus')) return 'Restaura el yunque de Hefesto';
+    if (bag.any((item) => TidePiece.of(item) == piece)) return 'En tu mochila';
+    if (s.day < piece.day) return 'Disponible el día ${piece.day}';
+    return null;
+  }
+
+  String forgeTide(TidePiece piece) {
+    final reason = tideLock(piece);
+    if (reason != null) return reason;
+    if (bagFull) return 'Necesitas espacio en la mochila';
+    if (!s.spendTideMaterials(piece.price))
+      return 'Revisa los materiales o vuelve al exterior';
+    create(piece.base, piece.rank);
+    bag.last['tide'] = piece.name;
+    d['lesson:forge'] = true;
+    if (equipped(types.indexOf(slot(piece.base))) == null) equip(bag.last);
+    s.recordMilestone('Forjaste ${piece.title}.');
+    s.gainXp(12);
+    return 'Has forjado ${piece.title}';
+  }
+
   int improveDay(Data e) => reinforcementDay((e['rank'] as int) + 1);
 
   Map<String, int> improveCost(Data e) {
@@ -331,6 +405,7 @@ class Workshop {
 
   String improve(Data e) {
     if (!bag.contains(e) || e['rank'] >= 5) return 'Rango máximo';
+    _settleWear();
     final unlock = improveDay(e);
     if (s.day < unlock) return 'Mejora disponible al amanecer del día $unlock';
     final n = (e['rank'] as int) + 1;
@@ -344,6 +419,7 @@ class Workshop {
   }
 
   String repair(Data e) {
+    _settleWear();
     if (!bag.contains(e) || e['life'] == 100) return 'La pieza está intacta';
     if (!pay({'iron': 2})) return 'Necesitas 2 de hierro';
     e['life'] = 100;

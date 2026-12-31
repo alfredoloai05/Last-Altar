@@ -1015,11 +1015,7 @@ const _fieldNotes = {
   'bomber': 'Explota al alcanzar su objetivo.',
   'runner': 'Avanza deprisa hacia el altar.',
   'hydra': 'Se regenera al atacar. Vulnerable al fuego.',
-  'titan': 'Golpea su objetivo y el suelo bajo sus pies.',
   'minotaur': 'Carga hasta el punto marcado. Sal del círculo.',
-  'medusa': 'Drena energía en el área marcada.',
-  'hades': 'Invoca cultistas y resiste el fuego.',
-  'abyss': 'Manifestación ancestral. Ataca mientras carga su golpe.',
 };
 
 /// Can occupy a whole scrolling tab or flow inside a longer statistics page.
@@ -1073,7 +1069,14 @@ class Bestiary extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(_fieldNotes[id] ?? '', style: _small),
+                          if (Siege.byType[id] case final siege?) ...[
+                            Text(siege.advice, style: _small),
+                            Text(
+                              siege.spoils,
+                              style: _small.copyWith(color: _gold),
+                            ),
+                          ] else
+                            Text(_fieldNotes[id] ?? '', style: _small),
                         ],
                       ),
                     ),

@@ -21,7 +21,10 @@ Widget bossPortrait(String type, {bool enraged = false, bool charged = false}) {
       : enraged
       ? _BossPose.fury
       : _BossPose.ready;
-  return _SheetPortrait(boss.asset, boss.crop(pose));
+  final portrait = _SheetPortrait(boss.asset, boss.crop(pose));
+  return boss.dye == null
+      ? portrait
+      : ColorFiltered(colorFilter: boss.dye!, child: portrait);
 }
 
 class _SheetPortrait extends StatefulWidget {

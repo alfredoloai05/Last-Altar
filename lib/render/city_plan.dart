@@ -2,7 +2,7 @@ part of 'scene.dart';
 
 /// Render only what the charter recorded. A plan has no simulation of its
 /// own and doesn't read today's terrain, population, gates or wall layout.
-Widget cityPlan(CityMilestone view) {
+Widget cityPlan(CityMilestone view, {CityMilestone? match}) {
   final tier = _stage(view.affinity).sign;
   final names = {
     for (final site in view.sites)
@@ -20,6 +20,7 @@ Widget cityPlan(CityMilestone view) {
         child: CustomPaint(
           painter: _CityPlan(
             view,
+            match,
             Map.fromIterables(names, result.requireData),
           ),
           child: const SizedBox.expand(),
@@ -30,12 +31,13 @@ Widget cityPlan(CityMilestone view) {
 }
 
 class _CityPlan extends CustomPainter {
-  const _CityPlan(this.view, this.sheets);
+  const _CityPlan(this.view, this.match, this.sheets);
+  final CityMilestone? match;
   final CityMilestone view;
   final Map<String, ui.Image> sheets;
 
   @override
-  bool shouldRepaint(_CityPlan old) => old.view != view;
+  bool shouldRepaint(_CityPlan old) => old.view != view || old.match != match;
 
   @override
   void paint(Canvas c, Size size) {
@@ -46,7 +48,11 @@ class _CityPlan extends CustomPainter {
     final models = <(Offset, CitySite, _Architecture)>[];
     var bounds = const Rect.fromLTRB(-92, -78, 92, 34);
     for (final site in view.sites) {
-      final model = _Architecture(site.type, site.level, tier);
+      final model = _Architecture(
+        site.type,
+        _masonry(site.type, site.level, view.rank),
+        tier,
+      );
       final p = mapProjection(site.x, site.y) * 8;
       if (site.type == 'wall' || site.type == 'gate') {
         ramparts.add((site.x, site.y));
@@ -56,6 +62,15 @@ class _CityPlan extends CustomPainter {
         Rect.fromLTRB(p.dx - half, p.dy - model.top, p.dx + half, p.dy + 18),
       );
       models.add((p, site, model));
+    }
+    // Both sides of a comparison use the same world origin and field of view.
+    if (match != null) {
+      for (final site in [...view.sites, ...match!.sites]) {
+        final p = mapProjection(site.x, site.y) * 8;
+        bounds = bounds.expandToInclude(
+          Rect.fromLTRB(p.dx - 50, p.dy - 106, p.dx + 50, p.dy + 26),
+        );
+      }
     }
     final frame = bounds.inflate(12);
     final scale = math.min(
@@ -138,6 +153,16 @@ class _CityPlan extends CustomPainter {
         stamp();
       } else {
         _drawJoint(c, art, joint, stamp);
+      }
+      if (site.type == 'altar') {
+        _cityBraziers(
+          c,
+          sheets[art.sheet.asset]!,
+          view.rank,
+          tier,
+          style,
+          _Lighting.day,
+        );
       }
       c.restore();
     }

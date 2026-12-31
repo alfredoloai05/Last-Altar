@@ -91,6 +91,14 @@ void main() {
         await t.pump(const Duration(seconds: 3));
         await _tap(t, find.byTooltip('Ascenso siguiente'));
         _expectView(CityRank.fort, 8, CityPolicy.bastions);
+        await _tap(t, find.byTooltip('Comparar planos'));
+        expect(find.text('Aldea  ·  Día 7'), findsOneWidget);
+        expect(find.text('Fuerte  ·  Día 8'), findsOneWidget);
+        // Neither arrow should replace the other plan with the fixed one.
+        await _tap(t, find.byTooltip('Ascenso siguiente'));
+        expect(find.text('Aldea  ·  Día 7'), findsOneWidget);
+        await _tap(t, find.byTooltip('Ver un plano'));
+        _expectView(CityRank.fort, 8, CityPolicy.bastions);
         await _tap(t, find.byTooltip('Volver a Servicios'));
         expect(find.text('Memoria del altar'), findsNothing);
         expect(find.text('Camino al reino'), findsOneWidget);

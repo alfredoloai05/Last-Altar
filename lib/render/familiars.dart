@@ -153,12 +153,13 @@ extension _Pack on AltarScene {
     int row,
     int pose,
     Offset p,
-    bool mirror,
-  ) {
+    bool mirror, {
+    bool stone = false,
+  }) {
     if (_landscapes == null) return;
     _atlas.stamp(
       c,
-      (animal, row, pose),
+      (animal, row, pose, stone),
       p,
       (b) {
         b.c.scale(2);
@@ -167,6 +168,9 @@ extension _Pack on AltarScene {
           animal.crop(row, pose),
           animal.placement(row, pose),
           Paint()
+            ..colorFilter = stone
+                ? const ColorFilter.mode(Color(0xcc898f90), BlendMode.srcATop)
+                : null
             ..isAntiAlias = false
             ..filterQuality = FilterQuality.medium,
         );
@@ -209,16 +213,17 @@ extension _Pack on AltarScene {
   }
 
   void _companion(Canvas c, Unit u, Offset p, _Familiar animal) {
+    final stone = sim.petrified(u);
     final row = u.friendly ? _bondRow(sim.affinity) : 0;
     final gait = _strides[u] ??= _Gait();
-    final wave = _t * 4 + animal.index;
+    final wave = stone ? 0.0 : _t * 4 + animal.index;
     const wings = [0, 1, 2, 3, 4, 3, 2, 1];
     var pose = animal.flying
         ? wings[((_t * (u.slow > 0 ? 8 : 15)).floor() + animal.index * 3) % 8]
         : gait.sample(_t, u.x, u.y, sim.inDungeon);
     var mirror = u.dirX < u.dirY;
     double pounce = 0;
-    if (u.friendly && u.cd > (animal == _Familiar.wolf ? .4 : .76)) {
+    if (!stone && u.friendly && u.cd > (animal == _Familiar.wolf ? .4 : .76)) {
       for (final s in sim.shots.reversed) {
         if (s.source != null ||
             s.byHero ||
@@ -267,7 +272,7 @@ extension _Pack on AltarScene {
               ? 0xff77ffdb
               : 0xffed5e60,
         );
-        if (phoenix || row != 0) {
+        if (!stone && (phoenix || row != 0)) {
           final focus = animal.flying ? center : center.translate(0, -16);
           _glow(
             c,
@@ -292,7 +297,16 @@ extension _Pack on AltarScene {
             );
           }
         }
-        _stampAnimal(c, animal, row, pose, center, mirror);
+        _stampAnimal(
+          c,
+          animal,
+          row,
+          stone ? 0 : pose,
+          center,
+          mirror,
+          stone: stone,
+        );
+        if (stone) _gem(c, center.translate(0, -height - 9), 0xffc2ed4f);
         if (u.hp < u.maxHp)
           _health(
             c,

@@ -7,6 +7,11 @@ const _phaseNotices = {
 
 extension Enemies on Simulation {
   bool _bossAction(Unit u, double dt) {
+    final state = u.siege;
+    if (state != null) {
+      state.field = math.max(0, state.field - dt);
+      state.opening = math.max(0, state.opening - dt);
+    }
     // Retain crossed thresholds through a charge even if the hydra heals
     // before its next turn. The current telegraphed area remains unchanged.
     final threshold = u.hp <= u.maxHp * .25
@@ -19,7 +24,10 @@ extension Enemies on Simulation {
       u.wind -= dt;
       if (u.wind <= 0) {
         final damage = _damage(u);
-        _areaStrike(u, u.tx, u.ty, 2, damage * 2.3);
+        final before = hp;
+        final nearby = respawn <= 0 && dist2(x, y, u.x, u.y) <= 64;
+        final diverted = _groundThunder(u);
+        if (!diverted) _areaStrike(u, u.tx, u.ty, 2, damage * 2.3);
         // A perfect counter can end the fight mid-pattern. A fallen hydra
         // must not heal itself or launch the remaining flank strikes.
         if (u.hp <= 0) return true;
@@ -37,8 +45,6 @@ extension Enemies on Simulation {
             if (_invulnerable <= 0 && dist2(x, y, u.tx, u.ty) < 4) {
               energy = math.max(0, energy - 32);
             }
-          case 'hades':
-            if (units.length < 1000) _spawn('warlock', u.x, u.y, rank: u.rank);
           case 'abyss':
             if (_invulnerable <= 0 && dist2(x, y, u.tx, u.ty) <= 4) {
               energy = math.max(0, energy - 22);
@@ -48,6 +54,8 @@ extension Enemies on Simulation {
           case 'titan':
             _areaStrike(u, u.x, u.y, 2, damage);
         }
+        if (u.hp <= 0 || altarHp <= 0) return true;
+        _resolveSiege(u, nearby && before == hp, diverted);
         u.special = u.enraged
             ? 2.6
             : u.phase == 2
@@ -76,6 +84,7 @@ extension Enemies on Simulation {
         ? 1.25
         : 1.5;
     u.state = 'charge';
+    _prepareSiege(u);
     shots.add(Shot.fromUnit('warn', u, u.tx, u.ty, u.wind));
     return true;
   }
@@ -157,11 +166,16 @@ extension Enemies on Simulation {
     u.cd -= dt;
     u.special -= dt;
     u.slow -= dt;
+    if (u.traceLeft > 0) {
+      u.traceLeft -= dt;
+      if (u.traceLeft <= 0) u.trace = '';
+    }
     if (u.poison > 0) {
       u.poison -= dt;
       _hit(u, dt * (4.5 + .5 * day));
       if (u.hp <= 0) return;
     }
+    if (!u.boss && _resolveThreat(u, dt)) return;
     if (u.boss && _bossAction(u, dt) || _support(u)) return;
     final speed = switch (u.type) {
       'runner' => 2.15,
@@ -184,7 +198,7 @@ extension Enemies on Simulation {
       'archer' => 4.4,
       'warlock' => 3.8,
       'healer' || 'summoner' => 2.6,
-      'hydra' || 'hades' || 'medusa' => 3.1,
+      'hydra' || 'hades' || 'medusa' || 'poseidon' || 'zeus' => 3.1,
       _ => 1.12,
     };
     final ignoreHero =
@@ -277,6 +291,11 @@ extension Enemies on Simulation {
     }
     u.state = 'attack';
     if (u.cd > 0) return;
+    if (!u.boss &&
+        ally == null &&
+        soldier == null &&
+        _prepareThreat(u, target, tx, ty))
+      return;
     u.cd = (u.enraged ? .7 : 1.15) * (reach > 2 ? 1.28 : 1);
     final damage = _damage(u);
     if (u.type == 'bomber') {

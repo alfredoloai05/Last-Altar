@@ -254,7 +254,7 @@ class _Comparison extends StatelessWidget {
                 ),
                 _fit(
                   Text(
-                    '${classes[current['id']]} +${current['power']}',
+                    '${itemTitle(current)} +${current['power']}',
                     style: hudLetter(13, hudCream, true),
                   ),
                 ),

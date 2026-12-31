@@ -41,6 +41,10 @@ enum _Prop {
   static _Prop select(String type, int v, String land) => switch (type) {
     'wood' when land == 'void' || land == 'hades' => spectral,
     'wood' when land == 'ash' => oak,
+    'wildfire' => oak,
+    'regrowth' => scrub,
+    'archive' => portico,
+    'beacon' => masonry,
     'wood' => const [olive, pine, oak, cypress][v],
     'stone' => stone,
     'iron' => ore,

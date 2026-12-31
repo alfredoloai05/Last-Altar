@@ -50,6 +50,8 @@ Vuelve junto al altar y pulsa **Entregar el Ojo**. La ofrenda revela hasta cuatr
 
 ## Combate con dos pulgares
 
+Consulta [Duelo y forja](duelos-y-forja.md) para practicar con cada arma, combinar elementos y reunir las tres piezas de La Marea. El [diario de asedios](asedios.md) explica cómo defenderte de cada dios y aprovechar los pactos.
+
 - Mueve al héroe con el joystick izquierdo o toca el terreno. Toca a un rival para dar prioridad a ese blanco mientras esté a tu alcance. Una pulsación en **Atacar** da un golpe. El tercer golpe seguido es más potente.
 - Mantén **Cargar** y suelta al brillar. Si conectas, consume 12 de energía. Experimenta con el barrido de la espada, la línea de la lanza, el disparo cargado del arco o un ataque por la espalda con dagas.
 - Pulsa el escudo antes del impacto para contraatacar. Desliza desde él para esquivar en la dirección del gesto. La vibración al acertar se puede desactivar.
@@ -119,6 +121,8 @@ Cada plano muestra las construcciones que estaban en pie alrededor del altar al 
 
 El historial forma parte de esa campaña. Si retomas una partida anterior, verás los nuevos ascensos a partir del siguiente que consigas. Se conservan los rangos y beneficios anteriores. Volver a jugar la misma semilla empieza una historia nueva.
 
+Con dos recuerdos o más, **Comparar planos** mantiene el ascenso que estabas mirando a la izquierda. Elige otro con las flechas. Ambos se amplían juntos. **Ver un plano** vuelve al ascenso inicial. Desde Santuario aparecen dos braseros junto al altar. Las mejoras visuales por rango respetan los niveles reales, la vida y los costes de reparación.
+
 ### Barrios y oficios
 
 Abre **Altar → Progreso → Barrios**. Cada construcción aparece de forma automática en Viviendas, Talleres, Cultivos, Comercio o Defensa. Puedes seguir construyendo donde prefieras. La lista da prioridad a los problemas de cada barrio.
@@ -164,3 +168,15 @@ Cada seis noches puede haber Cacería, Marea ósea o Asedio. Las arpías y arque
 ## Cuando cae el altar
 
 La campaña se guarda en el dispositivo y se puede jugar sin conexión. Al caer el altar, abre **Legado → Crónicas de campaña**. En **Hitos y cifras** puedes repasar lo que ocurrió. **Repetir semilla** permite empezar de cero sin heredar materiales, compañeros, mejoras ni objetivos completados.
+
+## El mundo durante el día
+
+En el mapa, toca la **estación** para ver qué recurso conviene buscar y dónde. El verano es un buen momento para viajar a Ceniza. Si encuentras un árbol en llamas puedes apagarlo, recoger una brasa o volver tras el rebrote. Si te encuentras con aldeanos en peligro, puedes luchar o pagar una evacuación. **Huellas del viaje** recuerda hasta doce lugares recientes. Consulta [Estaciones, aldeas y faros](regiones.md) para saber qué cambia con cada decisión.
+
+## Fotos, retos y repeticiones
+
+- **Pausa → Modo foto** en el mundo exterior. Arrastra la cámara por el terreno descubierto, acerca con dos dedos o vuelve al altar o al héroe con los botones. Toca el escenario para ocultar los controles y otra vez para recuperarlos. El reloj queda detenido. **Guardar PNG** incluye solo la escena. Vuelve a pausa para recuperar la vista que tenías.
+- **Ajustes → Repetición local** está desactivada de inicio. Al activarla, puedes ver hasta los seis últimos segundos en **Pausa → Últimos instantes** y al caer el altar. Son 24 imágenes pequeñas como máximo, a cuatro por segundo, sin sonido. Avanza con el control de tiempo. La secuencia se descarta al desactivarla o abandonar la campaña. No forma parte del guardado ni se exporta como vídeo.
+- **Legado → Crónicas de campaña → Ficha** permite elegir Ocaso, Llama o Reino. La tarjeta mide 1080 × 1920. El nombre empieza oculto. Comprueba la vista previa y pulsa **Guardar PNG**. En el selector del sistema elige un destino del dispositivo para conservarla sin red. Puedes cancelar y volver a la ficha.
+- **Copiar reto** está en pausa y en la ficha. Con una ranura libre ve a **Tus campañas → Código de reto**. Por ejemplo, `LA1-5-A-BL-96` abre el mundo 417 de Aprendiz con generación 5 y equipo inicial. El reto comparte el punto de partida. El inventario, la identidad del jugador, las decisiones y la niebla explorada se quedan en la campaña de origen. Solo se escribe en el portapapeles al pedirlo.
+- **Ajustes** permite cambiar música, efectos y ambiente. Prueba la vibración y la pausa de esquiva perfecta por separado. El contraste alto, el texto de menús más grande y la reducción de animaciones pueden combinarse. Los avisos del suelo siguen visibles al desactivar las partículas.

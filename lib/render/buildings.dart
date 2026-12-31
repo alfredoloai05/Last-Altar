@@ -163,6 +163,49 @@ enum _Facade {
   }
 }
 
+// City façades follow the charter. Hit points, range, price and the real
+// upgrade level are independent of what the masons have built around them.
+int _masonry(String type, int level, CityRank rank) {
+  final floor = switch (type) {
+    'altar' =>
+      rank.index >= CityRank.city.index
+          ? 8
+          : rank.index >= CityRank.fort.index
+          ? 4
+          : 1,
+    'wall' || 'gate' =>
+      rank.index >= CityRank.sanctuary.index
+          ? 5
+          : rank.index >= CityRank.town.index
+          ? 3
+          : 1,
+    _ => 1,
+  };
+  return math.max(level, floor);
+}
+
+// The braziers share the altar footprint. They have no collision, health,
+// hit area or simulated fire of their own. Reuse the matching hearth sprite.
+void _cityBraziers(
+  Canvas c,
+  ui.Image sheet,
+  CityRank rank,
+  int tier,
+  _Livery style,
+  _Lighting light,
+) {
+  if (rank.index < CityRank.sanctuary.index) return;
+  final small = _Facade.choose('altar', 1, tier, false);
+  final scale = rank == CityRank.kingdom ? .36 : .27;
+  for (final side in [-1, 1]) {
+    c.save();
+    c.translate(side * 33.0, 6);
+    c.scale(scale);
+    _drawFacade(c, sheet, small, style, tier, light);
+    c.restore();
+  }
+}
+
 // The wall width stays constant so adjoining modules always meet. Intermediate
 // levels of other buildings grow without moving their foundations.
 class _Architecture {
@@ -300,10 +343,16 @@ Future<Map<(String, int), CustomPainter>> fortressPins(Simulation sim) async {
   final tier = _stage(sim.affinity).sign;
   final style = _Livery.decode(sim.extra['style']);
   if (sim.inDungeon) return pins;
+  final rank = sim.cityRank;
   for (final b in sim.structures) {
     final key = (b.type, b.level);
     if (b.hp <= 0 || pins.containsKey(key)) continue;
-    final art = _Facade.choose(b.type, b.level, tier, false);
+    final art = _Facade.choose(
+      b.type,
+      _masonry(b.type, b.level, rank),
+      tier,
+      false,
+    );
     final image = await Flame.images.load(art.sheet.asset);
     pins[key] = _BuildingPortrait(image, art, style, tier);
   }
@@ -481,7 +530,12 @@ extension _Fortification on AltarScene {
   void _structure(Canvas c, Structure s, Offset p) {
     final kind = s.type;
     final open = _open(kind, s.x, s.y);
-    final model = _Architecture(kind, s.level, _tier, open: open);
+    final model = _Architecture(
+      kind,
+      _masonry(kind, s.level, _rank),
+      _tier,
+      open: open,
+    );
     final facing = _facing(kind, s.x, s.y);
     final h = model.top, width = model.width;
     // A trap checks for targets every 120 ms even when fully armed.
@@ -513,6 +567,22 @@ extension _Fortification on AltarScene {
           c.restore();
         } else {
           _stampBuilding(c, model, p, opacity, facing, spent: spent);
+        }
+        if (kind == 'altar' &&
+            !blocked &&
+            _landscapes != null &&
+            _rank.index >= CityRank.sanctuary.index) {
+          c.save();
+          c.translate(p.dx, p.dy);
+          _cityBraziers(
+            c,
+            images.fromCache(_Sheet.altar.asset),
+            _rank,
+            _tier,
+            _livery,
+            sim.night ? _Lighting.night : _Lighting.day,
+          );
+          c.restore();
         }
         _hit(p, s.x, s.y, width.clamp(30.0, 56.0), h);
         if (!blocked && !spent) {

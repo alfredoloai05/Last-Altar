@@ -210,6 +210,11 @@ const _pins = {
   'chest': ('Cofre', 1, Rect.fromLTRB(0, 402, 358, 693), hudGold),
   'shrine': ('Santuario', 1, Rect.fromLTRB(384, 367, 680, 709), hudCyan),
   'village': ('Aldea', 1, Rect.fromLTRB(1087, 362, 1448, 694), hudCream),
+  'raid': ('Asedio', 1, Rect.fromLTRB(1087, 362, 1448, 694), hudRose),
+  'archive': ('Faro caído', 1, Rect.fromLTRB(27, 0, 337, 351), hudGold),
+  'beacon': ('Faro encendido', 1, Rect.fromLTRB(735, 725, 1065, 1075), hudCyan),
+  'wildfire': ('Incendio', 1, Rect.fromLTRB(1166, 0, 1373, 357), hudRose),
+  'regrowth': ('Rebrote', 0, Rect.fromLTRB(722, 752, 1081, 1031), hudCyan),
   'dungeon': ('Mazmorra', 1, Rect.fromLTRB(723, 367, 1084, 707), hudRose),
   'rift': ('Portal', 1, Rect.fromLTRB(30, 722, 318, 1077), hudTwilight),
   'exit': ('Salida', 1, Rect.fromLTRB(365, 720, 700, 1084), hudCyan),
@@ -230,6 +235,10 @@ const _outdoors = [
   'legend',
   'memorial',
   'ford',
+  'raid',
+  'wildfire',
+  'archive',
+  'beacon',
 ];
 const _indoors = ['chest', 'rift', 'exit'];
 
@@ -276,6 +285,7 @@ class _WorldMapState extends State<_WorldMap> {
   // The map pauses the simulation. Reuse its preview during pan and pinch.
   VowTrail? trail;
   bool tracking = false;
+  bool fieldOpen = false;
 
   @override
   void initState() {
@@ -338,6 +348,7 @@ class _WorldMapState extends State<_WorldMap> {
     // responsibility for actual movement when the player confirms.
     setState(() {
       tracking = false;
+      fieldOpen = false;
       pin = t;
       route = (player - t).distance > 80
           ? const []
@@ -615,7 +626,10 @@ class _WorldMapState extends State<_WorldMap> {
     final far = distance > 80;
     final biome = _terrain[land]?.$1 ?? 'Terreno';
     final site = tag == 'legend' ? sim.legendAt(x, y) : null;
-    final label = structure != null
+    final hint = sim.fieldHint(x, y);
+    final label = tag == 'village' && sim.invadedVillage(x, y)
+        ? 'Aldea sitiada'
+        : structure != null
         ? buildingNames[structure.type] ?? 'Estructura'
         : sim.isQuarry(x, y)
         ? 'Cantera de Mármol'
@@ -744,6 +758,11 @@ class _WorldMapState extends State<_WorldMap> {
                         },
                         emphasis: true,
                       ),
+                    if (hint != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 5),
+                        child: Text(hint, style: hudLetter(12, hudCream)),
+                      ),
                   ],
                 ),
               ),
@@ -768,6 +787,45 @@ class _WorldMapState extends State<_WorldMap> {
                   : 'Clima · ${sim.weather.label}',
               style: hudLetter(12, hudCyan),
             ),
+            HudAction(
+              '${sim.season.title} · ${sim.seasonDay}/5',
+              fieldOpen ? Icons.expand_less : Icons.expand_more,
+              () => setState(() => fieldOpen = !fieldOpen),
+            ),
+            if (fieldOpen) ...[
+              Text(sim.seasonalHint, style: hudLetter(13, hudCream)),
+              const SizedBox(height: 5),
+              Text('Huellas del viaje', style: hudLetter(14, hudGold, true)),
+              if (sim.regionMemories.isEmpty)
+                Text(
+                  'Aquí se guardan hasta $regionMemoryLimit lugares. Explora más allá de la aldea y sigue los caminos.',
+                  style: hudLetter(12, hudMuted),
+                ),
+              for (final m in sim.regionMemories)
+                HudAction(
+                  'Día ${m.day} · ${m.note}',
+                  Icons.place_outlined,
+                  () {
+                    final pos = Offset(
+                      m.cell.$1.toDouble(),
+                      m.cell.$2.toDouble(),
+                    );
+                    _select(pos);
+                    setState(() {
+                      fieldOpen = false;
+                      center = pos;
+                      zoom = 18;
+                    });
+                  },
+                  content: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Día ${m.day} · ${m.note}',
+                      style: hudLetter(12, hudCyan, true),
+                    ),
+                  ),
+                ),
+            ],
           ],
           SizedBox(height: compact ? 4 : 10),
           LayoutBuilder(
@@ -970,9 +1028,12 @@ class _AtlasMap extends CustomPainter {
           if (tag == 'stone' && sim.isQuarry(x, y) ||
               (tag == 'iron' || tag == 'crystal') && marks.contains((x, y))) {
             sites.add((pos, tag, false));
+          } else if (tag == 'village' && sim.invadedVillage(x, y)) {
+            sites.add((pos, 'raid', false));
           } else if (_outdoors.contains(tag) || tag == 'exit') {
             final solved =
-                tag == 'legend' && sim.legendSolved(sim.legendAt(x, y)!.id);
+                tag == 'legend' && sim.legendSolved(sim.legendAt(x, y)!.id) ||
+                tag == 'village' && sim.freedVillage(x, y);
             sites.add((pos, tag, solved));
           } else {
             details.add((pos, tag));

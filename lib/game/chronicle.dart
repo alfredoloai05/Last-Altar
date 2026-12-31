@@ -117,9 +117,11 @@ class RunChronicle {
 
   /// Same generator, seed and difficulty. The usual new-campaign entry point
   /// equips the starter sword and assigns a fresh identifier to this run.
-  Simulation restart() => Simulation(seed: seed, difficulty: difficulty)
-    .._worldRevision = worldRevision
-    ..extra.addAll(appearance);
+  Simulation restart() => Simulation(
+    seed: seed,
+    difficulty: difficulty,
+    worldRevision: worldRevision,
+  )..extra.addAll(appearance);
 }
 
 extension CampaignMemory on Simulation {
@@ -238,7 +240,8 @@ extension CampaignMemory on Simulation {
         'Los sabuesos corren hacia el altar. Coloca trampas de hielo en sus rutas de entrada.',
       'archer' || 'warlock' =>
         'Sal a cortar el avance de los atacantes a distancia antes de que puedan apuntar al altar.',
-      'titan' || 'abyss' || 'hades' || 'minotaur' || 'hydra' || 'medusa' =>
+      _ when Siege.byType.containsKey(type) => Siege.byType[type]!.advice,
+      'minotaur' || 'hydra' =>
         'Ataca al jefe mientras prepara el golpe. Su punto débil queda expuesto hasta el impacto.',
       _ when !structures.any((s) => s.defensive && s.hp > 0) =>
         'Protege el altar con una torre de arqueros y repara tus defensas antes de cada anochecer.',

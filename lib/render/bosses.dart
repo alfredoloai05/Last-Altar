@@ -35,15 +35,17 @@ enum _Boss {
     Offset(120, 322),
     Offset(345, 316),
   ),
-  hades(
-    .56,
-    222,
-    0xff59faff,
-    [215, 434, 646, 209, 426, 671],
-    [117, 338, 558, 764, 116, 340, 535, 794],
-    [200, 201, 203, 197, 433, 434, 430, 433],
-    Offset(120, 330),
-    Offset(350, 300),
+  hades.trident(.56, 0xff59faff),
+  poseidon.trident(.63, 0xff53efcc),
+  zeus(
+    .4,
+    320,
+    0xffd5ecff,
+    [],
+    [480, 480, 480, 480, 480, 480, 480, 480],
+    [313, 313, 313, 313, 632, 632, 632, 632],
+    Offset(560, 460),
+    Offset(560, 460),
   ),
   titan(
     .66,
@@ -77,17 +79,61 @@ enum _Boss {
     this.chargedCore,
   );
 
+  // Shared trident rig, with different palettes and wakes in the field.
+  const _Boss.trident(this.scale, this.color)
+    : divider = 222,
+      cuts = const [215, 434, 646, 209, 426, 671],
+      x = const [117, 338, 558, 764, 116, 340, 535, 794],
+      y = const [200, 201, 203, 197, 433, 434, 430, 433],
+      windupCore = const Offset(120, 330),
+      chargedCore = const Offset(350, 300);
+
   final double scale, divider;
   final int color;
   final List<int> cuts, x, y;
   final Offset windupCore, chargedCore;
   static final byType = {for (final boss in values) boss.name: boss};
-  String get asset => '$name.webp';
+  String get asset => switch (this) {
+    poseidon => 'hades.webp',
+    zeus => 'thunder.webp',
+    _ => '$name.webp',
+  };
+  ColorFilter? get dye => this == poseidon
+      ? const ColorFilter.matrix([
+          .48,
+          .12,
+          .08,
+          0,
+          4,
+          .32,
+          .98,
+          .46,
+          0,
+          20,
+          .25,
+          .29,
+          .67,
+          0,
+          14,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ])
+      : null;
+
   bool get doubleStrike => this == titan || this == abyss;
   double get height => (y.first + 3) * scale + (this == abyss ? 12 : 0);
-  double get width => (doubleStrike || this == hydra ? 90 : 82) * scale;
+  double get width =>
+      this == zeus ? 53 : (doubleStrike || this == hydra ? 90 : 82) * scale;
 
   Rect crop(_BossPose pose) {
+    if (this == zeus) {
+      return pose.index >= 4
+          ? const Rect.fromLTWH(324, 324, 312, 312)
+          : const Rect.fromLTWH(324, 4, 312, 312);
+    }
     final col = pose.index % 4;
     final second = pose.index >= 4;
     final cut = (second ? 3 : 0) + col;
@@ -108,7 +154,7 @@ enum _Boss {
     return switch (this) {
       hydra => Offset(side * 112, -98) * scale,
       medusa => Offset(side * 105, -146) * scale,
-      hades => Offset(side * 109, -111) * scale,
+      hades || poseidon => Offset(side * 109, -111) * scale,
       _ => null,
     };
   }
@@ -148,7 +194,7 @@ extension _BossBattle on AltarScene {
     final src = kind.crop(pose);
     final pivot = kind.pivot(pose);
     final size = kind.scale;
-    final hovering = kind == _Boss.abyss;
+    final hovering = kind == _Boss.abyss || kind == _Boss.zeus;
     final height = kind.height;
     final width = kind.width * 1.85;
     var mirror = u.dirX < u.dirY;
@@ -162,7 +208,10 @@ extension _BossBattle on AltarScene {
       mirror = _aimLeft[u] ?? mirror;
     }
     final pulse = math.sin(_t * 6);
-    final stance = p.translate(0, hovering ? -11 + math.sin(_t * 2.4) * 3 : 1);
+    final stance = p.translate(
+      0,
+      hovering ? -11 + (reduceMotion ? 0 : math.sin(_t * 2.4) * 3) : 1,
+    );
     final coversHero =
         sim.respawn <= 0 &&
         p.dy > 0 &&
@@ -172,6 +221,16 @@ extension _BossBattle on AltarScene {
       depth: p.dy,
       paint: () {
         _shadow(c, p, width);
+        if (kind == _Boss.poseidon) {
+          _ring(c, p, 31, 0xff5ff8e6);
+          _ring(
+            c,
+            p,
+            reduceMotion ? 35 : 32 + math.sin(_t * 3) * 6,
+            0xb887e3ff,
+          );
+          _glow(c, p.translate(0, -8), 41, 0xa919bae1);
+        }
         _ring(
           c,
           p,
@@ -189,7 +248,11 @@ extension _BossBattle on AltarScene {
             c,
             stance.translate(0, -height * .43),
             width * .96 + 5 * pulse,
-            u.enraged ? 0xb6ff3022 : 0x929422ed,
+            u.enraged
+                ? 0xb6ff3022
+                : kind == _Boss.zeus
+                ? 0x9a308bff
+                : 0x929422ed,
           );
         }
         if (u.enraged && _particles) {
@@ -212,12 +275,16 @@ extension _BossBattle on AltarScene {
           images.fromCache(kind.asset),
           src,
           src,
-          _bossInk..color = Color(coversHero ? 0x80ffffff : 0xffffffff),
+          _bossInk
+            ..colorFilter = kind.dye
+            ..color = Color(coversHero ? 0x80ffffff : 0xffffffff),
         );
         c.restore();
 
-        if (u.wind > 0) {
-          final core = pose == _BossPose.windup
+        if (u.coreOpen) {
+          final core = u.wind <= 0
+              ? pivot.translate(0, -height * .52 / size)
+              : pose == _BossPose.windup
               ? kind.windupCore
               : kind.chargedCore;
           final local = (core - pivot) * size;
@@ -233,7 +300,7 @@ extension _BossBattle on AltarScene {
             p.translate(0, -height - 5),
             u.hp / u.maxHp,
             width,
-            u.wind > 0
+            u.coreOpen
                 ? 0xffffda68
                 : u.enraged
                 ? 0xffff5133
@@ -273,7 +340,9 @@ extension _BossBattle on AltarScene {
         image,
         slice,
         slice.shift(offset),
-        _bossInk..color = Color((((1 - t) * 214).round() << 24) | 0xffffff),
+        _bossInk
+          ..colorFilter = kind.dye
+          ..color = Color((((1 - t) * 214).round() << 24) | 0xffffff),
       );
     }
     c.restore();
@@ -359,6 +428,99 @@ extension _BossSignals on AltarScene {
   // The area strike has radius two in world space. Its projection is a
   // 2:1 ellipse. Keep the edge fixed while the inner ring counts down.
   static const _radius = 2 * 32 * math.sqrt2;
+
+  // Gameplay telegraphs always remain visible with particles disabled.
+  // Shapes distinguish fields in addition to their colour. A single ellipse
+  // projects the same two-tile radius checked by the simulation.
+  void _siegeGround(Canvas c, Unit u) {
+    final field = Siege.byType[u.type];
+    final kind = _Boss.byType[u.type];
+    if (kind == null || field == null) return;
+    final center = _project(u.tx, u.ty);
+    final tint = kind.color;
+    final time = reduceMotion ? 0.0 : _t;
+    final boundary = Rect.fromCenter(
+      center: center,
+      width: _radius * 2,
+      height: _radius,
+    );
+    final base = switch (field) {
+      Siege.poseidon => 0xbb0a6488,
+      Siege.medusa => 0x96758661,
+      Siege.abyss => 0xdd261039,
+      _ => 0x88361733,
+    };
+    c.drawOval(boundary, _brush..color = Color(base));
+    _ring(c, center, _radius + 1, 0xee17213f);
+    _ring(c, center, _radius, tint);
+    c.save();
+    c.translate(center.dx, center.dy);
+    _line
+      ..strokeWidth = 2
+      ..color = Color(tint);
+    switch (field) {
+      case Siege.poseidon:
+        for (int j = -2; j <= 2; j++) {
+          final water = Path();
+          final extent = 18 - 2 * j.abs();
+          for (int i = -extent; i <= extent; i++) {
+            final x = i * 4.0;
+            final y = j * 13.0 + 2.5 * math.sin(time * 3 + i * .68 + j);
+            if (i == -extent) {
+              water.moveTo(x, y);
+            } else {
+              water.lineTo(x, y);
+            }
+          }
+          c.drawPath(water, _line);
+        }
+      case Siege.abyss:
+        for (int i = 0; i < 7; i++) {
+          final angle = i * 2 * math.pi / 7;
+          final x = math.cos(angle) * 78, y = math.sin(angle) * 39;
+          final split = Path()
+            ..moveTo(0, 0)
+            ..lineTo(x * .5 - 9, y * .5 + 3)
+            ..lineTo(x * .54 + 4, y * .47 - 4)
+            ..lineTo(x, y);
+          c.drawPath(split, _line);
+        }
+        c.drawOval(
+          const Rect.fromLTWH(-32, -15, 64, 30),
+          _brush..color = const Color(0xff100518),
+        );
+        _ring(c, Offset.zero, 33, tint);
+      case Siege.medusa:
+        for (int i = 0; i < 10; i++) {
+          final a = i * math.pi / 5;
+          final x = math.cos(a) * 65, y = math.sin(a) * 32;
+          c.drawPath(
+            Path()
+              ..moveTo(x - 7, y)
+              ..lineTo(x, y - 12)
+              ..lineTo(x + 7, y),
+            _line,
+          );
+        }
+      case Siege.titan:
+        for (int i = 0; i < 12; i++) {
+          final a = i * math.pi / 6;
+          final end = Offset(math.sin(a) * 84, math.cos(a) * 42);
+          c.drawLine(end * .83, end, _line);
+        }
+        final a = time * 2;
+        c.drawLine(
+          Offset.zero,
+          Offset(math.sin(a) * 60, -math.cos(a) * 30),
+          _line,
+        );
+        c.drawLine(Offset.zero, const Offset(-38, -8), _line);
+        _gem(c, Offset.zero, tint);
+      case Siege.zeus || Siege.hades:
+        break;
+    }
+    c.restore();
+  }
 
   void _warnAttack(Canvas c, Shot shot) {
     // A restored shot contains coordinates but no live source reference.
@@ -504,6 +666,28 @@ extension _BossSignals on AltarScene {
       case _Boss.hydra:
         _glow(c, start.translate(0, -34), 35 * (1 - t) + 3, 0xb787ff47);
         if (_particles) _embers(c, start.translate(0, -26), tone, 7);
+      case _Boss.zeus:
+        if (t < .44) {
+          final bolt = Path()
+            ..moveTo(end.dx + 37, end.dy - 210)
+            ..lineTo(end.dx - 16, end.dy - 95)
+            ..lineTo(end.dx + 13, end.dy - 105)
+            ..lineTo(end.dx, end.dy);
+          c.drawPath(
+            bolt,
+            _line
+              ..color = const Color(0x991b8dff)
+              ..strokeWidth = 10,
+          );
+          c.drawPath(
+            bolt,
+            _line
+              ..color = const Color(0xfffff7ba)
+              ..strokeWidth = 3,
+          );
+        }
+      case _Boss.poseidon:
+        _ring(c, end, edge * .76, tint);
       case _Boss.hades:
         if (_particles) _embers(c, start, tone, 12);
       case _Boss.titan:

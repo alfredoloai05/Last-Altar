@@ -87,6 +87,9 @@ extension MapArt on AltarScene {
         final prop = _Prop.select(kind, seed % 4, land);
         switch (kind) {
           case 'legend' ||
+              'archive' ||
+              'beacon' ||
+              'wildfire' ||
               'village' ||
               'shrine' ||
               'dungeon' ||

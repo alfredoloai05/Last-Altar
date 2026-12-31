@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart' hide Simulation;
 
 import '../data/archive.dart';
+import '../data/souvenirs.dart';
+import 'challenge.dart';
+import 'souvenirs.dart';
 import '../game/simulation.dart';
 import 'bronze.dart';
 import 'hud_kit.dart';
@@ -155,12 +158,14 @@ class ChroniclePage extends StatefulWidget {
     required this.close,
     required this.repeat,
     required this.newWorld,
+    this.moments,
     this.canStart = true,
     this.archived = false,
   });
   final RunChronicle run;
   final VoidCallback close, newWorld;
   final ValueChanged<RunChronicle> repeat;
+  final LastMoments? moments;
   final bool canStart, archived;
   @override
   State<ChroniclePage> createState() => _ChroniclePageState();
@@ -354,6 +359,13 @@ class _ChroniclePageState extends State<ChroniclePage> {
                         () => setState(() => details = !details),
                       ),
                     ),
+                    if (widget.moments?.available == true)
+                      HudAction(
+                        'Últimos instantes',
+                        Icons.replay,
+                        () => showMoments(context, widget.moments!),
+                        tooltip: true,
+                      ),
                     Expanded(
                       child: HudAction.illustrated(
                         'Ficha',
@@ -402,30 +414,99 @@ class _ChroniclePageState extends State<ChroniclePage> {
   );
 }
 
-class _CardPreview extends StatelessWidget {
+class _CardPreview extends StatefulWidget {
   const _CardPreview(this.run);
   final RunChronicle run;
   @override
+  State<_CardPreview> createState() => _CardPreviewState();
+}
+
+class _CardPreviewState extends State<_CardPreview> {
+  final target = GlobalKey();
+  int style = 0;
+  bool private = true;
+  @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xf4040915),
+    color: const Color(0xfa060e1f),
     child: SafeArea(
-      child: Stack(
+      minimum: const EdgeInsets.all(8),
+      child: Row(
         children: [
-          Center(
+          Expanded(
             child: InteractiveViewer(
-              minScale: 1,
               maxScale: 4,
-              child: Center(child: FittedBox(child: ChronicleCard(run))),
+              child: Center(
+                child: FittedBox(
+                  child: RepaintBoundary(
+                    key: target,
+                    child: ChronicleCard(
+                      widget.run,
+                      anonymous: private,
+                      design: style,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          Positioned(
-            top: 5,
-            right: 8,
-            child: HudAction(
-              'Cerrar ficha',
-              Icons.close,
-              () => Navigator.of(context).pop(),
-              tooltip: true,
+          SizedBox(
+            width: 246,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('Crónica 9∶16', style: book(22))),
+                    HudAction(
+                      'Cerrar ficha',
+                      Icons.close,
+                      () => Navigator.pop(context),
+                      tooltip: true,
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            for (int i = 0; i < 3; i++)
+                              Expanded(
+                                child: Rune(
+                                  ['Ocaso', 'Llama', 'Reino'][i],
+                                  () => setState(() => style = i),
+                                  lit: style == i,
+                                ),
+                              ),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Ocultar nombres',
+                                style: hudLetter(14),
+                              ),
+                            ),
+                            Switch(
+                              value: private,
+                              onChanged: (v) => setState(() => private = v),
+                            ),
+                          ],
+                        ),
+                        SavePicture(target, portrait: true),
+                        const Divider(color: Color(0x66426b88), height: 20),
+                        CopyChallenge(AltarChallenge.fromRun(widget.run)),
+                        const Text(
+                          'El código recrea el mundo inicial. El equipo y la historia se quedan aquí.',
+                          style: small,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -434,10 +515,16 @@ class _CardPreview extends StatelessWidget {
   );
 }
 
-/// A local, portrait-format keepsake. It has no network or sharing action.
 class ChronicleCard extends StatelessWidget {
-  const ChronicleCard(this.run, {super.key});
+  const ChronicleCard(
+    this.run, {
+    this.anonymous = true,
+    this.design = 0,
+    super.key,
+  });
   final RunChronicle run;
+  final bool anonymous;
+  final int design;
   @override
   Widget build(BuildContext context) => SizedBox(
     width: 360,
@@ -445,7 +532,13 @@ class ChronicleCard extends StatelessWidget {
     child: Stack(
       fit: StackFit.expand,
       children: [
-        Venue.eclipse.illustration(focus: const Alignment(-.51, 0)),
+        [Venue.eclipse, Venue.flame, Venue.world][design].illustration(
+          focus: [
+            const Alignment(-.51, 0),
+            Alignment.center,
+            Alignment.center,
+          ][design],
+        ),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -462,7 +555,7 @@ class ChronicleCard extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 26),
+          padding: const EdgeInsets.fromLTRB(24, 43, 36, 53),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -471,11 +564,22 @@ class ChronicleCard extends StatelessWidget {
                 'CRÓNICA DE CAMPAÑA',
                 style: hudLetter(11, hudCream, true).copyWith(letterSpacing: 2),
               ),
+              if (design == 2) ...[
+                const SizedBox(height: 16),
+                FittedBox(
+                  child: Text(
+                    run.cityRank ?? 'Campamento',
+                    style: book(32, pearl),
+                  ),
+                ),
+              ],
               const Spacer(),
-              const Sigil('altar', size: 56),
+              if (design != 1) const Sigil('altar', size: 50),
               FittedBox(child: Text(_nights(run), style: book(55))),
               Text(
-                '${run.heroName ?? 'Guardián'}  ·  ${run.difficulty}',
+                anonymous
+                    ? '${run.difficulty}  ·  Nivel ${run.level}'
+                    : '${run.heroName ?? 'Guardián'}  ·  ${run.difficulty}',
                 style: hudLetter(17, hudCream, true),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -505,7 +609,11 @@ class ChronicleCard extends StatelessWidget {
               const Divider(color: Color(0x77ffdb87)),
               const SizedBox(height: 12),
               Text(
-                run.achievement,
+                anonymous
+                    ? (run.bosses > 0
+                          ? 'Jefes vencidos · ${run.bosses}   /   Sellos · ${run.seals}'
+                          : 'Hallazgos · ${run.finds}   /   Decisiones · ${run.decisions}')
+                    : run.achievement,
                 style: book(21, pearl),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
@@ -513,8 +621,24 @@ class ChronicleCard extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               Text(
-                'Semilla ${run.seed}   ·   ${run.duration}',
+                '${AltarChallenge.fromRun(run).code}   ·   ${run.duration}',
                 style: hudLetter(12, hudMuted),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset('assets/vencodex.webp', width: 19, height: 19),
+                  const SizedBox(width: 7),
+                  Text(
+                    'VENCODEX',
+                    style: hudLetter(
+                      11,
+                      hudGold,
+                      true,
+                    ).copyWith(letterSpacing: 2),
+                  ),
+                ],
               ),
             ],
           ),

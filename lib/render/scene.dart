@@ -12,6 +12,7 @@ part 'pigments.dart';
 part 'livery.dart';
 part 'ground.dart';
 part 'weather.dart';
+part 'regional_life.dart';
 part 'settlers.dart';
 part 'map_art.dart';
 part 'terrain.dart';
@@ -60,12 +61,17 @@ class AltarScene extends FlameGame {
       for (final sheet in _Sheet.values) sheet.asset,
       for (final animal in _Familiar.values) animal.asset,
       for (final group in _Host.values) group.asset,
-      for (final boss in _Boss.values) boss.asset,
+      ...{for (final boss in _Boss.values) boss.asset},
     ]);
   }
 
   Widget buildingPortrait(String kind, {int level = 1}) {
-    final art = _Facade.choose(kind, level, _tier, false);
+    final art = _Facade.choose(
+      kind,
+      _masonry(kind, level, _rank),
+      _tier,
+      false,
+    );
     if (_landscapes == null) return const SizedBox.expand();
     return _portrait(images.fromCache(art.sheet.asset), art, _livery, _tier);
   }
@@ -109,7 +115,42 @@ class AltarScene extends FlameGame {
 
   bool reduceMotion = false;
   String? _preview;
-  String? get preview => _preview;
+  String? get preview => photographing ? null : _preview;
+
+  Offset? _photo;
+  bool get photographing => _photo != null;
+  double _originalZoom = 1;
+  void openCamera() {
+    if (photographing || sim.inDungeon) return;
+    _originalZoom = zoom;
+    _photo = Offset(sim.x, sim.y);
+    stepEngine(stepTime: 0);
+  }
+
+  void closeCamera() {
+    if (!photographing) return;
+    _photo = null;
+    zoom = _originalZoom;
+    stepEngine(stepTime: 0);
+  }
+
+  void framePhoto(Offset target, double magnification) {
+    if (!photographing || !target.isFinite) return;
+    if (!sim.revealed(target.dx.round(), target.dy.round())) return;
+    _photo = target;
+    zoom = magnification;
+    stepEngine(stepTime: 0);
+  }
+
+  void panPhoto(Offset point, Offset finger, double magnification) {
+    if (!photographing || !point.isFinite || !finger.isFinite) return;
+    final oldZoom = zoom;
+    zoom = magnification;
+    final target = viewFocus + (point - worldPoint(finger));
+    zoom = oldZoom;
+    framePhoto(target, magnification);
+  }
+
   set preview(String? value) {
     if (value == null) {
       if (_preview != null) zoom = _playZoom;
@@ -128,7 +169,7 @@ class AltarScene extends FlameGame {
 
   /// A free camera is only a view of the map. It never reveals a tile,
   /// issues a movement order or changes the player's coordinates.
-  Offset get viewFocus => _survey ?? Offset(sim.x, sim.y);
+  Offset get viewFocus => _photo ?? _survey ?? Offset(sim.x, sim.y);
   void focusBuild(Offset? point) {
     if (preview == null || sim.inDungeon || point?.isFinite == false) return;
     _survey = point ?? Offset(sim.x, sim.y);
@@ -161,7 +202,7 @@ class AltarScene extends FlameGame {
       (_width * .5).roundToDouble(),
       (_height * .56).roundToDouble(),
     );
-    final anchor = _survey;
+    final anchor = _photo ?? _survey;
     return anchor == null
         ? center + _impactOffset
         : center - _project(anchor.dx, anchor.dy) * _scale;
@@ -305,6 +346,7 @@ class AltarScene extends FlameGame {
     }
     _atmosphere(canvas, view);
     _activeAuras(canvas);
+    if (sim.siegeField case final lord?) _siegeGround(canvas, lord);
     final tx = sim.targetX, ty = sim.targetY;
     if (tx != null && ty != null) {
       final p = _project(tx, ty);
@@ -336,8 +378,8 @@ class AltarScene extends FlameGame {
         _attacks[source] = shot;
       }
     }
-    final target = preview == null ? sim.attackTarget : null;
-    final marked = preview == null ? sim.markedEnemy : null;
+    final target = !photographing && preview == null ? sim.attackTarget : null;
+    final marked = !photographing && preview == null ? sim.markedEnemy : null;
     // Foreground props are painted after this pass. Reuse the visible units
     // to keep one target readable, including the first tap before marking.
     _combatFocus = null;
@@ -378,9 +420,10 @@ class AltarScene extends FlameGame {
     for (final shot in sim.shots) {
       if (shot.type != 'warn') _effect(canvas, shot, view);
     }
-    for (final label in _labels) {
-      label();
-    }
+    if (!photographing)
+      for (final label in _labels) {
+        label();
+      }
     if (plan != null) _construction(canvas, plan.x, plan.y, plan.kind, valid);
     if (!sim.inDungeon) _sky(canvas, view);
     _finish(canvas, view);
@@ -558,13 +601,20 @@ class AltarScene extends FlameGame {
     final ornaments = _ornaments.contains(kind);
     final marker = const {
       'shrine',
+      'archive',
+      'wildfire',
       'chest',
       'village',
       'dungeon',
       'exit',
       'rift',
     }.contains(kind);
-    final fire = prop == _Prop.masonry && variant == 0;
+    final fire = kind == 'beacon' || prop == _Prop.masonry && variant == 0;
+    final raid = kind == 'village' && sim.invadedVillage(x, y);
+    final liberated = kind == 'village' && sim.freedVillage(x, y);
+    if (kind == 'village' && sim.pilgrimAt(x, y) && preview == null) {
+      _roadPilgrim(c, x, y);
+    }
     _layers.add((
       depth: p.dy,
       paint: () {
@@ -605,6 +655,12 @@ class AltarScene extends FlameGame {
           rise: rise,
         );
         _detailLight(c, prop, p, seed, portal, alpha);
+        if (kind == 'wildfire' || raid) {
+          _localFire(c, p, alpha, raid);
+        } else if (kind == 'archive') {
+          _paintProp(c, _Prop.column, p.translate(-20, 2), alpha, scale: .73);
+          _paintProp(c, _Prop.rubble, p.translate(12, 4), alpha, scale: .58);
+        }
         if (fire) {
           final torch = p.translate(0, -30);
           _paintProp(c, _Prop.brazier, torch, alpha, scale: .72);
@@ -624,9 +680,9 @@ class AltarScene extends FlameGame {
           _gem(
             c,
             q,
-            portal
+            portal || raid || kind == 'wildfire'
                 ? 0xffff7156
-                : kind == 'exit'
+                : kind == 'exit' || liberated
                 ? 0xff40f6ff
                 : 0xffffda63,
           );
@@ -800,7 +856,12 @@ class AltarScene extends FlameGame {
     };
     if (range > 0) _ring(c, p, range * 32 * math.sqrt2, color);
     _tileOutline(c, p, color, fill: color & 0x66ffffff);
-    final model = _Architecture(kind, level, _tier, open: _open(kind, x, y));
+    final model = _Architecture(
+      kind,
+      _masonry(kind, level, _rank),
+      _tier,
+      open: _open(kind, x, y),
+    );
     _stampBuilding(c, model, p, .70, _facing(kind, x, y));
   }
 }

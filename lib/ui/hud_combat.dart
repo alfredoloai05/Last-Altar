@@ -10,6 +10,7 @@ extension _CombatControls on _GameHudState {
       3 => const Color(0xffffa554),
       4 => hudGold,
       5 => hudTwilight,
+      6 => hudCyan,
       _ => hudRose,
     };
     return SizedBox(
@@ -266,14 +267,16 @@ class _WeaponButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final weapon = weaponArtIndex(sim);
     final progress = sim.attackProgress;
-    final ready = sim.attackCooldown == 0;
+    final ready = sim.attackCooldown == 0 && !sim.disarmed;
     final target = ready ? sim.attackTarget : null;
     final finish = target != null && sim.canFinish(target);
     return Semantics(
       key: const ValueKey('basic-attack'),
       button: true,
       label: 'Atacar',
-      value: !ready
+      value: sim.disarmed
+          ? 'Desarme temporal'
+          : !ready
           ? 'Recargando'
           : target == null
           ? classes[weapon]
@@ -374,7 +377,13 @@ class _WeaponButton extends StatelessWidget {
                 Positioned(
                   bottom: 13,
                   child: Text(
-                    finish ? 'Remata' : 'Atacar',
+                    sim.disarmed
+                        ? 'Desarme'
+                        : finish
+                        ? 'Remata'
+                        : sim.riposteReady
+                        ? 'Réplica'
+                        : 'Atacar',
                     style: hudLetter(13, finish ? hudRose : hudCream, true),
                   ),
                 ),

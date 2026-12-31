@@ -28,7 +28,14 @@ String _when(Data save) =>
     '${save['night'] == true ? 'Noche' : 'Día'} ${save['day']}   ·   ${save['difficulty']}';
 
 class Slots extends StatelessWidget {
-  const Slots(this.archive, this.select, this.back, {super.key});
+  const Slots(
+    this.archive,
+    this.select,
+    this.back, {
+    super.key,
+    this.onChallenge,
+  });
+  final VoidCallback? onChallenge;
   final Archive archive;
   final ValueChanged<int> select;
   final VoidCallback back;
@@ -48,10 +55,24 @@ class Slots extends StatelessWidget {
         ],
       ),
     ),
-    footer: const Text(
-      'Si cae el altar, tu mundo desaparece. El Legado conserva la crónica, las estadísticas y el bestiario.',
-      style: small,
-      textAlign: TextAlign.center,
+    footer: Row(
+      children: [
+        Expanded(
+          child: Text(
+            MediaQuery.sizeOf(context).height < 380
+                ? 'Solo la caída del altar acaba con tu mundo.'
+                : 'Si cae el altar, tu mundo desaparece. El Legado conserva la crónica, las estadísticas y el bestiario.',
+            style: small,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (onChallenge != null && archive.slots.length < 3) ...[
+          const SizedBox(width: 10),
+          Rune('Código de reto', onChallenge, icon: Icons.flag_outlined),
+        ],
+      ],
     ),
   );
 
@@ -469,7 +490,13 @@ class Settings extends StatelessWidget {
               children: [
                 _title('horn', 'Sonido'),
                 _switch('music', 'Música'),
+                if (data['music'] != false)
+                  _level('musicLevel', 'Banda sonora'),
                 _switch('fx', 'Efectos de sonido'),
+                if (data['fx'] != false) ...[
+                  _level('effectsLevel', 'Combate y avisos'),
+                  _level('airLevel', 'Viento y lluvia'),
+                ],
                 _switch('haptics', 'Vibración de combate'),
                 const SizedBox(height: 12),
                 _title('clock', 'Rendimiento'),
@@ -520,6 +547,21 @@ class Settings extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _title('scroll', 'Accesibilidad'),
+                _switch('motion', 'Animaciones y sacudidas'),
+                _switch('contrast', 'Contraste alto', initial: false),
+                _switch('larger', 'Texto de menús más grande', initial: false),
+                _switch(
+                  'dodgePause',
+                  'Pausa en esquiva perfecta',
+                  initial: false,
+                ),
+                _switch('replay', 'Repetición local', initial: false),
+                const Text(
+                  'Guarda hasta 6 s en memoria. Mírala en Pausa o al caer el altar. Se borra al salir de la partida.',
+                  style: small,
+                ),
+                const SizedBox(height: 14),
                 _title('helmet', 'Aspectos'),
                 const SizedBox(height: 6),
                 const Text(
@@ -543,13 +585,39 @@ class Settings extends StatelessWidget {
     ],
   );
 
-  Widget _switch(String key, String label) => ListEntry(
+  Widget _level(String key, String label) {
+    final value = (data[key] as num? ?? 80).toDouble().clamp(0.0, 100.0);
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label, style: small)),
+            Text('${value.round()} %', style: small.copyWith(color: gold)),
+          ],
+        ),
+        Semantics(
+          label: label,
+          child: Slider(
+            value: value,
+            max: 100,
+            divisions: 10,
+            activeColor: gold,
+            onChanged: (v) {
+              if (v != value) change(key, v.round());
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _switch(String key, String label, {bool initial = true}) => ListEntry(
     label,
     '',
     Switch(
       activeThumbColor: gold,
       activeTrackColor: const Color(0xff715132),
-      value: data[key] != false,
+      value: data[key] as bool? ?? initial,
       onChanged: (v) => change(key, v),
     ),
   );

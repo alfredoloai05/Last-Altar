@@ -123,6 +123,8 @@ extension Campaign on Simulation {
     switch (_prompt) {
       case 'memorial' || 'ford':
         _fieldDecision(_prompt, index);
+      case 'wildfire' || 'archive' || 'raid' || 'pilgrim':
+        _resolveRegion(_prompt, index);
       case 'skill':
         final name = label.split(' · ').first;
         final branch = _branches[name]!.split(' · ').first;
@@ -224,9 +226,14 @@ extension Campaign on Simulation {
     _spawnDuration = phaseLeft * .82;
     _bossPending = day % 5 == 0;
     _portals();
-    message = nightEvent.isEmpty
-        ? 'La noche cae. ¡Defiende el altar!'
+    final warning = nightEvent.isEmpty
+        ? 'La noche cae.'
         : 'Noche especial · $nightEvent';
+    message = day == 1
+        ? '$warning Pulsa Atacar para defender el altar.'
+        : nightEvent.isEmpty
+        ? '$warning ¡Defiende el altar!'
+        : warning;
   }
 
   void _portals() {
@@ -318,6 +325,8 @@ extension Campaign on Simulation {
     night = false;
     _flameDawn();
     day++;
+    // Negative codes are lasting changes. Expired harvests need no storage.
+    _used.removeWhere((_, expiry) => expiry > 0 && expiry <= day);
     if (nightsSurvived == 1 || nightsSurvived % 25 == 0) {
       recordMilestone(
         nightsSurvived == 1
@@ -379,6 +388,8 @@ extension Campaign on Simulation {
       'hydra' => 7.5,
       'medusa' => 9.0,
       'hades' => 11.0,
+      'poseidon' => 11.5,
+      'zeus' => 13.0,
       'titan' => 14.0,
       'abyss' => 17.0,
       _ => 1.0,
@@ -386,6 +397,7 @@ extension Campaign on Simulation {
     final health =
         (31 + rank * 3.5) * mult * (1 + wave * .1) * (.6 + _danger * .4);
     final u = Unit(type, px, py, health, boss: boss, rank: rank);
+    if (boss) _siegeBoss = u;
     units.add(u);
     final seen = extra['bestiary'] as List;
     if (!seen.contains(type)) seen.add(type);
@@ -400,15 +412,7 @@ extension Campaign on Simulation {
 
   void summonBoss() {
     if (over || bossAlive) return;
-    final type = day % 100 == 0
-        ? 'titan'
-        : day % 50 == 0
-        ? 'hades'
-        : day % 25 == 0
-        ? 'medusa'
-        : day % 10 == 0
-        ? 'hydra'
-        : 'minotaur';
+    final type = siegeBossFor(day);
     final Cell p = inDungeon
         ? (0, -3)
         : portals.isEmpty

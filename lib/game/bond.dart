@@ -264,6 +264,7 @@ extension BondActions on Simulation {
   /// Calls are deliberate orders. Failure never consumes energy or starts the
   /// cooldown. The combat selector gives priority to a manually marked enemy.
   String? callUnavailable(Unit pet) {
+    if (petrified(pet)) return 'Golpea a Medusa para romper la piedra.';
     if (!_ours(pet) || hp <= 0 || altarHp <= 0) return 'No disponible ahora.';
     if (!pet.active) return 'Activa primero a tu compañero.';
     if (trust(pet) < activeTrust) return 'Requiere vínculo $activeTrust.';

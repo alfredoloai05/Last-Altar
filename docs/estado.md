@@ -2,6 +2,8 @@
 
 ## Contenido implementado
 
+La [validación del hito 03](validacion-hito-03.md) recoge las pruebas y decisiones pendientes. La distribución por TestFlight requiere autorización.
+
 - Cuatro dificultades, exploración continua por regiones de 32 × 32, niebla de guerra, terreno inicial protegido, caminos, islas, aldeas, santuarios y mazmorras con rutas alternativas.
 - Cinco grandes ambientes de lanzamiento. El paisaje boscoso combina claros y árboles. También hay mármol, ceniza, inframundo y Vacío. Cada terreno tiene recursos y encuentros propios. Los siete ambientes adicionales pertenecen a la expansión prevista.
 - Ciclos de duración progresiva, velocidad de 1× a 3×, pausa del sistema, recompensa al amanecer, defensa durante la exploración y combate a velocidad normal con jefes.
@@ -15,6 +17,10 @@
 - El mundo de generación 5 despeja la zona inicial y separa criptas y portales. Los mundos anteriores conservan su distribución. Se puede recuperar piedra de las ruinas una sola vez por lugar y campaña.
 - Afinidad irreversible en los extremos. El diario conserva decisiones de 18 capítulos y el último desenlace modifica la campaña sin detener la supervivencia.
 - Tres campañas locales. El guardado conserva el estado de la simulación en SQLite y las diferencias de las regiones en archivos comprimidos. Al caer el altar, una sola transacción archiva la crónica, consolida las estadísticas y libera el espacio. La pantalla de legado también contabiliza el último guardado de las campañas activas.
+- [Duelo y forja](duelos-y-forja.md) con carga por familia, interrupciones, ocho reacciones y tres piezas de La Marea.
+- [Regiones](regiones.md) con estaciones, incendios, viajeros, aldeas sitiadas y faros recuperables. Se guardan huellas recientes y cambios permanentes por separado.
+- [Asedios](asedios.md) con campos temporales, señales, pactos y aperturas de contraataque.
+- [Recuerdos y retos](aventura.md#fotos-retos-y-repeticiones) con pausa fotográfica, dos planos comparables, crónicas verticales, repetición opcional en memoria y códigos locales.
 
 ## Valores iniciales de balance
 
@@ -24,7 +30,7 @@ El minimapa orienta la flecha del héroe según su dirección. La bandera marca 
 
 El primer día dura 150 segundos a velocidad normal. La primera invasión tiene una ventana de 53 segundos y termina tras la última aparición y la eliminación de los enemigos. La resurrección tarda 6 segundos, devuelve la mitad de la vida y concede 4 segundos de protección. El regreso mágico consume 5 cristales. El protagonista recibe tres puntos de atributo por nivel. Las afinidades cambian mediante decisiones y acciones. El prisma se habilita el día 3, la producción mejora el día 6 y el desgaste baja el día 11. Son parámetros ajustables de esta versión.
 
-Los encuentros nocturnos especiales priorizan al jefe más poderoso cuando coinciden varios intervalos. La primera aparición de cada categoría se programa para las noches 5, 10, 25, 50 y 100. Las escenas de jefe son presentaciones y despedidas breves que se pueden omitir.
+Los encuentros nocturnos especiales priorizan al jefe más poderoso cuando coinciden varios intervalos. Las primeras citas son el Minotauro en la noche 5, la Hidra en la 10, Medusa en la 25, Hades en la 50, Poseidón en la 75, Cronos en la 100, el eco de Zeus en la 150 y el Vacío en la 300. Las escenas de jefe son presentaciones y despedidas breves que se pueden omitir.
 
 ## Guardado y uso sin red
 

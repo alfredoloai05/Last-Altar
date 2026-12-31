@@ -37,9 +37,9 @@ class Legend {
 
   String get prize => ingredientNames[ingredient]!;
   Formula get formula => const [
+    ...inscriptions,
     ...grimoire,
     ...brews,
-    ...inscriptions,
   ].firstWhere((f) => f.seal == id);
 
   String get payment =>
@@ -121,12 +121,19 @@ extension Discoveries on Simulation {
     if (night && nightEvent == 'Niebla') return Weather.fog;
     final period = night ? -1 : (_dayElapsed / 42).floor();
     if (day == 1 && period == 0) return Weather.breeze;
-    return switch (hashCell(day, period, seed + 129) % 10) {
-      0 => Weather.storm,
-      1 || 2 => Weather.rain,
-      3 => Weather.fog,
-      4 || 5 || 6 => Weather.breeze,
-      _ => Weather.clear,
+    final roll = hashCell(day, period, seed + 129) % 10;
+    return switch ((season, roll)) {
+      (Season.summer, 1 || 2) => Weather.clear,
+      (Season.autumn, 7 || 8) => Weather.breeze,
+      (Season.winter, 4) => Weather.fog,
+      (Season.winter, 5 || 6) => Weather.rain,
+      _ => switch (roll) {
+        0 => Weather.storm,
+        1 || 2 => Weather.rain,
+        3 => Weather.fog,
+        4 || 5 || 6 => Weather.breeze,
+        _ => Weather.clear,
+      },
     };
   }
 
@@ -193,8 +200,17 @@ extension Discoveries on Simulation {
     if (land == 'water') return _bridge(tx, ty) ? 'bridge' : '';
     if (land == 'rock') return '';
     if (_ford(tx, ty) != null) return 'ford';
-    if (land != 'road' && hashCell(tx, ty, seed + 817) % 163 == 0)
+    if (land != 'road' && hashCell(tx, ty, seed + 817) % 163 == 0) {
+      // Reuse a share of distant memorial sites, never add another marker
+      // to the starting area or change an unresolved old choice.
+      if (_worldRevision >= 5 &&
+          math.max(tx.abs(), ty.abs()) > 22 &&
+          hashCell(tx, ty, seed + 909) % 3 == 0 &&
+          !(_prompt == 'memorial' && tx == x.round() && ty == y.round())) {
+        return 'archive';
+      }
       return 'memorial';
+    }
     return '';
   }
 
@@ -410,6 +426,7 @@ extension Discoveries on Simulation {
   }
 
   void _legendVictory(Unit u) {
+    if (u.guardian && u.order.startsWith('rescue:')) _rescueVictory(u);
     if (!u.guardian || !u.order.startsWith('legend:')) return;
     final site = legends[u.order.substring(7)];
     if (site != null && site.guardian == u.type) _sealLegend(site);

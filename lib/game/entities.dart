@@ -34,8 +34,32 @@ class Bond {
   };
 }
 
+/// The boss carries its own battlefield across a save or an expedition.
+/// The centre is the last announced (tx, ty), frozen until the field fades.
+class SiegeState {
+  double field = 0, opening = 0;
+  bool interrupted = false;
+  String? shade;
+
+  SiegeState();
+  SiegeState.fromJson(Data data)
+    : field = (data['field'] as num).toDouble(),
+      opening = (data['opening'] as num).toDouble(),
+      interrupted = data['interrupted'],
+      shade = data['shade'];
+
+  Data toJson() => {
+    'field': field,
+    'opening': opening,
+    'interrupted': interrupted,
+    if (shade != null) 'shade': shade,
+  };
+}
+
 class Unit {
   Bond? bond;
+  SiegeState? siege;
+  bool raised = false;
   String type, order = 'Seguir', state = 'advance';
   bool active = true, guardian = false, friendly, boss;
   double x,
@@ -52,6 +76,10 @@ class Unit {
       tx = 0,
       ty = 0;
   int rank, pattern = 0;
+  // A primer belongs to the specific victim. Its remaining time is frozen
+  // when this unit leaves the active world during an expedition.
+  String trace = '';
+  double traceLeft = 0;
   int phase = 1, pendingPhase = 1;
   // Warning and impact share their positions even after a mid-charge save.
   Iterable<(double, double)> get flanks sync* {
@@ -103,6 +131,8 @@ class Unit {
     'minotaur': 'Minotauro',
     'medusa': 'Medusa',
     'hades': 'Hades',
+    'poseidon': 'Poseidón',
+    'zeus': 'Eco de Zeus',
   };
   Data toJson() => {
     'type': type,
@@ -112,6 +142,8 @@ class Unit {
     'maxHp': maxHp,
     'friendly': friendly,
     if (bond != null) 'bond': bond!.toJson(),
+    if (siege != null) 'siege': siege!.toJson(),
+    if (raised) 'raised': true,
     'boss': boss,
     'guardian': guardian,
     'rank': rank,
@@ -121,6 +153,7 @@ class Unit {
     'cd': cd,
     'slow': slow,
     'poison': poison,
+    if (traceLeft > 0) ...{'trace': trace, 'traceLeft': traceLeft},
     'dx': dirX,
     'dy': dirY,
     'wind': wind,
@@ -143,6 +176,8 @@ class Unit {
         )
         ..hp = j['hp']
         ..bond = j['bond'] == null ? null : Bond.fromJson(j['bond'])
+        ..siege = j['siege'] == null ? null : SiegeState.fromJson(j['siege'])
+        ..raised = j['raised'] ?? false
         ..guardian = j['guardian'] ?? false
         ..order = j['order']
         ..state = j['state']
@@ -150,6 +185,8 @@ class Unit {
         ..cd = j['cd']
         ..slow = j['slow']
         ..poison = j['poison']
+        ..trace = j['trace'] ?? ''
+        ..traceLeft = j['traceLeft'] ?? 0.0
         ..dirX = j['dx']
         ..dirY = j['dy']
         ..wind = j['wind']

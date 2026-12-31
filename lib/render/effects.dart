@@ -73,7 +73,11 @@ extension _Effects on AltarScene {
       // directly between the camera and the flame.
       final t = (_t - began) / _ascensionDuration;
       final pulse = math.sin(t * math.pi);
-      final hearth = _Architecture('altar', sim.structures.first.level, _tier);
+      final hearth = _Architecture(
+        'altar',
+        _masonry('altar', sim.structures.first.level, _rank),
+        _tier,
+      );
       final focus = altar + hearth.light;
       _ring(c, altar, 24 + 62 * t, ((pulse * 202).round() << 24) | 0xffda66);
       _glow(c, focus, 1 + 77 * pulse, 0xcaffc856);

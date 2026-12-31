@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'navigation.dart';
 
@@ -11,6 +12,58 @@ int hashCell(int x, int y, int seed) {
 }
 
 typedef Tile = ({String land, String feature});
+
+/// One bit per cell, including at negative coordinates. Saves still expose
+/// the original list of coordinate pairs and do not depend on chunk residency.
+class ExplorationMask extends IterableBase<Cell> {
+  final _regions = <Cell, Uint32List>{};
+  int _length = 0;
+  @override
+  int get length => _length;
+  int get regionCount => _regions.length;
+
+  Cell _key(Cell p) => (p.$1 >> 5, p.$2 >> 5);
+
+  @override
+  bool contains(Object? element) {
+    if (element is! Cell) return false;
+    final region = _regions[_key(element)];
+    return region != null &&
+        (region[element.$2 & 31] & (1 << (element.$1 & 31))) != 0;
+  }
+
+  void add(Cell p) {
+    final rows = _regions.putIfAbsent(_key(p), () => Uint32List(32));
+    final bit = 1 << (p.$1 & 31), row = p.$2 & 31;
+    if ((rows[row] & bit) != 0) return;
+    rows[row] |= bit;
+    _length++;
+  }
+
+  void clear() {
+    _length = 0;
+    _regions.clear();
+  }
+
+  void addAll(Iterable<Cell> cells) => cells.forEach(add);
+
+  @override
+  Iterator<Cell> get iterator => _points().iterator;
+
+  Iterable<Cell> _points() sync* {
+    for (final entry in _regions.entries) {
+      final (a, b) = entry.key;
+      for (int row = 0; row < 32; row++) {
+        var bits = entry.value[row];
+        while (bits != 0) {
+          final bit = (bits & -bits).toUnsigned(32);
+          yield (a * 32 + bit.bitLength - 1, b * 32 + row);
+          bits &= bits - 1;
+        }
+      }
+    }
+  }
+}
 
 // Existing tiles double as landmarks for specialist harvests. Unique drops
 // use the same resource ledger as building, combat and trade.

@@ -183,6 +183,7 @@ extension _WeatherArt on AltarScene {
     }
     if (sim.night || sky == Weather.storm || seed % 37 != 1) return;
     final bird = (seed >> 8).isEven;
+    if (!bird && (seed >> 11) % 3 == 0 && _hunt(c, p, x, y, seed)) return;
     final danger =
         p.distanceSquared < 78 * 78 ||
         sim.shots.any(
@@ -288,6 +289,10 @@ extension _WeatherArt on AltarScene {
             ..color = Color(
               ash
                   ? 0xcbe68df7
+                  : sim.season == Season.winter
+                  ? 0xc8e3fbff
+                  : sim.season == Season.autumn
+                  ? 0xd6df6c24
                   : seed.isEven
                   ? 0xc4ffdb66
                   : 0xb5cbde73,
@@ -389,6 +394,16 @@ extension _SunAndMoon on AltarScene {
       return;
     }
     final dawn = _wilds.dawn, dusk = _wilds.dusk;
+    switch (sim.season) {
+      case Season.spring:
+        break;
+      case Season.summer:
+        _band(c, view, 0x40ffbc46, .62);
+      case Season.autumn:
+        _band(c, view, 0x44eb692a, .74, right: true);
+      case Season.winter:
+        _band(c, view, 0x608dccff, .78);
+    }
     if (dawn > 0) {
       c.drawRect(
         view,

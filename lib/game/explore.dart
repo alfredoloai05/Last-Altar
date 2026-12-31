@@ -168,8 +168,11 @@ extension Exploration on Simulation {
       if (_cleared && !_looted.contains(c) && c == (0, -3)) return 'chest';
       return '';
     }
-    if ((_used[c] ?? 0) > day || _buildings.containsKey(c)) return '';
+    final edit = _used[c] ?? 0;
+    if (edit > day || _buildings.containsKey(c)) return '';
+    if (edit == _archiveLit) return 'beacon';
     final tile = _world.tile(tx, ty);
+    if (tile.feature == 'wood' && day >= 6) return _treeStage(c, tile.land);
     if (tile.feature.isNotEmpty) return tile.feature;
     if (legendAt(tx, ty) != null) return 'legend';
     final wayside = _roadside(tx, ty, tile.land);
@@ -406,6 +409,7 @@ extension Exploration on Simulation {
       return;
     }
     if (kind == 'bridge') return;
+    if (_inspectRegion(c, kind)) return;
     if (kind == 'ford' || kind == 'memorial') {
       _inspectField(kind);
       return;
@@ -420,29 +424,15 @@ extension Exploration on Simulation {
       return;
     }
     if (kind == 'village') {
-      extra['village'] = (extra['village'] ?? 0) + 1;
-      if (night) {
-        message = 'Aldea de los exiliados · el mercado abre al amanecer.';
-      } else {
-        final visitor = _discoverRefugee(c);
-        notifyAction(
-          visitor == null
-              ? 'Aldea de los exiliados'
-              : '${visitor.title} te espera en Refugio',
-          NoticeAction.trade,
-        );
-      }
+      _visitVillage(c);
       return;
     }
     if (kind == 'dungeon' || kind == 'rift') {
       _enter(c, kind);
       return;
     }
-    final salvage = salvageStone[kind];
-    if (salvage != null) {
-      _used[c] = 0x7fffffff;
-      gain('stone', salvage);
-      message = 'Terreno despejado · Piedra +$salvage';
+    if (salvageStone.containsKey(kind)) {
+      _clearRuins(c);
       return;
     }
     _used[c] = day + (_renew[kind] ?? 1);
@@ -531,6 +521,7 @@ extension Exploration on Simulation {
       final profile = specialties[terrain(c.$1, c.$2)];
       final depth = distance(0, 0, x, y);
       if (profile != null && profile.node == kind && depth > 18) {
+        _regionalHarvest(c, gifts);
         final quantity = switch (profile.extra) {
           'gold' || 'wood' => 4 + math.min<int>(12, depth ~/ 18),
           'herb' => 2,
@@ -558,6 +549,16 @@ extension Exploration on Simulation {
       message = gifts.join(' · ');
       gainXp(3);
     }
+  }
+
+  bool _clearRuins(Cell c) {
+    if (inDungeon || over) return false;
+    final salvage = salvageStone[feature(c.$1, c.$2)];
+    if (salvage == null) return false;
+    _used[c] = 0x7fffffff;
+    gain('stone', salvage);
+    message = 'Terreno despejado · Piedra +$salvage';
+    return true;
   }
 
   void _wildEncounter(

@@ -12,9 +12,10 @@ extension Arcana on Simulation {
     if (barrier > 0)
       'Escudo ${barrier.ceil()} · ${_left("amberUntil").ceil()} s',
     if (_left('styxUntil') > 0) 'Estigia ${_left("styxUntil").ceil()} s',
+    if (_left('windUntil') > 0) 'Céfiro ${_left("windUntil").ceil()} s',
   ];
   void _clearBrews() {
-    for (final name in ['nectar', 'fury', 'amber', 'styx']) {
+    for (final name in ['nectar', 'fury', 'amber', 'styx', 'wind']) {
       extra.remove('${name}Until');
     }
     extra.remove('ward');
@@ -56,7 +57,8 @@ extension Arcana on Simulation {
       if ((i == nectarSlot && brewRegen > 0) ||
           (i == 3 && arcaneMight > 0) ||
           (i == 4 && barrier > 0) ||
-          (i == 5 && _left('styxUntil') > 0)) {
+          (i == 5 && _left('styxUntil') > 0) ||
+          (i == 6 && !rooted && !disarmed && _left('windUntil') > 0)) {
         message = '$brewName ya está activa.';
         return;
       }
@@ -82,6 +84,10 @@ extension Arcana on Simulation {
           extra['amberUntil'] = elapsed + 25;
         case 5:
           extra['styxUntil'] = elapsed + 16;
+        case 6:
+          extra.remove('rootedUntil');
+          extra.remove('disarmedUntil');
+          extra['windUntil'] = elapsed + 12;
       }
       _increment('brew:$i', -1);
       if (bottles(i) == 0) extra['flask'] = 0;
@@ -90,7 +96,7 @@ extension Arcana on Simulation {
     _increment('drinks');
     shots.add(
       Shot(
-        const ['heal', 'heal', 'ice', 'fire', 'divine', 'void'][i],
+        const ['heal', 'heal', 'ice', 'fire', 'divine', 'void', 'ice'][i],
         x,
         y,
         x,
@@ -199,20 +205,24 @@ extension Arcana on Simulation {
     }
 
     switch (f.name) {
+      case 'Falla':
+        for (final u in targets) {
+          _trace(u, 'earth');
+          strike(u, 34 + magic, 'hit');
+        }
       case 'Escarcha':
         for (final u in targets) {
           strike(u, 28 + magic, 'ice');
         }
       case 'Pira':
         final a = primary!;
-        _face(a.x - x, a.y - y);
+        _face(a.x - x, a.y - y, action: true);
         bool combo = false;
         for (final u in _enemies.around(a.x, a.y, 1.65)) {
           if (u.hp <= 0 || dist2(u.x, u.y, a.x, a.y) > 1.65 * 1.65) continue;
           final cold = u.slow > 0;
           combo = combo || cold;
-          if (cold) u.slow = 0;
-          strike(u, (57 + magic * 1.4) * (cold ? 2 : 1), 'fire');
+          strike(u, 57 + magic * 1.4, 'fire');
         }
         if (combo && noticeAction == null) {
           message = '¡Choque térmico! · Daño doble';
@@ -238,8 +248,8 @@ extension Arcana on Simulation {
           final interrupted = u.wind > 0;
           strike(u, (interrupted ? 53 : 27) + magic, 'void');
           if (interrupted) {
+            _clearWarning(u);
             u.wind = 0;
-            shots.removeWhere((s) => s.source == u && s.type == 'warn');
           }
           u.special = math.max(2, u.special);
           u.cd = math.max(1.6, u.cd);
@@ -276,6 +286,7 @@ extension Arcana on Simulation {
       case 'Sangría':
         for (final u in targets) {
           strike(u, 31 + magic, 'void');
+          _trace(u, 'blood');
         }
         hp = math.min(maxHp, hp + maxHp * .09 * math.min(4, targets.length));
         shots.add(Shot('heal', x, y, x, y, .44));

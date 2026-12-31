@@ -290,20 +290,29 @@ extension Omens on Simulation {
     return day % 5 == 0 ? 'Se acerca un jefe' : 'Noche normal';
   }
 
-  String get omenHint => switch (night ? nightEvent : forecast) {
-    'Cacería' => 'Los cazadores te perseguirán lejos del altar.',
-    'Marea ósea' =>
-      'Tras cada cambio de portal aparecen esqueletos adicionales.',
-    'Asedio' => 'Los arietes y saboteadores marchan juntos.',
-    'Eclipse' => 'La noche dura más y llega un dios o un titán.',
-    'Presagio incierto' => 'El augurio se revelará al caer el sol.',
-    'Luna de sangre' => 'La invasión trae un 38 % más de enemigos.',
-    'Frenesí' => 'Los enemigos se mueven un 35 % más rápido.',
-    'Fractura' => 'Las oleadas entran por un portal adicional.',
-    'Niebla' => 'La niebla reduce la visibilidad.',
-    _ =>
-      day % 5 == 0
-          ? 'Un jefe llegará durante la última oleada.'
-          : 'Prepárate para defender ambos flancos.',
-  };
+  String get omenHint {
+    final sky = night ? nightEvent : forecast;
+    if (day % 25 == 0 && (!night || _bossPending)) {
+      final type = siegeBossFor(day);
+      final omen = Siege.byType[type]!;
+      final eclipse = sky == 'Eclipse' ? 'La noche dura más. ' : '';
+      return '$eclipse${Unit.names[type]} prepara ${omen.nameInBattle}. ${omen.advice}';
+    }
+    return switch (sky) {
+      'Cacería' => 'Los cazadores te perseguirán lejos del altar.',
+      'Marea ósea' =>
+        'Tras cada cambio de portal aparecen esqueletos adicionales.',
+      'Asedio' => 'Los arietes y saboteadores marchan juntos.',
+      'Eclipse' => 'El eclipse alarga la noche.',
+      'Presagio incierto' => 'El augurio se revelará al caer el sol.',
+      'Luna de sangre' => 'La invasión trae un 38 % más de enemigos.',
+      'Frenesí' => 'Los enemigos se mueven un 35 % más rápido.',
+      'Fractura' => 'Las oleadas entran por un portal adicional.',
+      'Niebla' => 'La niebla reduce la visibilidad.',
+      _ =>
+        day % 5 == 0
+            ? 'Un jefe llegará durante la última oleada.'
+            : 'Prepárate para defender ambos flancos.',
+    };
+  }
 }

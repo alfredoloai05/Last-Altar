@@ -953,9 +953,18 @@ class _Choices extends StatelessWidget {
     final icon = branch.isNotEmpty
         ? SkillArt(parts.first, size: 62)
         : switch (label.split(' ').first) {
-            'Reparar' || 'Reciclar' => const Sigil('tools', size: 62),
-            'Honrar' => const Sigil('wreath', size: 62),
-            'Dejar' || 'Rodear' => const Sigil('map', size: 62),
+            'Reparar' ||
+            'Reciclar' ||
+            'Restaurar' ||
+            'Desmontar' => const Sigil('tools', size: 62),
+            'Honrar' || 'Defender' => const Sigil('wreath', size: 62),
+            'Dejar' ||
+            'Rodear' ||
+            'Pasar' ||
+            'Escuchar' ||
+            'Alejarse' => const Sigil('map', size: 62),
+            'Apagar' || 'Curarlo' => const ResourceArt('herb', size: 62),
+            'Evacuar' => const ResourceArt('wood', size: 62),
             'Provisiones' => const ResourceArt('wood', size: 62),
             'Hierro' => const ResourceArt('iron', size: 62),
             'Cristales' => const ResourceArt('crystal', size: 62),

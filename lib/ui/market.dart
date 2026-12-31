@@ -288,7 +288,7 @@ class _MarketState extends State<Market> {
                   for (final e in w.bag)
                     _row(
                       ItemArt(e['id'], size: 44),
-                      classes[e['id']],
+                      itemTitle(e),
                       '${ranks[e['rank']]} · Potencia +${e['power']}',
                       e['equipped'] == true
                           ? const Rune('En uso', null)

@@ -242,6 +242,25 @@ extension _Invasion on AltarScene {
   }
 
   void _invader(Canvas c, Unit u, Offset p, _Invader kind) {
+    if (u.intent case final intent?) {
+      // Read the same destination and clock as the simulation. The marker
+      // remains visible without particles or camera motion.
+      final end = _project(u.tx, u.ty);
+      const radius = 32 * 1.41421356237 * Threat.radius;
+      _ring(c, end, radius, 0xff431920);
+      _ring(c, end, radius - 2, intent.color);
+      _ring(
+        c,
+        end,
+        (radius - 2) * (u.wind / intent.duration).clamp(0, 1),
+        intent.color,
+      );
+      _labels.add(() {
+        _gem(c, p.translate(0, -_spriteHeight(u) - 6), intent.color);
+        if (intent == Threat.sabotage)
+          _gem(c, end.translate(0, -52), intent.color);
+      });
+    }
     final shot = _attacks[u];
     final pose = _invasionPose(kind, u, shot);
     // Keep aiming at the last target while reloading. The movement vector

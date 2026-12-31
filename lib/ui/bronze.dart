@@ -20,7 +20,10 @@ class Bronze extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final raised = lit || active || panel;
-    final face = tint ?? const Color(0xf0102139);
+    final contrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
+    final face = contrast
+        ? const Color(0xff020918)
+        : tint ?? const Color(0xf0102139);
     final colors = lit
         ? const [Color(0xffffe8a3), Color(0xffefbd63), Color(0xffce8c39)]
         : [
@@ -43,13 +46,23 @@ class Bronze extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: raised
+          colors: contrast
+              ? (raised
+                    ? const [Color(0xffffeda8), Color(0xffefb659)]
+                    : const [Color(0xffd7ebff), Color(0xff82b3d5)])
+              : raised
               ? const [Color(0xffffe5a6), Color(0xffab773f), Color(0xffedbe69)]
               : const [Color(0xff8a8a87), Color(0xff655941), Color(0xff9b8051)],
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.all(panel ? 1.5 : 1),
+        padding: EdgeInsets.all(
+          contrast
+              ? 2
+              : panel
+              ? 1.5
+              : 1,
+        ),
         child: DecoratedBox(
           decoration: ShapeDecoration(
             shape: BeveledRectangleBorder(

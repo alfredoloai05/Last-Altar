@@ -10,6 +10,7 @@ import 'relics.dart';
 
 part 'skill_tree.dart';
 part 'hero_showcase.dart';
+part 'forge_book.dart';
 
 enum HeroTab { attributes, equipment, forge, skills }
 
@@ -44,16 +45,16 @@ const _tones = [
   hudRose,
 ];
 const _effects = [
-  'Golpes sin armas',
-  'Combate equilibrado',
-  '+4 de defensa',
-  'Alcance medio',
-  'Ataque a distancia',
-  'Daño alto y ataques lentos',
-  'Ataques rápidos y más críticos',
-  'Magia a distancia',
-  'Descargas de energía',
-  'Cada golpe consume vida',
+  'Carga rápida. El tercer puñetazo empuja.',
+  'El tercer tajo barre a los enemigos cercanos.',
+  '+4 de defensa. La carga aparta al rival.',
+  'Perfora en línea. Carga para avanzar.',
+  'La flecha cargada atraviesa una fila.',
+  'Golpea en área. Carga frente a ruinas para despejarlas.',
+  'Remata por la espalda al 25 % de vida.',
+  'Alterna fuego, hielo y estallido.',
+  'Cada tercer rayo salta a otro rival.',
+  'La carga multiplica el daño por 2,4. Cada impacto cuesta vida.',
   'Mitiga el daño recibido',
   'Aumenta tu magia',
   'Objeto exclusivo de las mazmorras',
@@ -88,6 +89,15 @@ class _HeroSheetState extends State<HeroSheet> {
   final _bagScroll = ScrollController();
   bool _revealSelection = true;
   int recipe = 1;
+  int? book;
+  late int reactionIndex = sim.pinnedReaction?.index ?? 0;
+  int tideIndex = 0;
+  void _selectPage(int? page, {int? entry}) => setState(() {
+    book = page;
+    if (page == 0 && entry != null) reactionIndex = entry;
+    if (page == 1 && entry != null) tideIndex = entry;
+    message = '';
+  });
   Data? _pendingPiece;
   Regalia? _pendingSet;
   String message = '';
@@ -112,6 +122,7 @@ class _HeroSheetState extends State<HeroSheet> {
       _revealSelection = true;
     }
     tab = page;
+    book = null;
     if (item != null) selected = item;
     message = '';
   });
@@ -166,7 +177,7 @@ class _HeroSheetState extends State<HeroSheet> {
                           ],
                         ),
                         1 => _equipment(short),
-                        2 => _forge(short),
+                        2 => book == null ? _forge(short) : _book(),
                         _ => _SkillTree(sim),
                       };
                     },
@@ -281,7 +292,7 @@ class _HeroSheetState extends State<HeroSheet> {
     final item = w.equipped(index);
     final id = item?['id'] as int?;
     final empty = index == 0 ? 'Puños' : 'Sin equipar';
-    final title = id == null ? empty : classes[id];
+    final title = item == null ? empty : itemTitle(item);
     final shade = item == null ? hudMuted : _tones[item['rank']];
     return Tooltip(
       message: '${types[index]} · $title',
@@ -529,7 +540,7 @@ class _HeroSheetState extends State<HeroSheet> {
             final bool worn = item['equipped'];
             return _Selectable(
               label:
-                  '${classes[id]} · ${ranks[rank]} · +${item['power']}${worn ? ' · En uso' : ''}',
+                  '${itemTitle(item)} · ${ranks[rank]} · +${item['power']}${worn ? ' · En uso' : ''}',
               selected: i == index,
               action: () => _open(1, item: i),
               child: _socket(
@@ -635,9 +646,11 @@ class _HeroSheetState extends State<HeroSheet> {
     final current = w.equipped(types.indexOf(slot));
     final int delta = item['power'] - (current?['power'] ?? 0);
     final dedication = w.dedication(item);
+    final tide = TidePiece.of(item);
     return _column([
       _description(
         id,
+        itemTitle(item),
         short,
         shade,
         '$slot · ${ranks[rank]}',
@@ -649,6 +662,8 @@ class _HeroSheetState extends State<HeroSheet> {
       ),
       if (!equipped && current != null)
         _Comparison(current: current, delta: delta),
+      if (tide != null)
+        Text('${tide.story}\n$_tideBonus', style: hudLetter(13, hudCyan)),
       if (dedication != null)
         Text(
           '${dedication.title} · ${w.setCount(dedication)}/3 en uso\n2 · ${dedication.pair}    3 · ${dedication.full}',
@@ -688,7 +703,7 @@ class _HeroSheetState extends State<HeroSheet> {
           () => w.improve(item),
           unlock: w.improveDay(item),
         ),
-      if (dedication == null && life > 0) ...[
+      if (tide == null && dedication == null && life > 0) ...[
         SizedBox(height: short ? 3 : 10),
         _fit(
           Text(
@@ -747,6 +762,7 @@ class _HeroSheetState extends State<HeroSheet> {
 
   Widget _description(
     int id,
+    String title,
     bool short,
     Color tone,
     String kind, {
@@ -770,12 +786,7 @@ class _HeroSheetState extends State<HeroSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _fit(Text(kind, style: hudLetter(12, tone, true))),
-                  _fit(
-                    Text(
-                      classes[id],
-                      style: hudTitle(short ? 22 : 25, hudCream),
-                    ),
-                  ),
+                  _fit(Text(title, style: hudTitle(short ? 22 : 25, hudCream))),
                   if (trailing != null) _fit(trailing),
                 ],
               ),
@@ -804,19 +815,26 @@ class _HeroSheetState extends State<HeroSheet> {
     children: [
       for (final e in costs.entries)
         Tooltip(
-          message: '${resourcesEs[e.key]} · disponible / coste',
+          message: '${sim.ingredientName(e.key)} · disponible / coste',
           triggerMode: TooltipTriggerMode.tap,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ResourceArt(e.key, size: 21),
+              if (e.key == 'bronze')
+                const Sigil('shield', size: 21)
+              else
+                ResourceArt(e.key, size: 21),
               const SizedBox(width: 3),
-              Text(
-                '${sim.resources[e.key] ?? 0}/${e.value}',
-                style: hudLetter(
-                  12,
-                  (sim.resources[e.key] ?? 0) >= e.value ? hudCyan : hudRose,
-                  true,
+              Flexible(
+                child: _fit(
+                  Text(
+                    '${sim.stock(e.key)}/${e.value}',
+                    style: hudLetter(
+                      12,
+                      sim.stock(e.key) >= e.value ? hudCyan : hudRose,
+                      true,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -907,7 +925,21 @@ class _HeroSheetState extends State<HeroSheet> {
       const SizedBox(width: 8),
       Expanded(
         flex: 27,
-        child: _ForgeAnvil(recipe, w.value('created'), w.slot(recipe)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _ForgeAnvil(recipe, w.value('created'), w.slot(recipe)),
+            ),
+            const SizedBox(height: 4),
+            HudAction(
+              'Códice',
+              Icons.menu_book,
+              () => _selectPage(0),
+              height: 44,
+            ),
+          ],
+        ),
       ),
       const SizedBox(width: 8),
       Expanded(
@@ -915,7 +947,11 @@ class _HeroSheetState extends State<HeroSheet> {
         child: _column([
           _fit(Text('Materiales', style: hudTitle(short ? 19 : 23))),
           const SizedBox(height: 2),
-          _fit(Text(_effects[recipe], style: hudLetter(13, hudCream))),
+          Text(
+            _effects[recipe],
+            style: hudLetter(13, hudCream),
+            textAlign: TextAlign.center,
+          ),
           if (!short) _costLabel else const SizedBox(height: 6),
           _cost(w.recipe(recipe)),
           const SizedBox(height: 3),
@@ -959,6 +995,7 @@ class _HeroSheetState extends State<HeroSheet> {
             'wood': 25,
             'iron': 6,
           }, () => w.expand(true)),
+          ..._sourcing(w.recipe(recipe)),
         ]),
       ),
     ],

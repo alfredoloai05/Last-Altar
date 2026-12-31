@@ -5,12 +5,14 @@ const ingredientNames = {
   'ember': 'Brasa',
   'shard': 'Polvo astral',
   'ichor': 'Icor',
+  'bronze': 'Bronce estelar',
 };
 const ingredientSources = {
   'dew': 'Recoge hierbas o tala tres árboles.',
   'ember': 'Extrae hierro o pica tres rocas.',
   'shard': 'Extrae cristales o vence a un jefe.',
   'ichor': 'Derrota ocho enemigos o un jefe.',
+  'bronze': 'Cada jefe derrotado deja una pieza de bronce estelar.',
   'herb': 'Busca plantas verdes en el mapa.',
   'crystal': 'Busca vetas luminosas o elige cristales al amanecer.',
   'gold': 'Vence enemigos o vende piezas al mercader.',
@@ -72,6 +74,12 @@ const brews = [
     'Durante 16 s, el primer golpe que te quitaría la vida te deja al 25 % con 2 s de protección.',
     {'ichor': 2, 'void': 1, 'dew': 1},
     seal: 'styx',
+  ),
+  Formula(
+    'Céfiro',
+    'Libera de raíces y desarme. Durante 12 s, aviva el fuego incluso en interiores.',
+    {'dew': 2, 'shard': 1, 'herb': 2},
+    seal: 'persephone',
   ),
 ];
 
@@ -142,6 +150,14 @@ const grimoire = [
     slot: 3,
     delay: 4,
     seal: 'olympus',
+  ),
+  Formula(
+    'Falla',
+    'Cubre a los enemigos cercanos de tierra durante 4 s. Usa Pira para convertirla en vidrio ardiente.',
+    {'stone': 14, 'ember': 2, 'bronze': 1},
+    energy: 24,
+    delay: 7,
+    seal: 'hephaestus',
   ),
   ...basicArts,
 ];
@@ -224,6 +240,47 @@ extension Recipes on Simulation {
     return true;
   }
 
+  bool spendTideMaterials(Map<String, int> price) =>
+      !inDungeon &&
+      hp > 0 &&
+      price.isNotEmpty &&
+      price.entries.every(
+        (e) =>
+            e.value > 0 &&
+            (ingredientNames.containsKey(e.key) ||
+                resources.containsKey(e.key)),
+      ) &&
+      _make(Formula('Marea', '', price, seal: 'hephaestus'));
+
+  String? depositFor(String key) => switch (key) {
+    'wood' || 'stone' || 'iron' || 'herb' || 'crystal' => key,
+    'dew' => 'herb',
+    'ember' => 'iron',
+    'shard' => 'crystal',
+    _ => null,
+  };
+
+  /// Only an explicit tap starts a trip. Use the actual known passable
+  /// path and the ordinary harvesting logic instead of revealing more map.
+  bool seekMaterial(String key) {
+    final kind = depositFor(key);
+    if (_locked || showingBoss || inDungeon || kind == null) return false;
+    final route = nearestPath(
+      (x.round(), y.round()),
+      (c) =>
+          revealed(c.$1, c.$2) &&
+          !_blocked(c) &&
+          dist2(x, y, c.$1, c.$2) <= 6400,
+      (c) => revealed(c.$1, c.$2) && feature(c.$1, c.$2) == kind,
+    );
+    if (route.isEmpty) return false;
+    _halt();
+    _path = route;
+    targetX = route.last.$1.toDouble();
+    targetY = route.last.$2.toDouble();
+    return true;
+  }
+
   void gainIngredient(String key, int amount) {
     if (!ingredientNames.containsKey(key) || amount <= 0 || over) return;
     _increment('ingredient:$key', amount);
@@ -249,6 +306,7 @@ extension Recipes on Simulation {
 
   void _claimEssence(Unit u) {
     if (u.boss) {
+      gainIngredient('bronze', 1);
       gainIngredient('shard', 1);
       gainIngredient('ichor', 2);
       _increment('trophy:${u.type}');

@@ -35,6 +35,7 @@ class GameHud extends StatefulWidget {
     required this.onSpeed,
     required this.speed,
     required this.onPause,
+    this.worldKey,
     this.onAttack,
     this.onBuilt,
     this.onEffect,
@@ -43,6 +44,7 @@ class GameHud extends StatefulWidget {
     this.onPost,
   });
 
+  final GlobalKey? worldKey;
   final int houseRequest;
   final ValueChanged<Settler>? onResident;
   final ValueChanged<Structure>? onPost;
@@ -470,67 +472,73 @@ class _GameHudState extends State<GameHud> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          GameWidget(game: scene, autofocus: false),
-          Listener(
-            onPointerSignal: (e) {
-              if (e is PointerScrollEvent) {
-                _frame(
-                  e.localPosition,
-                  scene.zoom * (e.scrollDelta.dy < 0 ? 1.1 : .9),
-                );
-              }
-            },
-            child: GestureDetector(
-              key: const ValueKey('world-tap'),
-              behavior: HitTestBehavior.opaque,
-              onTapUp: _tapGround,
-              dragStartBehavior: DragStartBehavior.down,
-              onScaleStart: (e) {
-                _baseZoom = scene.zoom;
-                _pinnedWorld = _tool == null
-                    ? null
-                    : scene.worldPoint(e.localFocalPoint);
-              },
-              onScaleUpdate: (e) {
-                if (e.pointerCount >= 2 || _pinnedWorld != null) {
+          RepaintBoundary(
+            key: widget.worldKey,
+            child: GameWidget(game: scene, autofocus: false),
+          ),
+          if (!scene.photographing)
+            Listener(
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent) {
                   _frame(
-                    e.localFocalPoint,
-                    _baseZoom * e.scale,
-                    anchor: _pinnedWorld,
+                    e.localPosition,
+                    scene.zoom * (e.scrollDelta.dy < 0 ? 1.1 : .9),
                   );
                 }
               },
-              onScaleEnd: (_) => _pinnedWorld = null,
+              child: GestureDetector(
+                key: const ValueKey('world-tap'),
+                behavior: HitTestBehavior.opaque,
+                onTapUp: _tapGround,
+                dragStartBehavior: DragStartBehavior.down,
+                onScaleStart: (e) {
+                  _baseZoom = scene.zoom;
+                  _pinnedWorld = _tool == null
+                      ? null
+                      : scene.worldPoint(e.localFocalPoint);
+                },
+                onScaleUpdate: (e) {
+                  if (e.pointerCount >= 2 || _pinnedWorld != null) {
+                    _frame(
+                      e.localFocalPoint,
+                      _baseZoom * e.scale,
+                      anchor: _pinnedWorld,
+                    );
+                  }
+                },
+                onScaleEnd: (_) => _pinnedWorld = null,
+              ),
             ),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, c) {
-                final scale = math.min(
-                  1.45,
-                  math.min(c.maxHeight / 322, c.maxWidth / 660),
-                );
-                if (scale <= 0) return const SizedBox.shrink();
-                final width = c.maxWidth / scale, height = c.maxHeight / scale;
-                return FittedBox(
-                  fit: BoxFit.contain,
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: MediaQuery(
-                      data: MediaQuery.of(
-                        context,
-                      ).copyWith(textScaler: TextScaler.noScaling),
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: widget.refresh,
-                        builder: (context, _, __) => _hud(width, height),
+          if (!scene.photographing)
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final scale = math.min(
+                    1.45,
+                    math.min(c.maxHeight / 322, c.maxWidth / 660),
+                  );
+                  if (scale <= 0) return const SizedBox.shrink();
+                  final width = c.maxWidth / scale,
+                      height = c.maxHeight / scale;
+                  return FittedBox(
+                    fit: BoxFit.contain,
+                    child: SizedBox(
+                      width: width,
+                      height: height,
+                      child: MediaQuery(
+                        data: MediaQuery.of(
+                          context,
+                        ).copyWith(textScaler: TextScaler.noScaling),
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: widget.refresh,
+                          builder: (context, _, __) => _hud(width, height),
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -913,7 +921,8 @@ class _GameHudState extends State<GameHud> {
   }
 
   Widget _boss(Unit boss) {
-    final exposed = boss.wind > 0;
+    final exposed = boss.coreOpen;
+    final cue = boss.siegeCue;
     return SizedBox(
       width: 212,
       child: HudTablet(
@@ -954,12 +963,12 @@ class _GameHudState extends State<GameHud> {
                     boss.enraged ? hudRose : const Color(0xFFB74CDF),
                     height: 6,
                   ),
-                  if (exposed) ...[
+                  if (exposed || cue != null) ...[
                     const SizedBox(height: 2),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'Vulnerable · Tus ataques ×2,1',
+                        cue ?? 'Vulnerable · Tus ataques ×2,1',
                         style: hudLetter(11, hudGold, true),
                       ),
                     ),
@@ -978,17 +987,17 @@ class _GameHudState extends State<GameHud> {
     // without inferring a portrait from a translated name.
     final type = sim.announcedBoss ?? boss?.type;
     final defeated = boss == null || boss.type != type;
+    final siege = Siege.byType[type];
     final hint = defeated
-        ? 'Jefes derrotados en esta partida · ${sim.bosses}'
-        : switch (type) {
-            'minotaur' => 'Sal de la zona marcada antes de la embestida.',
-            'hydra' => 'Se regenera al atacar. Usa fuego.',
-            'medusa' => 'Esquiva su ataque para conservar tu energía.',
-            'hades' => 'Invoca cultistas y resiste el fuego.',
-            'titan' => 'Aléjate del titán y de la zona marcada.',
-            'abyss' => 'Reduce tu energía y la carga de tu definitiva.',
-            _ => '',
-          };
+        ? siege == null
+              ? 'Jefes derrotados en esta partida · ${sim.bosses}'
+              : '${siege.spoils} · Jefes derrotados en esta partida · ${sim.bosses}'
+        : siege?.advice ??
+              switch (type) {
+                'minotaur' => 'Sal de la zona marcada antes de la embestida.',
+                'hydra' => 'Se regenera al atacar. Usa fuego.',
+                _ => '',
+              };
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(

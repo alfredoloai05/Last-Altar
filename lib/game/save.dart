@@ -138,93 +138,97 @@ Simulation _restore(Data j) {
       (a, b) => (a['position'] as int).compareTo(b['position'] as int),
     );
   }
-  final s = Simulation(seed: j['seed'], difficulty: j['difficulty'])
-    .._worldRevision = j['worldRevision'] ?? 1
-    .._harvest = (j['harvest'] as num?)?.toDouble() ?? 0
-    .._rng = j['rng']
-    .._insideRng = j['insideRng']
-    ..day = j['day']
-    ..level = j['level']
-    ..kills = j['kills']
-    ..bosses = j['bosses']
-    ..deaths = j['deaths']
-    ..built = j['built']
-    ..xp = j['xp']
-    ..affinity = j['affinity']
-    ..x = j['x']
-    ..y = j['y']
-    ..hp = j['hp']
-    ..maxHp = j['maxHp']
-    ..energy = j['energy']
-    ..maxEnergy = j['maxEnergy']
-    ..ultimate = j['ultimate']
-    ..phaseLeft = j['phaseLeft']
-    ..respawn = j['respawn']
-    ..elapsed = j['elapsed']
-    ..guard = j['guard']
-    ..night = j['night']
-    ..over = j['over']
-    ..inDungeon = j['inDungeon']
-    ..mounted = j['mounted']
-    ..canRide = j['canRide']
-    .._message = j['message']
-    .._messageTime = j['messageTime']
-    .._noticeResident = Settler.values
-        .where((who) => who.name == j['noticeResident'])
-        .firstOrNull
-    .._noticeAction = NoticeAction.values
-        .where((action) => action.name == j['noticeAction'])
-        .firstOrNull
-    ..extra = _copy(j['extra'])
-    ..resources = Map<String, int>.from(j['resources'])
-    ..choices = List<String>.from(j['choices'])
-    ..abilities = List<String>.from(j['abilities'])
-    ..cooldowns = List<double>.from(j['cooldowns'])
-    ..units = _units(j['units'])
-    ..structures = [for (final b in buildings) Structure.fromJson(b)]
-    ..shots = _shots(j['shots'])
-    ..portals = _positions(j['portals'])
-    ..targetX = j['targetX']
-    ..targetY = j['targetY']
-    .._facingX = (j['facingX'] as num?)?.toDouble() ?? 1
-    .._facingY = (j['facingY'] as num?)?.toDouble() ?? 0
-    .._heroCooldown = j['heroCooldown']
-    .._guardCooldown = j['guardCooldown']
-    .._dodgeLeft = j['dodgeLeft'] ?? 0.0
-    .._dodgeX = j['dodgeX'] ?? 0.0
-    .._dodgeY = j['dodgeY'] ?? 0.0
-    .._invulnerable = j['invulnerable']
-    ..choiceTitle = j['choiceTitle']
-    ..nightEvent = j['nightEvent']
-    .._spawnIn = j['spawnIn']
-    .._spawnDuration = j['spawnDuration']
-    .._protection = j['protection']
-    .._remaining = j['remaining']
-    .._totalWave = j['totalWave']
-    .._nightKills = j['nightKills']
-    .._combo = j['combo']
-    .._bossPending = j['bossPending']
-    .._emergencyUsed = j['emergencyUsed']
-    .._pendingLevels = j['pendingLevels']
-    .._prompt = j['prompt']
-    .._path = _positions(j['path'])
-    .._homeX = j['homeX']
-    .._homeY = j['homeY']
-    .._depth = j['depth']
-    .._room = j['room']
-    .._interior = j['interior']
-    .._layout = j['layout']
-    .._hazardIn = j['hazardIn'] ?? 0.0
-    .._hazardArmed = j['hazardArmed'] ?? false
-    .._hazardX = j['hazardX'] ?? 0.0
-    .._hazardY = j['hazardY'] ?? 0.0
-    .._cleared = j['cleared']
-    .._outside = _units(j['outside'])
-    .._outsideShots = _shots(j['outsideShots'])
-    .._outsidePortals = _positions(j['outsidePortals'])
-    .._introTime = j['introTime']
-    ..announcement = j['announcement']
-    ..announcedBoss = j['announcedBoss'];
+  final s =
+      Simulation(
+          seed: j['seed'],
+          difficulty: j['difficulty'],
+          worldRevision: j['worldRevision'] ?? 1,
+        )
+        .._harvest = (j['harvest'] as num?)?.toDouble() ?? 0
+        .._rng = j['rng']
+        .._insideRng = j['insideRng']
+        ..day = j['day']
+        ..level = j['level']
+        ..kills = j['kills']
+        ..bosses = j['bosses']
+        ..deaths = j['deaths']
+        ..built = j['built']
+        ..xp = j['xp']
+        ..affinity = j['affinity']
+        ..x = j['x']
+        ..y = j['y']
+        ..hp = j['hp']
+        ..maxHp = j['maxHp']
+        ..energy = j['energy']
+        ..maxEnergy = j['maxEnergy']
+        ..ultimate = j['ultimate']
+        ..phaseLeft = j['phaseLeft']
+        ..respawn = j['respawn']
+        ..elapsed = j['elapsed']
+        ..guard = j['guard']
+        ..night = j['night']
+        ..over = j['over']
+        ..inDungeon = j['inDungeon']
+        ..mounted = j['mounted']
+        ..canRide = j['canRide']
+        .._message = j['message']
+        .._messageTime = j['messageTime']
+        .._noticeResident = Settler.values
+            .where((who) => who.name == j['noticeResident'])
+            .firstOrNull
+        .._noticeAction = NoticeAction.values
+            .where((action) => action.name == j['noticeAction'])
+            .firstOrNull
+        ..extra = _copy(j['extra'])
+        ..resources = Map<String, int>.from(j['resources'])
+        ..choices = List<String>.from(j['choices'])
+        ..abilities = List<String>.from(j['abilities'])
+        ..cooldowns = List<double>.from(j['cooldowns'])
+        ..units = _units(j['units'])
+        ..structures = [for (final b in buildings) Structure.fromJson(b)]
+        ..shots = _shots(j['shots'])
+        ..portals = _positions(j['portals'])
+        ..targetX = j['targetX']
+        ..targetY = j['targetY']
+        .._facingX = (j['facingX'] as num?)?.toDouble() ?? 1
+        .._facingY = (j['facingY'] as num?)?.toDouble() ?? 0
+        .._heroCooldown = j['heroCooldown']
+        .._guardCooldown = j['guardCooldown']
+        .._dodgeLeft = j['dodgeLeft'] ?? 0.0
+        .._dodgeX = j['dodgeX'] ?? 0.0
+        .._dodgeY = j['dodgeY'] ?? 0.0
+        .._invulnerable = j['invulnerable']
+        ..choiceTitle = j['choiceTitle']
+        ..nightEvent = j['nightEvent']
+        .._spawnIn = j['spawnIn']
+        .._spawnDuration = j['spawnDuration']
+        .._protection = j['protection']
+        .._remaining = j['remaining']
+        .._totalWave = j['totalWave']
+        .._nightKills = j['nightKills']
+        .._combo = j['combo']
+        .._bossPending = j['bossPending']
+        .._emergencyUsed = j['emergencyUsed']
+        .._pendingLevels = j['pendingLevels']
+        .._prompt = j['prompt']
+        .._path = _positions(j['path'])
+        .._homeX = j['homeX']
+        .._homeY = j['homeY']
+        .._depth = j['depth']
+        .._room = j['room']
+        .._interior = j['interior']
+        .._layout = j['layout']
+        .._hazardIn = j['hazardIn'] ?? 0.0
+        .._hazardArmed = j['hazardArmed'] ?? false
+        .._hazardX = j['hazardX'] ?? 0.0
+        .._hazardY = j['hazardY'] ?? 0.0
+        .._cleared = j['cleared']
+        .._outside = _units(j['outside'])
+        .._outsideShots = _shots(j['outsideShots'])
+        .._outsidePortals = _positions(j['outsidePortals'])
+        .._introTime = j['introTime']
+        ..announcement = j['announcement']
+        ..announcedBoss = j['announcedBoss'];
   // Preserve the fraction earned when a campaign predates these curves.
   // A night already in progress keeps its own wave schedule, even in a dungeon.
   final oldGoal = j['xpNext'] as int? ?? 55 + 25 * s.level;

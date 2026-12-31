@@ -85,6 +85,22 @@ extension Combat on Simulation {
     }
   }
 
+  // Saved shots have no source object. Use the same impact and countdown
+  // when interrupting a restored cast or defeating its owner.
+  void _clearWarning(Unit u) {
+    shots.removeWhere(
+      (s) =>
+          s.type == 'warn' &&
+          (s.source == u ||
+              s.source == null &&
+                  s.x == u.x &&
+                  s.y == u.y &&
+                  s.tx == u.tx &&
+                  s.ty == u.ty &&
+                  (s.life - u.wind).abs() < 1e-6),
+    );
+  }
+
   void _hit(
     Unit u,
     double damage, {
@@ -95,6 +111,9 @@ extension Combat on Simulation {
     HeroStrike? strike,
   }) {
     if (u.hp <= 0 || u.friendly) return;
+    if (personal && !execution) {
+      damage = _react(u, element, damage, strike);
+    }
     final resistance = switch ((u.type, element)) {
       ('golem', 'poison') ||
       ('golem', 'arrow') ||
@@ -107,8 +126,9 @@ extension Combat on Simulation {
       ('healer', 'void') => 1.55,
       _ => 1.0,
     };
-    // A charged strike exposes a boss's core to direct attacks.
-    final exposed = u.boss && u.wind > 0 && personal;
+    // A wind-up and a successful counter window expose the boss's core.
+    final exposed = u.boss && u.coreOpen && personal;
+    if (u.boss && personal && damage > 0) _interruptSiege(u);
     final value = damage * resistance * (exposed ? 2.1 : 1);
     final taken = execution ? u.hp : math.min(value, u.hp);
     u.hp -= taken;
@@ -149,6 +169,12 @@ extension Combat on Simulation {
       ultimate = math.min(100, ultimate + taken * .086 + (u.hp <= 0 ? 6 : 0));
     }
     if (u.hp > 0) return;
+    // A returning shade already yielded its XP, loot and kill credit.
+    if (u.raised) {
+      if (_markedEnemy == u) _markedEnemy = null;
+      return;
+    }
+    _rememberFallen(u);
     kills++;
     if (personal && mastered('Corrupción'))
       ultimate = math.min(100, ultimate + 3);
@@ -167,23 +193,14 @@ extension Combat on Simulation {
     if (_roll(100) < 3 + math.min(12, _mod('luck'))) gain('herb', 1);
     if (u.boss) {
       bosses++;
+      _rewardSiege(u);
       extra['lastBoss'] = u.title;
       recordMilestone('Derrotaste a ${u.title}.');
       if (noticeAction == null && message == _phaseNotices[u.phase]) {
         dismissNotice();
       }
       if (u.wind > 0) {
-        shots.removeWhere(
-          (s) =>
-              s.type == 'warn' &&
-              (s.source == u ||
-                  s.source == null &&
-                      s.x == u.x &&
-                      s.y == u.y &&
-                      s.tx == u.tx &&
-                      s.ty == u.ty &&
-                      (s.life - u.wind).abs() < 1e-6),
-        );
+        _clearWarning(u);
       }
       if (u.type == 'abyss')
         extra['abyssKills'] = (extra['abyssKills'] ?? 0) + 1;
@@ -249,15 +266,20 @@ extension Combat on Simulation {
     if (marked != null && dist2(x, y, marked.x, marked.y) <= radius2) {
       return marked;
     }
-    var best = radius2;
+    var best = double.infinity;
     Unit? target;
     for (final u in units) {
       if (u.friendly || u.hp <= 0) continue;
       if ((x - u.x).abs() > reach) continue;
       final d = dist2(x, y, u.x, u.y);
-      if (d <= best && (target == null || d < best)) {
+      if (d > radius2) continue;
+      // A small directional bias only while steering. A marked target
+      // always wins and the effective range never extends beyond reach.
+      final ahead = (u.x - x) * _dx + (u.y - y) * _dy;
+      final score = d - .24 * math.max(0, ahead);
+      if (score < best) {
         target = u;
-        best = d;
+        best = score;
       }
     }
     return target;
@@ -270,11 +292,11 @@ extension Combat on Simulation {
   bool get charging => _chargeSince != null;
   double get chargeProgress => !charging
       ? 0
-      : math.min(attackProgress, (elapsed - _chargeSince!) / chargeTime);
+      : math.min(attackProgress, (elapsed - _chargeSince!) / chargeDuration);
   bool get chargeReady => chargeProgress >= 1 - 1e-9;
 
   bool beginCharge() {
-    if (!_canFight || charging) return false;
+    if (!_canFight || charging || disarmed) return false;
     if (energy < chargeCost) {
       if (noticeAction == null)
         message = 'Necesitas $chargeCost de energía para cargar.';
@@ -288,6 +310,7 @@ extension Combat on Simulation {
 
   void _cancelCombatGestures() {
     cancelCharge();
+    _clearDuel();
     _dodgeLeft = 0;
     _markedEnemy = null;
     _impacts.clear();
@@ -323,11 +346,15 @@ extension Combat on Simulation {
   }
 
   bool _strike({required bool charged}) {
-    if (!_canFight || attackCooldown > 0) return false;
+    if (!_canFight || attackCooldown > 0 || disarmed) return false;
     cancelCharge();
     final reach = attackRange;
     final u = attackTarget;
-    if (u != null) _face(u.x - x, u.y - y);
+    final ruin = u == null && charged ? breakableRuin : null;
+    if (u != null) {
+      _face(u.x - x, u.y - y, action: true);
+      extra['aimUntil'] = elapsed + .16;
+    }
     final weapon = extra['weapon'] as String? ?? 'Puños';
     final combo = u == null ? 0 : comboCount + 1;
     final behind = u != null && _behind(u);
@@ -346,8 +373,8 @@ extension Combat on Simulation {
       element,
       x,
       y,
-      u?.x ?? x + reach * facingX,
-      u?.y ?? y + reach * facingY,
+      u?.x ?? ruin?.$1.toDouble() ?? x + reach * facingX,
+      u?.y ?? ruin?.$2.toDouble() ?? y + reach * facingY,
       seconds: math.min(charged ? .38 : .30, _heroCooldown),
       weapon: weapon,
       combo: combo,
@@ -356,6 +383,12 @@ extension Combat on Simulation {
       execution: execution,
     );
     shots.add(swing);
+    if (ruin != null && _clearRuins(ruin)) {
+      energy -= chargeCost;
+      _increment('hits');
+      _practice(CombatLesson.charge);
+      return true;
+    }
     if (u == null) return true;
     _practice(charged ? CombatLesson.charge : CombatLesson.strike);
     if (charged) energy -= chargeCost;
@@ -364,6 +397,9 @@ extension Combat on Simulation {
               (mastered('Guerrero') ? 1.18 : 1)
         : 1;
     final shatter = weapon == 'Bastón' && u.slow > 0 && element == 'fire';
+    final riposte = riposteReady;
+    if (riposte) extra.remove('riposteUntil');
+    if (charged || riposte) _interrupt(u);
     final amount =
         (20 +
             _mod('bonusDamage') +
@@ -377,11 +413,10 @@ extension Combat on Simulation {
             ? 1.3
             : 1) *
         (combo == 3 ? 1.45 : 1) *
-        (shatter ? 1.25 : 1) *
+        (riposte ? 1.35 : 1) *
         overload;
     extra['hits'] = (extra['hits'] ?? 0) + 1;
 
-    if (shatter) u.slow = 0;
     _hit(
       u,
       _onSigilStrike(u, amount),
@@ -493,7 +528,9 @@ extension Combat on Simulation {
     }
     if (targetX != null) _halt();
     cancelCharge();
-    _face(dx, dy);
+    extra.remove('rootedUntil');
+    extra.remove('aimUntil');
+    _face(dx, dy, action: true);
     _dodgeX = facingX;
     _dodgeY = facingY;
     _dodgeLeft = _dodgeDuration;
@@ -626,7 +663,11 @@ extension Combat on Simulation {
   }
 
   void _harmHero(Unit? u, double amount) {
-    if (respawn > 0 || hp <= 0 || _invulnerable > 0) return;
+    if (respawn > 0 || hp <= 0) return;
+    if (_invulnerable > 0) {
+      if (u != null && amount > 0) _perfectDodge();
+      return;
+    }
     final shield = extra['weapon'] == 'Espada y escudo';
     if (guard > (shield ? .91 : 1.04) && u != null) {
       shots.add(Shot('divine', x, y, u.x, u.y));
@@ -667,6 +708,7 @@ extension Combat on Simulation {
     hp = 0;
     extra['heroFall'] = u?.title ?? 'Trampa ancestral';
     cancelCharge();
+    _clearDuel();
     _markedEnemy = null;
     _halt();
     if (_skills.isEmpty) {
@@ -740,8 +782,12 @@ extension Combat on Simulation {
     final r2 = radius * radius;
     shots.add(Shot.fromUnit('fire', u, cx, cy, .5));
     if (dist2(x, y, cx, cy) <= r2) _harmHero(u, damage);
-    for (final p in _allies) {
-      if (dist2(p.x, p.y, cx, cy) <= r2) _harmAlly(p, u, damage);
+    // Medusa's central gaze turns companions to stone instead of killing
+    // them before a rescue is possible. Her flank strikes are still lethal.
+    if (u.type != 'medusa' || cx != u.tx || cy != u.ty) {
+      for (final p in _allies) {
+        if (dist2(p.x, p.y, cx, cy) <= r2) _harmAlly(p, u, damage);
+      }
     }
     if (!inDungeon) {
       for (final g in _deployed) {
@@ -765,7 +811,7 @@ extension Combat on Simulation {
   }
 
   void _petTick(Unit p, double dt) {
-    if (p.hp <= 0) return;
+    if (p.hp <= 0 || petrified(p)) return;
     _tickBond(p, dt);
     p.cd -= dt;
     final defend = guardsAltar(p);

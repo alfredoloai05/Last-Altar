@@ -16,6 +16,25 @@ Simulation reload(Simulation s) =>
     Simulation.fromJson(jsonDecode(jsonEncode(s.toJson())));
 
 void main() {
+  test('Laberinto retira la señal del asedio interrumpido tras cargar', () {
+    final spell = grimoire.firstWhere((f) => f.name == 'Laberinto');
+    final s = ready();
+    if (spell.seal != null) s.extra['seal:${spell.seal}'] = true;
+    expect(s.prepareSpell(spell), isTrue);
+    final boss = Unit('hades', 2, 1, 750, boss: true)
+      ..wind = .8
+      ..tx = 2
+      ..ty = 1;
+    s.units.add(boss);
+    s.shots.add(Shot.fromUnit('warn', boss, 2, 1, .8));
+    s.shots.add(Shot('warn', 8, 2, 7, 1, .8));
+    final restored = reload(s);
+    expect(restored.shots.where((s) => s.type == 'warn'), hasLength(2));
+    restored.cast(spell.slot);
+    expect(restored.units.single.wind, 0);
+    expect(restored.shots.where((s) => s.type == 'warn').single.tx, 7);
+  });
+
   test('La alquimia es atómica y guarda los frascos por campaña', () {
     final s = Simulation(seed: 317, difficulty: 'Héroe');
     final herbs = s.stock('herb');

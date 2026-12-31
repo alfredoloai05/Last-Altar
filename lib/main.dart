@@ -9,6 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'data/archive.dart';
 import 'data/sound.dart';
+import 'data/souvenirs.dart';
+import 'ui/souvenirs.dart';
+import 'ui/challenge.dart';
 import 'domain/story.dart';
 import 'domain/workshop.dart';
 import 'game/simulation.dart';
@@ -93,6 +96,8 @@ class _RealmState extends State<Realm>
   Archive get db => widget.db;
   late final config = {...db.settings};
   final sound = Soundscape();
+  final worldKey = GlobalKey();
+  final moments = LastMoments();
   Simulation? sim;
   RunChronicle? selectedRun;
   late Workshop gear;
@@ -110,6 +115,7 @@ class _RealmState extends State<Realm>
   double carry = 0, draw = 0, refresh = 0, sinceSave = 0, probe = 0;
   int frames = 0, slow = 0;
   bool conservative = false;
+  Weather? _audioWeather;
   int get fps => config['auto'] == false
       ? (config['fps'] ?? 60)
       : conservative
@@ -128,19 +134,40 @@ class _RealmState extends State<Realm>
     WidgetsBinding.instance.removeObserver(this);
     ticker.dispose();
     pulse.dispose();
+    moments.clear();
     unawaited(sound.close());
     super.dispose();
   }
 
   void _music() {
     if (!widget.audio) return;
-    sound.enabled = config['fx'] != false;
-    sound.theme(
-      inactive || config['music'] == false
-          ? null
-          : sim?.night == true || sim?.inDungeon == true
-          ? 'siege'
-          : 'dawn',
+    final s = sim;
+    _audioWeather = s?.weather;
+    final quiet = inactive || s?.over == true;
+    double level(String key) =>
+        ((config[key] as num? ?? 80) / 100).clamp(0.0, 1.0);
+    final music = quiet || config['music'] == false || level('musicLevel') == 0
+        ? null
+        : s?.night == true || s?.inDungeon == true
+        ? 'siege'
+        : 'dawn';
+    final weather =
+        quiet ||
+            s == null ||
+            s.inDungeon ||
+            level('airLevel') == 0 ||
+            config['fx'] == false
+        ? null
+        : s.weather.wet
+        ? s.weather.name
+        : 'breeze';
+    sound.mix(
+      music: music,
+      weather: weather,
+      effects: !quiet && config['fx'] != false,
+      musicLevel: level('musicLevel'),
+      airLevel: level('airLevel'),
+      effectsLevel: level('effectsLevel'),
     );
   }
 
@@ -159,6 +186,7 @@ class _RealmState extends State<Realm>
 
   void _profile() {
     sim?.extra['haptics'] = config['haptics'] != false;
+    sim?.extra['dodgePause'] = config['dodgePause'] == true;
     final auto = config['auto'] != false;
     for (final k in ['style', 'outfit']) {
       sim?.extra[k] = config[k] ?? 0;
@@ -170,6 +198,7 @@ class _RealmState extends State<Realm>
 
   void _setting(String k, dynamic value) {
     setState(() => config[k] = value);
+    if (k == 'replay' && value != true) moments.clear();
     _profile();
     _music();
     db.preferences(config).catchError((Object _) {
@@ -179,6 +208,8 @@ class _RealmState extends State<Realm>
   }
 
   void _show(String id, {Settler? resident, Structure? post}) {
+    if (page == 'camera') scene.closeCamera();
+    if (id == 'camera') scene.openCamera();
     if (page == 'journal' && sim != null) sim!.extra['journalDay'] = sim!.day;
     if (sim != null) sim!.move(0, 0);
     setState(() {
@@ -194,8 +225,11 @@ class _RealmState extends State<Realm>
     switch (page) {
       case 'title':
         return;
+      case 'challenge':
       case 'create':
         _show('slots');
+      case 'camera':
+        _show('pause');
       case 'play':
         _show('pause');
       case 'options':
@@ -227,6 +261,7 @@ class _RealmState extends State<Realm>
       game.extra['savedAt'] = DateTime.now().millisecondsSinceEpoch;
       if (fresh != null) await db.save(number, game);
       if (!mounted) return;
+      moments.clear();
       slot = number;
       sim = game;
       gear = work;
@@ -290,6 +325,7 @@ class _RealmState extends State<Realm>
     if (ok) {
       final preferred = sim == null ? null : slot;
       if (ticker.isActive) ticker.stop();
+      moments.clear();
       sim = null;
       page = 'title';
       failure = null;
@@ -338,6 +374,7 @@ class _RealmState extends State<Realm>
       refresh -= .10;
     }
     if (overlay || s.choices.isNotEmpty) return;
+    if (config['replay'] == true) moments.sample(worldKey, delta);
     if (config['auto'] != false) {
       probe += delta;
       frames++;
@@ -364,14 +401,19 @@ class _RealmState extends State<Realm>
         break;
       }
     }
-    if (widget.audio && s.extra['loot'] != loot) sound.play('gain');
+    if (widget.audio && !s.over && s.extra['loot'] != loot) sound.play('gain');
     if (s.over) {
+      _music();
       _show('defeat');
       unawaited(_persist());
       return;
     }
     final changed = beforeNight != s.night || inside != s.inDungeon;
-    if (changed) _music();
+    if (changed || (widget.audio && _audioWeather != s.weather)) {
+      _music();
+      if (widget.audio && !beforeNight && s.night && !s.inDungeon)
+        sound.play('rift');
+    }
     sinceSave += delta;
     if (changed || sinceSave >= 20) {
       sinceSave = 0;
@@ -393,207 +435,272 @@ class _RealmState extends State<Realm>
     final titleEffects = config['auto'] != false
         ? !conservative
         : config['particles'] != false;
-    return PopScope(
-      canPop: page == 'title' && !busy,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped) _back();
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (s == null)
-            Horizon(db.slots[latest], animate: page == 'title' && titleEffects)
-          else
-            ExcludeFocus(
-              excluding: page != 'play',
-              child: IgnorePointer(
-                ignoring: page != 'play',
-                child: GameHud(
-                  key: ObjectKey(scene),
-                  houseRequest: houseRequest,
-                  onResident: (who) => _show('settlement', resident: who),
-                  onPost: (post) => _show('settlement', post: post),
-                  sim: s,
-                  scene: scene,
-                  refresh: pulse,
-                  onPanel: _show,
-                  onAttack: () {
-                    // Commit wear before the player can pause or change weapon.
-                    gear.tick();
-                    if (widget.audio) sound.play('cut');
-                  },
-                  onBuilt: widget.audio ? () => sound.play('build') : null,
-                  onEffect: widget.audio ? sound.play : null,
-                  onSpeed: (v) => setState(() => rate = v),
-                  speed: rate,
-                  onPause: (v) => overlay = v,
+    final media = MediaQuery.of(context);
+    final reduced = media.disableAnimations || config['motion'] == false;
+    return MediaQuery(
+      data: media.copyWith(
+        disableAnimations: reduced,
+        highContrast: media.highContrast || config['contrast'] == true,
+        textScaler:
+            config['larger'] == true && media.textScaler.scale(16) < 17.6
+            ? TextScaler.linear(1.1)
+            : media.textScaler,
+      ),
+      child: PopScope(
+        canPop: page == 'title' && !busy,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _back();
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (s == null)
+              Horizon(
+                db.slots[latest],
+                animate: page == 'title' && titleEffects && !reduced,
+              )
+            else
+              ExcludeFocus(
+                excluding: page != 'play',
+                child: IgnorePointer(
+                  ignoring: page != 'play',
+                  child: GameHud(
+                    key: ObjectKey(scene),
+                    worldKey: worldKey,
+                    houseRequest: houseRequest,
+                    onResident: (who) => _show('settlement', resident: who),
+                    onPost: (post) => _show('settlement', post: post),
+                    sim: s,
+                    scene: scene,
+                    refresh: pulse,
+                    onPanel: _show,
+                    onAttack: () {
+                      // Commit wear before the player can pause or change weapon.
+                      gear.tick();
+                      if (widget.audio)
+                        sound.play(Soundscape.weaponSound(s.extra['weapon']));
+                    },
+                    onBuilt: widget.audio ? () => sound.play('build') : null,
+                    onEffect: widget.audio ? sound.play : null,
+                    onSpeed: (v) => setState(() => rate = v),
+                    speed: rate,
+                    onPause: (v) => overlay = v,
+                  ),
                 ),
               ),
-            ),
-          switch (page) {
-            'title' => TitleMenu(db, _show, _enter, animate: titleEffects),
-            'slots' => Slots(db, (n) {
-              slot = n;
-              if (db.slots.containsKey(n)) {
-                _enter(n);
-              } else {
-                _show('create');
-              }
-            }, _back),
-            'create' => ForgeHero(_back, (data, difficulty) {
-              final game = Simulation(
-                seed: Random().nextInt(0x7ffffffe) + 1,
-                difficulty: difficulty,
-              );
-              game.extra.addAll(data);
-              _enter(slot, fresh: game);
-            }, outfit: config['outfit'] ?? 0),
-            'stats' => Legacy(
-              db.totals(),
-              _back,
-              onChronicles: () => _show('chronicles'),
-            ),
-            'chronicles' => ChronicleList(
-              db: db,
-              close: _back,
-              select: (run) {
-                selectedRun = run;
-                _show('memory');
-              },
-            ),
-            'options' => Settings(config, _setting, _back),
-            'pause' => Tablet(
-              'Pausa',
-              _back,
-              SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      '${s!.extra["name"]}   ·   Día ${s.day}   ·   ${s.difficulty}',
-                      style: small,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 14),
-                    Rune(
-                      'Reanudar',
-                      _back,
-                      art: const Sigil('flame'),
-                      lit: true,
-                    ),
-                    const SizedBox(height: 8),
-                    Rune(
-                      'Ajustes',
-                      () => _show('options'),
-                      art: const Sigil('gear', size: 26),
-                    ),
-                    const SizedBox(height: 8),
-                    Rune(
-                      'Guardar y salir',
-                      _exit,
-                      art: const Sigil('book', size: 26),
-                    ),
-                  ],
-                ),
+            switch (page) {
+              'title' => TitleMenu(
+                db,
+                _show,
+                _enter,
+                animate: titleEffects && !reduced,
               ),
-              width: 405,
-            ),
-            'defeat' || 'memory' => ChroniclePage(
-              run: s?.chronicle ?? selectedRun!,
-              archived: page == 'memory',
-              canStart: page == 'defeat' || db.slots.length < 3,
-              close: _back,
-              newWorld: () => _leaveCampaign(fresh: true),
-              repeat: (run) => _leaveCampaign(repeat: run),
-            ),
-            'map' ||
-            'survey' ||
-            'discovery' ||
-            'hephaestus' ||
-            'pets' => ExplorePanel(
-              sim: s!,
-              survey: page == 'survey',
-              pets: page == 'pets',
-              discoveries: page == 'discovery' || page == 'hephaestus',
-              initialLegend: page == 'hephaestus' ? page : null,
-              initialBuilding: page == 'map' ? selectedPost : null,
-              open: _show,
-              close: _back,
-            ),
-            'settlement' || 'city' => SettlementPanel(
-              sim: s!,
-              close: _back,
-              initialGrowth: page == 'city',
-              initialResident: selectedResident,
-              initialPost: page == 'settlement' ? selectedPost : null,
-              initialDistrict: page == 'city' && selectedPost != null
-                  ? District.of(selectedPost!)
-                  : null,
-              locate: (building) => _show('map', post: building),
-              trade: () => _show('trade'),
-              buildHouse: () {
-                houseRequest++;
-                _show('play');
-              },
-            ),
-            'alchemy' ||
-            'nectar' ||
-            'anvil' ||
-            'marble' ||
-            'spells' ||
-            'runes' ||
-            'flame' ||
-            'goals' => Sanctum(
-              sim: s!,
-              start: page,
-              close: _back,
-              open: _show,
-              onSuccess: widget.audio ? () => sound.play('gain') : null,
-            ),
-            'journal' => Journal(sim: s!, close: _back, open: _show),
-            'hero' ||
-            'equipment' ||
-            'found' ||
-            'repair' ||
-            'forge' ||
-            'skills' => HeroSheet(
-              sim: s!,
-              close: _back,
-              initialTab: switch (page) {
-                'forge' => HeroTab.forge,
-                'skills' => HeroTab.skills,
-                'hero' => HeroTab.attributes,
-                _ => HeroTab.equipment,
-              },
-              initialItem: switch (page) {
-                'found' => gear.bag.length - 1,
-                'repair' || 'equipment' => gear.bag.indexWhere(
-                  (item) => item['equipped'] == true && item['id'] < 10,
+              'camera' => PhotoControls(scene, worldKey, _back),
+              'challenge' => OpenChallenge(slot, _back, (game) {
+                if (db.slots.containsKey(slot)) {
+                  _show('slots');
+                  return;
+                }
+                _enter(slot, fresh: game);
+              }),
+              'slots' => Slots(
+                db,
+                (n) {
+                  slot = n;
+                  if (db.slots.containsKey(n)) {
+                    _enter(n);
+                  } else {
+                    _show('create');
+                  }
+                },
+                _back,
+                onChallenge: () {
+                  slot = [1, 2, 3].firstWhere((i) => !db.slots.containsKey(i));
+                  _show('challenge');
+                },
+              ),
+              'create' => ForgeHero(_back, (data, difficulty) {
+                final game = Simulation(
+                  seed: Random().nextInt(0x7ffffffe) + 1,
+                  difficulty: difficulty,
+                );
+                game.extra.addAll(data);
+                _enter(slot, fresh: game);
+              }, outfit: config['outfit'] ?? 0),
+              'stats' => Legacy(
+                db.totals(),
+                _back,
+                onChronicles: () => _show('chronicles'),
+              ),
+              'chronicles' => ChronicleList(
+                db: db,
+                close: _back,
+                select: (run) {
+                  selectedRun = run;
+                  _show('memory');
+                },
+              ),
+              'options' => Settings(config, _setting, _back),
+              'pause' => Tablet(
+                'Pausa',
+                _back,
+                SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${s!.extra["name"]}   ·   Día ${s.day}   ·   ${s.difficulty}',
+                        style: small,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 14),
+                      Rune(
+                        'Reanudar',
+                        _back,
+                        art: const Sigil('flame'),
+                        lit: true,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Rune(
+                              'Ajustes',
+                              () => _show('options'),
+                              art: const Sigil('gear', size: 25),
+                            ),
+                          ),
+                          if (!s.inDungeon && scene.isLoaded) ...[
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Rune(
+                                'Modo foto',
+                                () => _show('camera'),
+                                icon: Icons.photo_camera_outlined,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Rune(
+                        'Guardar y salir',
+                        _exit,
+                        art: const Sigil('book', size: 26),
+                      ),
+                      if (moments.available) ...[
+                        const SizedBox(height: 8),
+                        Rune(
+                          'Últimos instantes',
+                          () => showMoments(context, moments),
+                          icon: Icons.replay,
+                        ),
+                      ],
+                      const Divider(height: 20),
+                      CopyChallenge(AltarChallenge.fromGame(s)),
+                    ],
+                  ),
                 ),
-                _ => 0,
-              },
-            ),
-            'trade' || 'rituals' => Market(
-              s!,
-              page == 'rituals',
-              _back,
-              onRefuge: () => _show('settlement'),
-            ),
-            _ => const IgnorePointer(child: SizedBox.shrink()),
-          },
-          if (busy)
-            const ColoredBox(
-              color: Color(0x99081120),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (failure != null)
-            Tablet(
-              'Almacenamiento',
-              () => setState(() => failure = null),
-              Text(failure!),
-              width: 430,
-            ),
-        ],
+                width: 405,
+              ),
+              'defeat' || 'memory' => ChroniclePage(
+                run: s?.chronicle ?? selectedRun!,
+                moments: page == 'defeat' ? moments : null,
+                archived: page == 'memory',
+                canStart: page == 'defeat' || db.slots.length < 3,
+                close: _back,
+                newWorld: () => _leaveCampaign(fresh: true),
+                repeat: (run) => _leaveCampaign(repeat: run),
+              ),
+              'map' ||
+              'survey' ||
+              'discovery' ||
+              'hephaestus' ||
+              'pets' => ExplorePanel(
+                sim: s!,
+                survey: page == 'survey',
+                pets: page == 'pets',
+                discoveries: page == 'discovery' || page == 'hephaestus',
+                initialLegend: page == 'hephaestus' ? page : null,
+                initialBuilding: page == 'map' ? selectedPost : null,
+                open: _show,
+                close: _back,
+              ),
+              'settlement' || 'city' => SettlementPanel(
+                sim: s!,
+                close: _back,
+                initialGrowth: page == 'city',
+                initialResident: selectedResident,
+                initialPost: page == 'settlement' ? selectedPost : null,
+                initialDistrict: page == 'city' && selectedPost != null
+                    ? District.of(selectedPost!)
+                    : null,
+                locate: (building) => _show('map', post: building),
+                trade: () => _show('trade'),
+                buildHouse: () {
+                  houseRequest++;
+                  _show('play');
+                },
+              ),
+              'alchemy' ||
+              'nectar' ||
+              'anvil' ||
+              'marble' ||
+              'spells' ||
+              'runes' ||
+              'flame' ||
+              'goals' => Sanctum(
+                sim: s!,
+                start: page,
+                close: _back,
+                open: _show,
+                onSuccess: widget.audio ? () => sound.play('gain') : null,
+              ),
+              'journal' => Journal(sim: s!, close: _back, open: _show),
+              'hero' ||
+              'equipment' ||
+              'found' ||
+              'repair' ||
+              'forge' ||
+              'skills' => HeroSheet(
+                sim: s!,
+                close: _back,
+                initialTab: switch (page) {
+                  'forge' => HeroTab.forge,
+                  'skills' => HeroTab.skills,
+                  'hero' => HeroTab.attributes,
+                  _ => HeroTab.equipment,
+                },
+                initialItem: switch (page) {
+                  'found' => gear.bag.length - 1,
+                  'repair' || 'equipment' => gear.bag.indexWhere(
+                    (item) => item['equipped'] == true && item['id'] < 10,
+                  ),
+                  _ => 0,
+                },
+              ),
+              'trade' || 'rituals' => Market(
+                s!,
+                page == 'rituals',
+                _back,
+                onRefuge: () => _show('settlement'),
+              ),
+              _ => const IgnorePointer(child: SizedBox.shrink()),
+            },
+            if (busy)
+              const ColoredBox(
+                color: Color(0x99081120),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (failure != null)
+              Tablet(
+                'Almacenamiento',
+                () => setState(() => failure = null),
+                Text(failure!),
+                width: 430,
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -35,13 +35,23 @@ class Decision {
   final String title, aftermath;
   final Gift gift;
   final int affinity;
-  const Decision(this.title, this.aftermath, this.gift, [this.affinity = 0]);
+  final String? counsel;
+  const Decision(
+    this.title,
+    this.aftermath,
+    this.gift, [
+    this.affinity = 0,
+    this.counsel,
+  ]);
 
   String effect(int current) {
-    if (affinity == 0) return gift.description;
-    if (current.abs() == 100) return '${gift.description} · Senda sellada';
+    final reward = counsel == null
+        ? gift.description
+        : '${gift.description} · $counsel';
+    if (affinity == 0) return reward;
+    if (current.abs() == 100) return '$reward · Senda sellada';
     final delta = (current + affinity).clamp(-100, 100) - current;
-    return '${gift.description} · ${delta > 0 ? '+' : ''}$delta de afinidad';
+    return '$reward · ${delta > 0 ? '+' : ''}$delta de afinidad';
   }
 }
 
@@ -250,6 +260,7 @@ class Chronicle {
           'Por un instante ves con sus ojos. Bajo cada aldea hay una boca esperando el anochecer.',
           Gift.firstShadow,
           -10,
+          'Melia anticipa 0,15 s los ataques de los dioses y el Vacío',
         ),
       ],
     );
@@ -330,6 +341,7 @@ class Chronicle {
           'Atenea te cede la égida. A cambio, le prometes mantener cerrada la prisión.',
           Gift.vitality,
           12,
+          '0,25 s más para responder a Medusa y al eco de Zeus',
         ),
         Decision(
           'Rechazar el juramento',
@@ -440,6 +452,7 @@ class Chronicle {
           'La mano se abre. Los últimos habitantes de aquellas ciudades caen como lluvia de oro.',
           Gift.gold,
           12,
+          'Los Custodios acortan las grietas del Vacío en 1 s',
         ),
         Decision(
           'Aceptar la carga de otro universo',
@@ -508,6 +521,7 @@ class Chronicle {
           'Zeus vuelve a pisar la tierra. Entrega su primer rayo a unos campesinos para encender el horno.',
           Gift.flame,
           12,
+          '0,55 s más para contraatacar al eco de Zeus',
         ),
         Decision(
           'Guardar el rayo en tu pecho',
@@ -517,13 +531,16 @@ class Chronicle {
         ),
       ],
     );
-    yield const Chapter(
+    final sea = sim.victoriesAgainst('poseidon') > 0
+        ? 'Las aguas de Poseidón se retiran. En cada charco el reflejo de Ión sigue mirándote.'
+        : 'Ión se quita la máscara humana. Miles de ojos cubren el cielo.';
+    yield Chapter(
       'devastator',
       78,
       'El rostro de la prisión',
       'Ión',
-      'Ión se quita la máscara humana. Miles de ojos cubren el cielo. «Los Custodios encerraron al Vacío con un dios a medio hacer. Cada criatura que nace lleva una astilla de esa cerradura. El Vacío busca la que aún cree suya».',
-      [
+      '$sea «Los Custodios encerraron al Vacío con un dios a medio hacer. Cada criatura que nace lleva una astilla de esa cerradura. El Vacío busca la que aún cree suya».',
+      const [
         Decision(
           'Resistir su mirada',
           'Las puertas se cierran. Por fin puedes distinguir el llanto del dios de la voz del Vacío.',
@@ -535,6 +552,7 @@ class Chronicle {
           'Ves el instante anterior a la creación. Allí ya ardía la llama.',
           Gift.shadow,
           -10,
+          '0,4 s más para contraatacar a Hades y al Vacío',
         ),
       ],
     );
@@ -584,8 +602,8 @@ class Chronicle {
     final priest = selected('priest', 0);
     final key = vanquished || selected('origin', 1);
     final guide = zeus
-        ? 'Zeus sostiene la llama sobre sus palmas.'
-        : 'El último trueno se apaga en tu pecho.';
+        ? 'Zeus sostiene la llama sobre sus palmas. «En la noche 150 oirás mi voz. Será un eco de lo que fui. Ponte bajo el rayo y bloquéalo».'
+        : 'El último trueno se apaga en tu pecho. En el cielo queda el eco de Zeus. Llegará la noche 150.';
     final outcome = light
         ? 'Los refugiados rodean el altar y esperan tu bendición.'
         : dark
