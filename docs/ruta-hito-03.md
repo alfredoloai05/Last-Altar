@@ -33,8 +33,11 @@ Los pasos 6 a 20 ya se pueden probar en la rama. Las casillas abiertas distingue
 | 20 · 07.2 | Mundo → Mapa | Inicia una campaña y comprueba que no haya criptas ni portales en la zona revelada. Toca escombros para recuperar piedra, construye en su lugar y vuelve a cargar. Fija Hasta el fondo y sigue la pista hasta descubrir un acceso. Las partidas anteriores conservan sus entradas. |
 | 20 · 07.2 | Altar → Progreso → Barrios | Observa los trayectos diurnos entre casas y puestos. Revisa los cinco barrios, ubica una mina dañada en el mapa, vuelve y gestiona su turno. Comprueba que el reloj se mantiene en pausa. |
 | 21 · 07.3 (en curso) | Altar → Progreso → Servicios → Ver recuerdos | Asciende a Aldea. Cambia una construcción y alcanza Fuerte. Compara los dos planos, amplíalos y vuelve a cargar. Comprueba que el primero conserva el trazado anterior y que consultar el historial no modifica la partida. |
+| 21 · 07.3 (en curso) | Altar → Progreso y reparación de estructuras | Tras ascender, vuelve al mundo de día y observa la llama. Repara una mina dañada y visible. Comprueba que la curación automática y cargar la campaña no repiten los efectos. Repite con movimiento reducido. |
 
-Para **07.3 · Elegir el destino**, la primera comparación de estilo incluye un campamento, su aldea y una mina. Las tres propuestas de prueba usan la misma cámara y distribución, al sol y durante la noche. A (Olivar) combina paja y enredaderas, B (Egeo) usa tejas y piedra clara y C (Eclipse) combina pizarra y bronce. Se mantiene el arte actual hasta elegir. Quedan las siguientes etapas de arquitectura, los monumentos, la celebración y la reconstrucción visual. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
+En **07.3 · Elegir el destino** se eligen por separado las viviendas y las defensas. La primera comparación incluye campamento, aldea y mina. A (Olivar) combina paja y enredaderas, B (Egeo) usa tejas y piedra clara y C (Eclipse) combina pizarra y bronce.
+
+La segunda comparación cruza estas aldeas con tres estilos de muralla, puerta y torre. A (Olivar) usa caliza con enredaderas, B (Acrópolis) mármol y oro, C (Eclipse) basalto y bronce. Las nueve combinaciones usan la misma fortaleza del día 24, con puerta cerrada, al acercarse el héroe y en una noche de lluvia. El arte de la rama se conserva hasta la elección. Quedan la integración visual, los monumentos y las rutas divina y corrupta. El trabajo sigue en `hito/03`, sin pasar a `hito/02` ni lanzar Codemagic.
 
 <details>
 <summary>Prueba anterior · 02.2 · El encargo de Hefesto</summary>
@@ -296,7 +299,7 @@ Son referencias para ajustar con partidas reales. La civilización evoluciona po
 | Tres espacios, crónicas y estadísticas en Legado | Ampliar recuerdos y opciones de captura | [Guardado](../lib/game/save.dart) · [Archivo](../lib/data/archive.dart) |
 | Una criatura por tipo, nombres, órdenes, guarnición y memorial | Revisar evoluciones por especie | [Exploración](../lib/game/explore.dart) · [Vínculo](../lib/game/bond.dart) · [Compañeros](../lib/ui/companions.dart) |
 | 24 habitantes posibles, turnos, escuadras, heridas y parte de guardia | Uniformes y ampliación de comercios | [Población](../lib/game/settlement.dart) · [Guardia](../lib/game/guard.dart) · [Refugio](../lib/ui/settlement.dart) |
-| Siete rangos, cinco barrios, planos de ascenso, avisos de servicios y mejoras acumulables | Evolución visual y celebraciones | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) · [Recuerdos](../lib/ui/city_history.dart) |
+| Siete rangos, cinco barrios, planos de ascenso, celebraciones, reparación animada, avisos de servicios y mejoras acumulables | Arquitectura por etapas, monumentos y afinidades | [Reglas de crecimiento](../lib/game/city.dart) · [Progreso](../lib/ui/city.dart) · [Barrios](../lib/ui/districts.dart) · [Recuerdos](../lib/ui/city_history.dart) |
 | Ataque manual, carga, contraataque y combinaciones | Afinar respuesta, combinaciones y jefes | [Combate](../lib/game/combat.dart) · [Técnicas](../lib/game/arcana.dart) · [Recetas](../lib/game/recipes.dart) |
 
 ## Cierre y posible publicación

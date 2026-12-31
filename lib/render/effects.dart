@@ -1,5 +1,7 @@
 part of 'scene.dart';
 
+const _ascensionDuration = 1.6;
+
 /// Every light and hit is derived from the current frame or simulation shot.
 /// There are no timers retaining entities after a run ends.
 extension _Effects on AltarScene {
@@ -65,6 +67,25 @@ extension _Effects on AltarScene {
     }
     _horizonLight(c, view);
     final altar = _project(0, 0);
+    final began = _ascension;
+    if (began != null && _particles && view.inflate(96).contains(altar)) {
+      // Behind the structures and residents, even when the hero stands
+      // directly between the camera and the flame.
+      final t = (_t - began) / _ascensionDuration;
+      final pulse = math.sin(t * math.pi);
+      final hearth = _Architecture('altar', sim.structures.first.level, _tier);
+      final focus = altar + hearth.light;
+      _ring(c, altar, 24 + 62 * t, ((pulse * 202).round() << 24) | 0xffda66);
+      _glow(c, focus, 1 + 77 * pulse, 0xcaffc856);
+      for (final side in [-1, 1]) {
+        _embers(
+          c,
+          focus.translate(side * 35 * pulse, -18 * t),
+          0xffe080,
+          (14 * pulse).round(),
+        );
+      }
+    }
     if (sim.night) {
       if (view.inflate(145).contains(altar)) {
         _glow(

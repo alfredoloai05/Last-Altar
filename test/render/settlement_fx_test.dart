@@ -7,6 +7,27 @@ import 'package:last_altar/game/simulation.dart';
 import 'package:last_altar/render/scene.dart';
 
 void main() {
+  test('La reparación pagada no es un hechizo ni se repite al cargar', () {
+    final sim = Simulation(seed: 417, difficulty: 'Héroe');
+    final mine = Structure('mine', -3, 0, 140);
+    sim.structures.add(mine);
+    sim.repair(mine);
+    expect(mine.repairSerial, 0);
+    mine.wear = 1;
+    sim.resources['wood'] = 0;
+    sim.repair(mine);
+    expect(mine.repairSerial, 0);
+    expect(mine.wear, 1);
+    sim.resources['wood'] = 30;
+    sim.repair(mine);
+    expect(mine.repairSerial, 1);
+    expect(mine.wear, 0);
+    expect(sim.shots, isEmpty);
+    final restored = Simulation.fromJson(sim.toJson());
+    expect(restored.structures.last.repairSerial, 0);
+    expect(restored.structures.last.wear, 0);
+  });
+
   testWidgets('La luz y la evolución de edificios son locales a la escena', (
     tester,
   ) async {
@@ -74,6 +95,39 @@ void main() {
     await expectTransient();
     tower.hp = 18;
     await frame();
+    sim.resources.updateAll((k, v) => 100);
+    sim.repair(tower);
+    await frame();
+    for (var i = 0; i < 3; i++) {
+      scene.update(.1);
+    }
+    await expectTransient();
+
+    // Compare exactly the same instant after a passive heal and after paid
+    // work with reduced motion. Neither may leave a delayed particle burst.
+    final settled = await frame();
+    final altar = sim.structures.first;
+    for (final structure in [tower, altar]) {
+      structure.hp = 10;
+      await frame();
+      structure.hp = structure.maxHp;
+      expect(await frame(), settled);
+      structure.hp = 10;
+      await frame();
+      scene.reduceMotion = true;
+      sim.repair(structure);
+      await frame();
+      scene.reduceMotion = false;
+      expect(await frame(), settled);
+    }
+    tower.hp = 20;
+    await frame();
+    sim.extra['particles'] = false;
+    sim.repair(tower);
+    await frame();
+    sim.extra['particles'] = true;
+    expect(await frame(), settled);
+
     tower.hp = 0;
     sim.structures.remove(tower);
     await frame();

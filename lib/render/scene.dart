@@ -37,9 +37,14 @@ typedef _Layer = ({double depth, void Function() paint});
 /// Orthographic 2:1 projection. Sprites are drawn at integer resolution and
 /// scaled with nearest-neighbour sampling, independently of the phone's DPI.
 class AltarScene extends FlameGame {
-  AltarScene(this.sim);
+  AltarScene(this.sim)
+    : _charter = sim.extra['cityCharter'],
+      _rank = sim.cityRank;
 
   final Simulation sim;
+  Object? _charter;
+  CityRank _rank;
+  double? _ascension;
   final _atlas = _Atlas();
   final _wilds = _Wilds();
   final _seams = <_Seam>[];
@@ -200,6 +205,24 @@ class AltarScene extends FlameGame {
   void update(double dt) {
     super.update(dt);
     _t += math.min(.1, dt);
+    // Menus may repaint the paused world. Start only on the next live tick.
+    // A promotion replaces the charter, so normal frames need no rank list.
+    final charter = sim.extra['cityCharter'];
+    if (dt > 0 && !identical(_charter, charter)) {
+      _charter = charter;
+      final rank = sim.cityRank;
+      if (rank.index > _rank.index && _particles) _ascension = _t;
+      _rank = rank;
+    }
+    if (_ascension != null &&
+        (!_particles ||
+            preview != null ||
+            sim.inDungeon ||
+            sim.night ||
+            sim.over ||
+            _t - _ascension! >= _ascensionDuration)) {
+      _ascension = null;
+    }
   }
 
   @override

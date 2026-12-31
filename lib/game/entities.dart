@@ -169,6 +169,8 @@ class Structure {
   ({int amount, int day})? lastBatch;
   final int x, y;
   int level = 1;
+  // View signal for paid repairs only. A restored structure starts at zero.
+  int repairSerial = 0;
   double hp, maxHp, cd = 0, wear = 0;
   Structure(this.type, this.x, this.y, double health)
     : hp = health,

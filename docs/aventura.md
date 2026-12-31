@@ -81,6 +81,8 @@ Construye una casa, visita aldeas y abre **Refugio**. Acoger a una persona requi
 
 De día, toca una mina libre y pulsa **Asignar** o elige la mina desde la ficha de un habitante en **Refugio**. Compara el tiempo por lote antes de confirmar. Un ayudante aumenta la velocidad un 10 % y un especialista un 25 %. La mina produce mientras exploras el exterior. Si falta cama o comida, vuelve a su ritmo base. Para relevar a alguien, abre **Puesto** y pulsa **Dejar el puesto**.
 
+Si reparas una estructura dañada que tienes a la vista, las piedras vuelven a su sitio durante 0,8 segundos. Recuperas la estructura al pagar los materiales y puedes seguir jugando durante la animación. La regeneración automática no activa este efecto.
+
 ### Del campamento al reino
 
 Toca el **altar → Progreso** o entra desde **Refugio**. En **Metas**, toca un requisito para ver cómo cumplirlo. Tu campamento crece por lo que has conseguido. Puedes quedarte en el mismo rango tantas noches como quieras.
@@ -88,6 +90,8 @@ Toca el **altar → Progreso** o entra desde **Refugio**. En **Metas**, toca un 
 Para fundar una **Aldea**, aloja y alimenta a dos vecinos, pon a uno a trabajar en un edificio productivo, levanta una defensa y cumple un objetivo del diario. El premio puede esperar. Para el siguiente rango, dos minas siguen siendo un único oficio. Si ya tienes una mina, asigna a otra persona a una granja, por ejemplo.
 
 Cuando cumplas todas las metas, elige una mejora y confirma de día, en el exterior. El ascenso no gasta materiales. Cada elección dura el resto de esa campaña. Puedes repetirlas o combinarlas en ascensos sucesivos.
+
+Al volver al mundo de día tras ascender, la llama del altar ilumina el suelo con un anillo dorado durante 1,6 segundos. Si confirmas varios ascensos sin salir del menú, se celebran juntos. Tanto la celebración como la reparación animada se omiten si desactivas las partículas o usas movimiento reducido.
 
 - **Talleres** añade espacio para dos raciones en la despensa y reduce un 5 % el desgaste por lote de los edificios productivos. Aún tienes que producir la comida.
 - **Baluartes** reduce un 3 % el daño que reciben los muros y las puertas. El altar y las viviendas siguen necesitando protección.

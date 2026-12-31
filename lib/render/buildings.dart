@@ -405,21 +405,31 @@ class _ConstructionArt {
         ..began = t
         ..level = s.level
         ..blessing = s.blessing
-        ..promoted = true;
+        ..work = _Work.upgrade;
+    } else if (state.repairSerial != s.repairSerial) {
+      // A paid repair closes the breach. Normal regeneration, magic and a
+      // first sighting after a camera pan must never replay this effect.
+      state
+        ..began = t
+        ..work = _Work.repair;
     }
+    state.repairSerial = s.repairSerial;
     state.frame = _frame;
     return state;
   }
 }
 
+enum _Work { build, upgrade, repair }
+
 class _PreviousSite {
   _PreviousSite(Structure s, this.began)
     : level = s.level,
+      repairSerial = s.repairSerial,
       blessing = s.blessing;
-  int frame = 0, level;
+  int frame = 0, level, repairSerial;
   String blessing;
   double? began;
-  bool promoted = false;
+  _Work work = _Work.build;
 }
 
 extension _Fortification on AltarScene {
@@ -486,7 +496,7 @@ extension _Fortification on AltarScene {
         final blocked =
             p.dy > 0 && p.dy < h + 2 && p.dx.abs() < width * .46 + 5;
         final opacity = blocked && !open ? .38 : 1.0;
-        if (age < .55 && !site!.promoted && !s.trap) {
+        if (age < .55 && site!.work == _Work.build && !s.trap) {
           // The translucent full silhouette remains selectable at every
           // instant. Masonry rises from the same footprint as the final art.
           _stampBuilding(c, model, p, opacity * .32, facing, spent: spent);
@@ -506,13 +516,20 @@ extension _Fortification on AltarScene {
         }
         _hit(p, s.x, s.y, width.clamp(30.0, 56.0), h);
         if (!blocked && !spent) {
-          if (age >= .46) {
+          final repairing = site?.work == _Work.repair;
+          if (repairing || age >= .46) {
             _buildingLight(c, s, model, p);
             if (s.level >= 2 && !s.trap && !open && s.type != 'wall') {
               _standard(c, s, p, model);
             }
           }
-          if (age < 1.26) _raise(c, p, model, age, site!.promoted, s.trap);
+          if (repairing) {
+            if (age < .8 && !open && s.hp >= s.maxHp * .6) {
+              _mend(c, p, model, age / .8);
+            }
+          } else if (age < 1.26) {
+            _raise(c, p, model, age, site!.work == _Work.upgrade, s.trap);
+          }
           if (s.hp < s.maxHp * .6 && !s.trap) _breach(c, s, p, model);
         }
         if (s.blessing.isNotEmpty || (s.factory && s.wear >= 1)) {
@@ -708,9 +725,12 @@ extension _SettlementArt on AltarScene {
     }
   }
 
+  Offset _breachPoint(Offset p, _Architecture model) =>
+      p.translate(-model.width * .1, -model.top * .42);
+
   void _breach(Canvas c, Structure s, Offset p, _Architecture model) {
     final burning = s.hp < s.maxHp * .30;
-    final hit = p.translate(-model.width * .1, -model.top * .42);
+    final hit = _breachPoint(p, model);
     _atlas.stamp(
       c,
       ('breach', burning),
@@ -813,6 +833,36 @@ extension _SettlementArt on AltarScene {
     }
   }
 
+  void _chip(Canvas c, double x, double y, int alpha) {
+    c.drawRect(
+      Rect.fromLTWH(x, y, 5, 4),
+      _brush..color = Color(alpha << 24 | 0x3a3440),
+    );
+    c.drawRect(
+      Rect.fromLTWH(x, y, 4, 2),
+      _brush..color = Color(alpha << 24 | 0xbca285),
+    );
+  }
+
+  // Draw the same pieces as rubble, returning in staggered arcs to the
+  // visible crack. Keep the repaired building solid and its controls live.
+  void _mend(Canvas c, Offset p, _Architecture model, double t) {
+    final hit = _breachPoint(p, model);
+    final pulse = math.sin(t * math.pi);
+    _glow(c, hit, 1 + 20 * pulse, 0x99ffc856);
+    for (int i = 0; i < 7; i++) {
+      final f = (t * 1.6 - i * .1).clamp(0.0, 1.0);
+      if (f <= 0 || f >= 1) continue;
+      final start = p.translate(
+        (i.isEven ? 1 : -1) * model.width * (.44 - .04 * i),
+        4,
+      );
+      final arc = math.sin(math.pi * f);
+      final pos = Offset.lerp(start, hit, f)!;
+      _chip(c, pos.dx - 2, pos.dy - 2 - arc * (7 + i), (255 * arc).round());
+    }
+  }
+
   void _rubble(Canvas c) {
     for (final stone in _wilds.works.rubble) {
       final p = _project(stone.x, stone.y);
@@ -826,14 +876,7 @@ extension _SettlementArt on AltarScene {
             (seed % 17 - 8) * f -
             math.sin(f * math.pi) * (8 + seed % 16);
         final alpha = ((1 - t) * 255).round();
-        c.drawRect(
-          Rect.fromLTWH(x, y, 5, 4),
-          _brush..color = Color(alpha << 24 | 0x3a3440),
-        );
-        c.drawRect(
-          Rect.fromLTWH(x, y, 4, 2),
-          _brush..color = Color(alpha << 24 | 0xbca285),
-        );
+        _chip(c, x, y, alpha);
       }
     }
   }

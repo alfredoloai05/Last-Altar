@@ -255,7 +255,7 @@ extension Fortress on Simulation {
     s.hp = s.maxHp;
     s.wear = 0;
     _fieldDirty = true;
-    shots.add(Shot('heal', x, y, s.x.toDouble(), s.y.toDouble()));
+    s.repairSerial++;
     message = 'Reparación completada.';
   }
 
